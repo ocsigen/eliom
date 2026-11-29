@@ -107,8 +107,8 @@ Where scope can be:
 
 Eliom references are persistent if you add
 `~persistent:(name, json_codec)` to function `Eliom.Reference.eref`.
-Their values are then stored with Ocsipersist, whose database location
-must be configured.
+Their values are then stored with Ocsipersist: give it the location of
+its database.
 
 ## Learning Eliom
 

@@ -476,7 +476,10 @@ SQLite (package [ocsipersist-sqlite]), DBM ([ocsipersist-dbm]) and
 PostgreSQL ([ocsipersist-pgsql]). Your program must link one of them,
 and give it the location of the database (see
 {{!//server/page-state.ocsipersist_config}Configuring the database}).
-Since ocsipersist 3.2, there is no default location.
+With SQLite and DBM, always give it: without it, ocsipersist 3.1 uses a
+default location (in the data directory of Ocsigen Server with a
+configuration file, in the current directory without one), and
+ocsipersist 3.2 fails.
 
 Persistent references are created by adding the [~persistent]
 parameter to the {!val:Eliom.Reference.eref}

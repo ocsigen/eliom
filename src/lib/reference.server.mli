@@ -50,8 +50,8 @@ val eref :
 
     Use the optional parameter [?persistent] if you want the data to
     survive after relaunching the server. The data are stored with
-    Ocsipersist, whose backend and database location must be configured
-    (see the {{!//server/page-state.ocsipersist_config}manual}).
+    Ocsipersist: link one of its backends and give it the location of its
+    database (see the {{!//server/page-state.ocsipersist_config}manual}).
     The argument is a pair [(name, json)] where [name] identifies the
     reference in the database, and [json] is a {!Deriving_Json.t} codec
     (typically [\[%json: t\]] when [t] has [\[@@deriving json\]]).
