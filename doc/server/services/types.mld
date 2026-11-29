@@ -318,13 +318,14 @@ page:
 
 {@ocaml[
 Eliom.Content.Html.D.a
-  (Eliom.Service.extern
-     ~prefix:"http://en.wikipedia.org"
-     ~path:["wiki";""]
-     ~meth:
-       (Eliom.Service.Get
-          Eliom.Parameter.(suffix (all_suffix "suff")))
-     ())
+  ~service:
+    (Eliom.Service.extern
+       ~prefix:"http://en.wikipedia.org"
+       ~path:["wiki";""]
+       ~meth:
+         (Eliom.Service.Get
+            Eliom.Parameter.(suffix (all_suffix "suff")))
+       ())
   [txt "OCaml on Wikipedia"]
   ["OCaml"]
 ]}
