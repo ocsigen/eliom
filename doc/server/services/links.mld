@@ -367,7 +367,7 @@ corresponding forms.
 [Eliom.Parameter.regexp] allows parsing page parameters using (Perl-compatible)
 regular expressions, of type [Re.Pcre.regexp] (from the {{:https://github.com/ocaml/ocaml-re}Re} library).
 The following example shows a service that accepts only parameters
-values enclosed between {%wodoc:span class="code"%}[{%wodoc:end%} and {%wodoc:span class="code"%}]{%wodoc:end%}:
+values enclosed between [\[] and [\]]:
 
 {@ocaml[
 let myregexp = Re.Pcre.regexp "\\[(.*)\\]"
