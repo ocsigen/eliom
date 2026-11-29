@@ -470,7 +470,7 @@ The {!Eliom.Reference} module also defines functions to
 {2:persistent_eref Persistent references}
 
 Persistent references are Eliom references that survive a restart of
-the server. Their values are stored with {!/ocsipersist/Ocsipersist},
+the server. Their values are stored with {{:https://ocsigen.org/ocsipersist/latest/}Ocsipersist},
 like the data of persistent sessions. Ocsipersist has three backends:
 SQLite (package [ocsipersist-sqlite]), DBM ([ocsipersist-dbm]) and
 PostgreSQL ([ocsipersist-pgsql]). Your program must link one of them,

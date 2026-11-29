@@ -136,7 +136,7 @@ or
 {{:https://ocsigen.org/tuto/latest/basics-server.html}website development} (server-side programming).
 
 Write your first Web and mobile application with Eliom using
-{{!/ocsigen-start/page-index}Ocsigen Start}.
+{{:https://ocsigen.org/ocsigen-start/latest/}Ocsigen Start}.
 
 If you want to use Eliom as a traditional server-side Web framework,
 have a look at these tutorials:
