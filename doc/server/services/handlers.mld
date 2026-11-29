@@ -35,7 +35,7 @@ The main predefined output modules are:
   generate a portion of page using {!Eliom.Content.Html.F} or the
   syntax extension (useful for [XMLHttpRequest] requests for example).
   Do not use with Eliom applications: you can instead use
-  {!Eliom.Client.server_function} (or the [let%rpc] syntax) to call
+  {!val:Eliom.Client.server_function} (or the [let%rpc] syntax) to call
   server functions that produce HTML nodes.
 - {!Eliom.Registration.Html_text}: registration of functions that
   generate text HTML pages, without any validation of the content. The
@@ -146,7 +146,7 @@ AJAX pages (i.e. pages using the [XMLHttpRequest]
 JavaScript object).  Note that the service returns a list of
 blocks. For sending HTML to the client-side portion of an Eliom application,
 server functions
-({!Eliom.Client.server_function}, [let%rpc]) are
+({!val:Eliom.Client.server_function}, [let%rpc]) are
 better-suited.
 
 
@@ -228,7 +228,7 @@ fallback of a service. When an action is called, the service handler is
 executed, then the service handler of the fallback service is
 executed.
 
-Eliom references of scope {!Eliom.Common.request_scope} set in
+Eliom references of scope {!val:Eliom.Common.request_scope} set in
 an action handler are still available in the service handler of the fallback.
 
 A common use of actions and pathless services working synergistically
@@ -596,7 +596,7 @@ closed using {!val:Eliom.Request_info.get_expired_service_sessions}
 If something wrong happens during an action, it is possible to inform
 the service generating the page. For instance, you may want to display a
 "wrong password" message after an aborted connection.  To transmit
-this kind of information, use Eliom references (see module {!Eliom.Reference}) created using scope {!Eliom.Common.request_scope}. The value will be available to the service
+this kind of information, use Eliom references (see module {!Eliom.Reference}) created using scope {!val:Eliom.Common.request_scope}. The value will be available to the service
 generating the page.
 
 Other example: creating user accounts using actions. If the
