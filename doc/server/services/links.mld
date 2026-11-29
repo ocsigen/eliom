@@ -287,10 +287,11 @@ parameter.
 
 {e Warning:} Some examples in this section use the Tyxml syntax extension.
 (See {{!/tyxml/page-ppx}Tyxml's manual}).
-{e Warning:} After installing Tyxml, add [tyxml-ppx] to the PPX of your
-project: in a project made from the template [app], add
-[--preprocess tyxml-ppx] to the invocation of [ocsigen-dune-rules] in its
-[dune] files.
+{e Warning:} The Tyxml syntax extension is in opam package [tyxml-ppx].
+Install it, then add it to the PPX of your project: in a project made
+from the template [app], add [--preprocess tyxml-ppx] to the invocation
+of [ocsigen-dune-rules] in its [dune] files, and run
+[dune runtest --auto-promote] to regenerate the build rules.
 
 {@ocaml[
   let form2 =
