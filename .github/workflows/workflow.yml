@@ -57,13 +57,6 @@ jobs:
         with:
           token: ${{ github.token }}
 
-      # The macOS image defaults to OpenSSL 4, which has no SSLv3: ssl 0.8.0
-      # then fails to create Conduit's default server context, and every
-      # test server dies at startup. Build ssl against OpenSSL 3 until ssl
-      # handles it.
-      - if: runner.os == 'macOS'
-        run: echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig" >> "$GITHUB_ENV"
-
       # The weekly run also tests js_of_ocaml master
       - if: github.event_name == 'schedule' && runner.os == 'Linux' && matrix.ocaml-compiler == 5
         run: opam pin -y git+https://github.com/ocsigen/js_of_ocaml#master
