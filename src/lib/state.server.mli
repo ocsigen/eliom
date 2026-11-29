@@ -69,8 +69,9 @@ val discard_data :
 
 val discard_services :
   scope:[< Common.user_scope] -> ?secure:bool -> unit -> unit
-(** Remove all services registered for the given scope (the default being
-    [`Session]). *)
+(** Remove all services registered for the given scope by the current
+    client (its browser session, session group or client process), by
+    closing its service state. *)
 
 (*****************************************************************************)
 (** {3 State status} *)
@@ -81,8 +82,6 @@ val discard_services :
     - [Empty_state] means that there is no data for this scope
     - [Expired_state] means that data for this scope has been removed
     because the timeout has been reached.
-
-    The default scope is [`Session].
 *)
 
 type state_status = Alive_state | Empty_state | Expired_state
@@ -609,7 +608,18 @@ val discard_everything : unit -> unit Lwt.t
 (*CCC missing ~secure? *)
 
 val discard_all : scope:Common.user_scope -> ?secure:bool -> unit -> unit Lwt.t
-(** Discard all services and persistent and volatile data for one scope. *)
+(** [discard_all ~scope ()] discards the services and the persistent and
+    volatile data of {e all the clients} of the current site for [scope]:
+    all the browser sessions (scope [`Session]) or all the client
+    processes (scope [`Client_process]) of the scope hierarchy of [scope],
+    not only those of the current request. Use {!discard} to close the
+    state of the current client only.
+
+    Only the states that use the global timeout are closed: a state given
+    its own timeout (for example with {!set_service_state_timeout}) is
+    kept. Scope [`Session_group] is not supported: nothing is closed.
+    Without [?secure], it closes the secure states if the site uses
+    secure cookies ([<securecookies>]), the others otherwise. *)
 
 (*VVV missing: scope group *)
 
@@ -619,7 +629,8 @@ val discard_all_data :
   -> ?secure:bool
   -> unit
   -> unit Lwt.t
-(** Discard server side data for all clients, for the given scope.
+(** Discard server side data for all clients, for the given scope, as
+    {!discard_all} does.
 
     If the optional parameter [?persistent] is not present,
     both the persistent and volatile data will be removed.
@@ -630,7 +641,8 @@ val discard_all_data :
 
 val discard_all_services :
   scope:Common.user_scope -> ?secure:bool -> unit -> unit Lwt.t
-(** Remove all services registered for clients for the given scope. *)
+(** Remove all services registered by all clients for the given scope, as
+    {!discard_all} does. *)
 
 (*VVV missing: scope group *)
 (*VVV missing ~secure? *)
