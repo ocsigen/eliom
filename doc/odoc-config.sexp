@@ -8,6 +8,7 @@
  ocsipersist
  js_of_ocaml
  js_of_ocaml.deriving
+ reactiveData
  ocsigen-start.server
  ocsigen-toolkit.client)
-(packages ocsigenserver ocsigen-start ocsigen-toolkit tyxml lwt js_of_ocaml)
+(packages ocsigenserver ocsigen-start ocsigen-toolkit tyxml lwt js_of_ocaml reactiveData)
