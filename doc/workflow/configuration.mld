@@ -254,17 +254,17 @@ v}
 with the exception that it does not load the module using {%wodoc:span class="code"%}Dynlink{%wodoc:end%}, but calls the initialization function.{%html:<br/>%}
 
 You can use functions such as
-{!Eliom.State.create_volatile_table}
-that need information about the site (here, volatile tables are
-associated to a site), only during a request or during the
+{!Eliom.State.set_default_max_service_sessions_per_group}
+that need information about the site (here, the limit is a setting of
+the site), only during a request or during the
 initialization phase of the server.
 
 If you want to use this kind of function before the initialization
 phase, for example if your module is linked statically with the
 server, you must call these functions using function
 {!Eliom.Service.register_eliom_module}.
-(One solution is to use a lazy value to delay the creation of the
-table, and force that value from the registration function).
+If such a function creates a value (a table, for instance), make that
+value lazy and force it from the registration function.
 
 {3:no_config_file Without a configuration file}
 

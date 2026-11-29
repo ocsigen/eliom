@@ -85,8 +85,8 @@ val send_get_form :
     and value are sent, before the fields, as a native submission sends
     them. An image button sends instead the point of the click in the
     image, as [name.x] and [name.y], or [x] and [y] when it has no name.
-    This point is the one recorded by {!track_image_button_clicks} for
-    the last click on this button, (0, 0) if there is none. *)
+    This point is the one that the client program recorded for the last
+    click on this button, (0, 0) if there is none. *)
 
 val send_post_form :
      ?with_credentials:bool

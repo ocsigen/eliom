@@ -57,7 +57,7 @@ val run :
 
     As for a site of a configuration file, the services with a path created
     during the initialisation of the application must be registered by then:
-    otherwise [run] raises {!Common.Eliom_there_are_unregistered_services},
+    otherwise [run] raises [Common.Eliom_there_are_unregistered_services],
     and the server does not start. Unregistered non-attached coservices are
     reported by a warning.
 
