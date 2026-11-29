@@ -240,6 +240,7 @@ for the following reasons:
   all pages. An action implemented as a pathless service will respond
   no matter what page it is called from, so there is no need to create
   a version with POST parameters of each service.
+
 The implementation of the same behavior with standard Web programming
 techniques is usually much more complicated.
 
