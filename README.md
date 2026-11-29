@@ -41,7 +41,7 @@ let () =
   Eliom.Registration.Html.register ~service:myservice
     (fun get_params () ->
       Lwt.return
-         Eliom.Content.Html.F.(html (head (title (txt "")))
+         Eliom.Content.Html.F.(html (head (title (txt "")) [])
                                     (body [h1 [txt "Hello"]])))
 ```
 
@@ -82,7 +82,7 @@ Calling a server function from the client program:
 ```ocaml
 let%rpc f (x : int) : string Lwt.t = ... (* server-side code *)
 
-let%client () =
+let%client g () =
   let%lwt r = f 4 in
   ...
 ```
@@ -94,7 +94,7 @@ let%server r = Eliom.Reference.eref ~scope:Eliom.Common.default_session_scope 0
 
 let%server f () =
   let%lwt v = Eliom.Reference.get r in
-  Eliom.Reference.set r (v + 1);
+  let%lwt () = Eliom.Reference.set r (v + 1) in
   ...
 
 ```
@@ -104,6 +104,7 @@ Where scope can be:
 * `Eliom.Common.default_group_scope` (different value for each user),
 * `Eliom.Common.site_scope` (value for the whole site),
 * `Eliom.Common.global_scope` (global value for the whole server).
+
 Eliom references are persistent if you add
 `~persistent:(name, json_codec)` to function `Eliom.Reference.eref`.
 Their values are then stored with Ocsipersist, whose database location
@@ -111,7 +112,7 @@ must be configured.
 
 ## Learning Eliom
 
-More documentation [here](https://ocsigen.org/tuto/latest/manual/basics).
+More documentation [here](https://ocsigen.org/tuto/latest/basics.html).
 
 Write your first Web and mobile application with Eliom using [Ocsigen Start](https://ocsigen.org/ocsigen-start)
 
@@ -136,8 +137,6 @@ Write your first Web and mobile application with Eliom using [Ocsigen Start](htt
 * Simon Castellan
 * Mauricio Fernandez
 * Archibald Pontier
-* Simon Castellan
 * Kate Deplaix
 
 [ocsigen]: https://www.ocsigen.org/
-[main documentation page]: https://ocsigen.org/tuto/latest/manual/basics
