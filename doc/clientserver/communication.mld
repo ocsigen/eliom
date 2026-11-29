@@ -54,9 +54,10 @@ Exceptions raised in the server-side function cannot be handled
 directly on the client; it is impossible to marshal them in OCaml to
 send them to the client. Instead, if an exception is raised in the
 server function, the function application fails (in Lwt) on the client
-with the exception {{:../eliom.client/Eliom/Client_value/index.html#exception-Exception_on_server}[Eliom.Client_value.Exception_on_server]}
-whose argument describes the original
-exception (according to [Printexc.to_string]).
+with the exception {{:../eliom.client/Eliom/Client_value/index.html#exception-Exception_on_server}[Eliom.Client_value.Exception_on_server]}.
+Its argument is not the original exception, but a random code: the
+server logs the exception as an error, with this code, so that you can
+find it in the server's log.
 
 
 {1:rpc_low_level Remote Procedure Calls: low level API}

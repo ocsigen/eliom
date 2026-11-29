@@ -114,10 +114,11 @@ val call_ocaml_service :
 (** Call a server side service that return an OCaml value.
 
     If the service raises an exception, the call to the
-    [call_ocaml_service] raises an exception {!Client_value.Exception_on_server} whose argument describes the server-side
-    exception.
-    (NB that we cannot send the original exception as-it, because
-    OCaml permits the marshalling of exceptions ...)
+    [call_ocaml_service] raises an exception
+    {!Client_value.Exception_on_server}, whose argument is a code that
+    lets you find the server-side exception in the server's log.
+    (The original exception cannot be sent, because exceptions cannot be
+    marshalled reliably between programs.)
 *)
 
 val exit_to :
