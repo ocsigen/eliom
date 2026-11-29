@@ -21,6 +21,12 @@ Eliom has support for reactive pages (generated on server or client),
 an advanced session mechanism, server to client communication,
 continuation based Web programming, etc.
 
+{%wodoc:@ class=callout%}
+
+New to Ocsigen? Start with the {{!/ocsigen/page-index}Ocsigen tutorial}.
+It builds complete applications step by step, server-side or client-server,
+and is the recommended way to learn Eliom.
+
 {1 Installation Instructions}
 
 {v

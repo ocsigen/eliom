@@ -11,4 +11,4 @@
  ocsipersist
  ocsigen-start.server
  ocsigen-toolkit.client)
-(packages ocsigenserver ocsigen-start ocsigen-toolkit tyxml lwt)
+(packages ocsigenserver ocsigen-start ocsigen-toolkit tyxml lwt ocsigen)
