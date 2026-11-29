@@ -45,6 +45,9 @@ depends: [
 ]
 dev-repo: "git+https://github.com/ocsigen/eliom.git"
 x-maintenance-intent: ["(latest)"]
+# The manual links to Ocsigen Start and Ocsigen Toolkit, which depend on this one.
+x-extra-doc-deps: ["ocsigen-start" "ocsigen-toolkit"]
+
 # these distributions don't offer a recent enough binaryen for wasm_of_ocaml
 x-ci-accept-failures: ["centos-10" "opensuse-15.6" "opensuse-16.0"]
 
