@@ -37,7 +37,7 @@ v}
 
 val set_session_gc_frequency : int option -> unit
 (** Set frequency 
-    for garnage collection of both in memory data and service sessions.
+    for garbage collection of both in memory data and service sessions.
     [None] means never. *)
 
 val set_service_session_gc_frequency : int option -> unit

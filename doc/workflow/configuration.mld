@@ -44,7 +44,9 @@ v}
 Eliom stores persistent session data and persistent Eliom references
 with Ocsipersist. The first extension loads the SQLite backend of
 Ocsipersist, and gives the database file, in an existing directory.
-Since ocsipersist 3.2, there is no default location. See
+Always give it: without [<database>], ocsipersist 3.1 uses the file
+[ocsidb] in the data directory of Ocsigen Server ([<datadir>]),
+and from ocsipersist 3.2 the server does not start. See
 {{!//server/page-state.ocsipersist_config}Configuring the database}
 for the other backends.
 
@@ -85,9 +87,11 @@ add the option [-v] (or [-vv], [-vvv]) of
 the [ocsigenserver] command to have verbose information on what happens
 during requests. Also have a look at the logs when something goes
 wrong: the files of the log directory ([<logdir>]), or syslog
-([<syslog>]). Since Ocsigen Server 8.1, there is no default log
-directory: without these tags, the logs go to the standard output and
-standard error.{%wodoc:end%}
+([<syslog>]). Without these tags, Ocsigen Server 8.0 writes the logs
+to the log directory chosen when it was built (with opam,
+[lib/ocsigenserver/var/log/ocsigenserver] in the switch). From Ocsigen
+Server 8.1, there is no default log directory: without these tags, the
+logs go to the standard output and standard error.{%wodoc:end%}
 
 
 {2 Several Eliom modules for one site}
@@ -250,17 +254,17 @@ v}
 with the exception that it does not load the module using {%wodoc:span class="code"%}Dynlink{%wodoc:end%}, but calls the initialization function.{%html:<br/>%}
 
 You can use functions such as
-{!Eliom.State.create_volatile_table}
-that need information about the site (here, volatile tables are
-associated to a site), only during a request or during the
+{!Eliom.State.set_default_max_service_sessions_per_group}
+that need information about the site (here, the limit is a setting of
+the site), only during a request or during the
 initialization phase of the server.
 
 If you want to use this kind of function before the initialization
 phase, for example if your module is linked statically with the
 server, you must call these functions using function
 {!Eliom.Service.register_eliom_module}.
-(One solution is to use a lazy value to delay the creation of the
-table, and force that value from the registration function).
+If such a function creates a value (a table, for instance), make that
+value lazy and force it from the registration function.
 
 {3:no_config_file Without a configuration file}
 
@@ -275,8 +279,11 @@ of your modules.
 As there is no configuration file, the program must also give the
 location of the Ocsipersist database, with module [Ocsipersist_settings]
 (see {{!//server/page-state.ocsipersist_config}Configuring the database}).
-Since Ocsigen Server 8.1, without [~logdir] (nor [~syslog_facility]),
-the logs go to the standard output and standard error. For example,
+Otherwise, with SQLite or DBM, ocsipersist 3.1 puts it in the current
+directory, and ocsipersist 3.2 fails.
+Without [~logdir] (nor [~syslog_facility]), Ocsigen Server 8.0 writes
+the logs to its default log directory (see Debugging above), and from Ocsigen
+Server 8.1 to the standard output and standard error. For example,
 with the SQLite backend of Ocsipersist:
 
 {@ocaml[

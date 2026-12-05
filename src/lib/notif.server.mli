@@ -92,20 +92,27 @@ module type S = sig
 
       Map a function on this event to react
       to notifications from the server.
+      React keeps only weak references to the events derived from an
+      event: keep the result of the map alive, for instance with
+      [Eliom.Lib.Dom_reference.retain] (on the client), as long as the
+      window lives.
       For example:
 
+      {[
       let%client handle_notification some_stuff ev =
          ...
 
       let%server something some_stuff =
          ignore
            [%client
-              (ignore (React.E.map
-                (handle_notification ~%some_stuff)
-                ~%(Notif_module.client_ev ())
-              ) : unit)
+              (Eliom.Lib.Dom_reference.retain Js_of_ocaml.Dom_html.window
+                 ~keep:
+                   (React.E.map
+                      (handle_notification ~%some_stuff)
+                      ~%(Notif_module.client_ev ()))
+               : unit)
            ]
-
+      ]}
   *)
 
   val clean : unit -> unit

@@ -123,7 +123,7 @@ Just like
 is the shared counterpart of [React],
 {!Eliom.Shared.ReactiveData}
 is the shared counterpart of
-{{:https://github.com/ocsigen/reactiveData}ReactiveData}.
+{{!/reactiveData/ReactiveData}ReactiveData}.
 We provide an example.
 
 {@ocaml[
@@ -172,6 +172,6 @@ re-rendered after every update operation.
 {1 Links}
 
 - {{:http://erratique.ch/software/react} React}
-- {{:https://github.com/ocsigen/reactiveData}ReactiveData}
+- {{!/reactiveData/ReactiveData}ReactiveData}
 - {{!//clientserver/page-multitier}Our PPX syntax extension},
    which is crucial for enabling the discussed paradigm

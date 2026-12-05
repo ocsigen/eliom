@@ -464,8 +464,9 @@ module Streamlist : Registration_sigs.S_with_create
 (** {2 Customizing registration} *)
 
 (** The [Customize] functor allows specialization of service
-    registration functions by customizing the page type. See the {{:https://ocsigen.org/tuto/latest/interaction.html}Eliom
-    tutorial} for example. *)
+    registration functions by customizing the page type. See the
+    {{:https://ocsigen.org/tuto/latest/misc.html#mixing-client-server-application-with-traditional-web-interaction}Eliom
+    tutorial} for an example. *)
 module Customize
     (R : Registration_sigs.S_with_create)
     (T : sig

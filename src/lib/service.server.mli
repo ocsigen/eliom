@@ -23,7 +23,7 @@
     See the Eliom manual for a detailed introduction to the concept of
     {{!//server/services/page-types}Eliom services}.
 
-    See {!create} for the main service creation function.x *)
+    See {!create} for the main service creation function. *)
 
 include Service_sigs.S
 
@@ -43,7 +43,7 @@ val create :
   -> ('gp, 'pp, 'm, 'att, 'co, non_ext, reg, 'tipo, 'gn, 'pn, non_ocaml) t
 (** {b Service definition}
 
-    The function [create ~id ~path ()] creates a service
+    The function [create ~path ~meth ()] creates a service
     ({!Service_sigs.S.t}) identified as per [path] and accepting
     parameters as per [meth]. See {!Service_sigs.S.path_option}
     and {!Service_sigs.TYPES.meth} for the respective arguments.
@@ -96,7 +96,7 @@ val create :
     respectively correspond to the [~scope] and [~secure] arguments
     that will be given to the associated [register]
     function. Otherwise the registration will fail with
-    {Service.Wrong_session_table_for_CSRF_safe_coservice}. See
+    [Service.Wrong_session_table_for_CSRF_safe_coservice]. See
     {!Registration.Html.register},
     {!Registration.App.register} or any other
     {!Registration}[.*.register] functions for a description

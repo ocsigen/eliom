@@ -44,11 +44,12 @@ val close_server_section : string -> unit
     identifies the compilation unit.
 
     Adds the list of recently registered
-    {!Runtime.client_value_datum}s into the queue of server
+    [Runtime.client_value_datum]s into the queue of server
     section data of the compilation unit
-    ({!Lib_base.compilation_unit_global_data}).
+    ([Runtime.compilation_unit_global_data]).
 
-    Called in parallel with {!Client.Syntax_helpers.close_server_section}.  *)
+    Called in parallel with the client-side
+    [Client_core.Syntax_helpers.close_server_section].  *)
 
 val close_client_section :
   string -> (int * Ocsigen_base.Lib.poly * Lib.pos * string option) list -> unit
@@ -56,12 +57,13 @@ val close_client_section :
     argument identifies the compilation unit. The second is the list
     of novel injections in that section.
 
-    Adds a list of {!Lib_base.injection_datum}s into the queue
+    Adds a list of [Runtime.injection_datum]s into the queue
     of client section data of the compilation unit
-    ({!Lib_base.compilation_unit_global_data}).
+    ([Runtime.compilation_unit_global_data]).
 
-    Called in parallel with {!Client.Syntax_helpers.open_client_section}.  *)
+    Called in parallel with the client-side
+    [Client_core.Syntax_helpers.open_client_section].  *)
 
 val escaped_value : 'a -> Runtime.escaped_value
-(** Convert any value to a {! Runtime.escaped_value} for usage
+(** Convert any value to a [Runtime.escaped_value] for usage
     in the [args] argument to {! Syntax.client_value}. *)

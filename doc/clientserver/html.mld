@@ -198,7 +198,7 @@ allows using the classical DOM manipulation functions
 into the DOM tree.
 It relies on React's signal ['a React.signal]. More information about react
 can be found on the {{:http://erratique.ch/software/react} homepage}.
-The react nodes also use {{:https://github.com/ocsigen/reactiveData}ReactiveData},
+The react nodes also use {{!/reactiveData/ReactiveData.RList}ReactiveData},
 which allows to manipulate lists of nodes in a reactive way.
 
 When dealing with dynamic content, one usually ends up with a lot
