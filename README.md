@@ -28,6 +28,12 @@ opam install eliom
 
 ## Getting started
 
+The examples below use the `let%lwt` syntax of `lwt_ppx`
+(`opam install lwt_ppx`). In a project made with
+`eliom-distillery -template app`, add `--preprocess lwt_ppx` to the
+`ocsigen-dune-rules` command at the top of `lib/dune`, then run
+`dune runtest --auto-promote` to regenerate the rules.
+
 Defining a service on path `/foo`, taking any GET parameters:
 
 ```ocaml
@@ -39,7 +45,7 @@ let myservice =
 
 let () =
   Eliom.Registration.Html.register ~service:myservice
-    (fun get_params () ->
+    (fun _get_params () ->
       Lwt.return
          Eliom.Content.Html.F.(html (head (title (txt "")) [])
                                     (body [h1 [txt "Hello"]])))
