@@ -160,13 +160,14 @@ For example, the following code defines a link to the OCaml Wikipedia page:
 
 ```ocaml
 Eliom.Content.Html.D.a
-  (Eliom.Service.extern
-     ~prefix:"http://en.wikipedia.org"
-     ~path:["wiki";""]
-     ~meth:
-       (Eliom.Service.Get
-          Eliom.Parameter.(suffix (all_suffix "suff")))
-     ())
+  ~service:
+    (Eliom.Service.extern
+       ~prefix:"http://en.wikipedia.org"
+       ~path:["wiki";""]
+       ~meth:
+         (Eliom.Service.Get
+            Eliom.Parameter.(suffix (all_suffix "suff")))
+       ())
   [txt "OCaml on Wikipedia"]
   ["OCaml"]
 ```
@@ -226,7 +227,7 @@ But the user does not usually need to bother with this. Eliom abstracts this mec
 
 By default, services are accessible to anybody (*scope* *"site"*). It is possible to restrict the scope of a service, making it available only to a session, a client side process, or a group of sessions.
 
-To limit the scope of a service, just add the argument `~scope` to the [`Eliom.Registration.Html.register`](./../../eliom.server/Eliom-Registration-Html.md#val-register) function (same for the other `register` variants). The default scope is [`Eliom.Common.site_scope`](./../../eliom.server/Eliom-Common.md#type-site_scope).
+To limit the scope of a service, just add the argument `~scope` to the [`Eliom.Registration.Html.register`](./../../eliom.server/Eliom-Registration-Html.md#val-register) function (same for the other `register` variants). The default scope is [`Eliom.Common.site_scope`](./../../eliom.server/Eliom-Common.md#val-site_scope).
 
 The same service can be registered with several scopes. This makes it possible, for example, to generate custom services for a specific user. Eliom will try to find the service by trying the following (in order):
 

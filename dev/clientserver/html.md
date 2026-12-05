@@ -11,7 +11,7 @@ The types in OCaml closest to XML types are *polymorphic variants*. Ocsigen uses
 
 ### The TyXML library vs. the DOM API
 
-On client side there are two kinds of HTML representations: one is based on the [TyXML library](../../../tyxml/dev/tyxml/index.md) and the other one is the browser DOM tree accessible through Js\_of\_ocaml modules `Js_of_ocaml.Dom` and `Js_of_ocaml.Dom_html`. The TyXML representation is a OCaml immutable typed tree. The DOM tree is mutable structure manipulated using the browser API which permit the modification of the displayed page. In the DOM representation, adding a node as a child to an other node removes it from its previous parent.
+On client side there are two kinds of HTML representations: one is based on the [TyXML library](../../../tyxml/dev/tyxml/index.md) and the other one is the browser DOM tree accessible through Js\_of\_ocaml modules [`Js_of_ocaml.Dom`](../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml-Dom.md) and [`Js_of_ocaml.Dom_html`](../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml-Dom_html.md). The TyXML representation is a OCaml immutable typed tree. The DOM tree is mutable structure manipulated using the browser API which permit the modification of the displayed page. In the DOM representation, adding a node as a child to an other node removes it from its previous parent.
 
 Since those representations do not behave at all the same way, they are not used for the same thing.
 
@@ -100,7 +100,7 @@ The module [`Eliom.Content.Html.Manip`](../eliom.client/Eliom/Content/Html/Manip
 
 ### Reactive DOM
 
-`Eliom.Content.Html.R` allows one to insert time-varying values into the DOM tree. It relies on React's signal `'a React.signal`. More information about react can be found on the [homepage](http://erratique.ch/software/react). The react nodes also use [ReactiveData](https://github.com/ocsigen/reactiveData), which allows to manipulate lists of nodes in a reactive way.
+`Eliom.Content.Html.R` allows one to insert time-varying values into the DOM tree. It relies on React's signal `'a React.signal`. More information about react can be found on the [homepage](http://erratique.ch/software/react). The react nodes also use [ReactiveData](../../../reactiveData/dev/ReactiveData-RList.md), which allows to manipulate lists of nodes in a reactive way.
 
 When dealing with dynamic content, one usually ends up with a lot of imperative DOM manipulations: replacing, appending, removing DOM elements, updating attributes, etc. `Html.R` hides most of those imperative DOM operations. Every time a signal changes, the corresponding DOM tree updates itself.
 
@@ -409,7 +409,7 @@ Custom data can be injected into HTML-trees of type [`Eliom.Content.Html.elt`](.
 
 #### Reading/writing the DOM
 
-On the client side, custom data can be read from and written to JavaScript DOM elements of type `Js_of_ocaml.Dom_html.element`.
+On the client side, custom data can be read from and written to JavaScript DOM elements of type [`Js_of_ocaml.Dom_html.element`](../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml-Dom_html-class-type-element.md).
 
 Custom data can be read from a DOM-element with the function [`Eliom.Content.Html.Custom_data.get_dom`](../eliom.client/Eliom/Content/Html/Custom_data/index.html#val-get_dom). If no respective custom data attribute can be found in the element
 

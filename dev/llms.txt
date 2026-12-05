@@ -24,6 +24,7 @@
 - [Writing multi-platform apps with Eliom (Web and mobile)](workflow/mobile.md)
 - [Compiling and configuring Eliom modules](workflow/configuration.md)
 - [Scalability of Eliom apps](workflow/scalability.md)
+- [Migrating to Eliom 13](workflow/migration.md)
 - [Client-server programming](clientserver/index.md)
 - [Library `eliom.client`](eliom.client/index.md)
 - [Library `eliom.ppx.client`](eliom.ppx.client/index.md)

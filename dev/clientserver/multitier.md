@@ -109,7 +109,7 @@ Inside a client fragment, `~%` also accepts the local variables of the server co
 
 ## Restrictions
 
-It is not possible to use injections on values containing a closure. This includes lazy values, objects, or anything containing functions. You can use [`Eliom.Client.server_function`](./../eliom.server/Eliom-Client.md#type-server_function) (`let%rpc`) or client or shared fragments to circumvent this limitation.
+It is not possible to use injections on values containing a closure. This includes lazy values, objects, or anything containing functions. You can use [`Eliom.Client.server_function`](./../eliom.server/Eliom-Client.md#val-server_function) (`let%rpc`) or client or shared fragments to circumvent this limitation.
 
 To extend and customize the serialization from server to client, see chapter [Wrapping values](./wrapping.md).
 

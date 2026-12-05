@@ -14,7 +14,7 @@ Example:
 ```ocaml
 val set_session_gc_frequency : int option -> unit
 ```
-Set frequency for garnage collection of both in memory data and service sessions. `None` means never.
+Set frequency for garbage collection of both in memory data and service sessions. `None` means never.
 
 ```ocaml
 val set_service_session_gc_frequency : int option -> unit

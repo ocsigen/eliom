@@ -66,7 +66,7 @@ let () =
 
 ## ReactiveData
 
-Just like [`Eliom.Shared.React`](./../eliom.server/Eliom-Shared-React.md) is the shared counterpart of `React`, [`Eliom.Shared.ReactiveData`](./../eliom.server/Eliom-Shared-ReactiveData.md) is the shared counterpart of [ReactiveData](https://github.com/ocsigen/reactiveData). We provide an example.
+Just like [`Eliom.Shared.React`](./../eliom.server/Eliom-Shared-React.md) is the shared counterpart of `React`, [`Eliom.Shared.ReactiveData`](./../eliom.server/Eliom-Shared-ReactiveData.md) is the shared counterpart of [ReactiveData](../../../reactiveData/dev/ReactiveData.md). We provide an example.
 
 ```ocaml
 let
@@ -101,5 +101,5 @@ Adding a new element via `cons_to_l` does not rebuild the whole `l_div ()`, but 
 ## Links
 
 - [React](http://erratique.ch/software/react)
-- [ReactiveData](https://github.com/ocsigen/reactiveData)
+- [ReactiveData](../../../reactiveData/dev/ReactiveData.md)
 - [Our PPX syntax extension](./multitier.md), which is crucial for enabling the discussed paradigm

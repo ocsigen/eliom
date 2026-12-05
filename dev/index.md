@@ -18,7 +18,7 @@ opam install eliom
 
 ## A quick tour
 
-Here is a quick overview of what programming with Eliom looks like.
+Here is a quick overview of what programming with Eliom looks like. The examples use the `let%lwt` syntax of `lwt_ppx` (`opam install lwt_ppx`). In a project made with `eliom-distillery -template app`, add `--preprocess lwt_ppx` to the `ocsigen-dune-rules` command at the top of `lib/dune`, then run `dune runtest --auto-promote` to regenerate the rules.
 
 Defining a service on path `/foo`, taking any GET parameters:
 
@@ -31,7 +31,7 @@ let myservice =
 
 let () =
   Eliom.Registration.Html.register ~service:myservice
-    (fun get_params () ->
+    (fun _get_params () ->
       Lwt.return
          Eliom.Content.Html.F.(html (head (title (txt "")) [])
                                     (body [h1 [txt "Hello"]])))
@@ -96,13 +96,14 @@ Where scope can be:
 - `Eliom.Common.default_process_scope` (different value for each tab),
 - `Eliom.Common.default_group_scope` (different value for each user),
 - `Eliom.Common.site_scope` (value for the whole site),
-- `Eliom.Common.global_scope` (global value for the whole server). Eliom references are persistent if you add `~persistent:(name, json_codec)` to function `Eliom.Reference.eref`. Their values are then stored with Ocsipersist, whose database location [must be configured](./server/state.md#ocsipersist_config).
+- `Eliom.Common.global_scope` (global value for the whole server).
+Eliom references are persistent if you add `~persistent:(name, json_codec)` to function `Eliom.Reference.eref`. Their values are then stored with Ocsipersist: give it the location of its database (see [Configuring the database](./server/state.md#ocsipersist_config)).
 
 ## Learning Eliom
 
 To learn Eliom, read one of the main documentation pages first: [application development](https://ocsigen.org/tuto/latest/basics.html) (client-server programming) or [website development](https://ocsigen.org/tuto/latest/basics-server.html) (server-side programming).
 
-Write your first Web and mobile application with Eliom using `Ocsigen Start`.
+Write your first Web and mobile application with Eliom using [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/).
 
 If you want to use Eliom as a traditional server-side Web framework, have a look at these tutorials:
 

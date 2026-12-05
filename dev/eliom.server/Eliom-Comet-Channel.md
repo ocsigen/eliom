@@ -23,9 +23,9 @@ val create :
 ```
 `create s` returns a channel sending the values returned by stream `s`.
 
-There are two kinds of channels created depending on the given scope (defaults to `Common.comet_client_process`).
+There are two kinds of channels created depending on the given scope (defaults to [`Common.comet_client_process_scope`](./Eliom-Common.md#val-comet_client_process_scope)).
 
-With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope) all users knowing the name of the channel can access it. Only one message queue is created: it is what we call a //stateless// channel in the sense that the memory used by the channel does not depend on the number of users. The channel can be reclaimed by the GC when there is no more reference to it. The buffer channel has a limited buffer of size `size` (default: 1000\). If the client requests too old messages, exception `Comet.Channel_full` will be raised (on client side).
+With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope) all users knowing the name of the channel can access it. Only one message queue is created: it is what we call a *stateless* channel in the sense that the memory used by the channel does not depend on the number of users. The channel can be reclaimed by the GC when there is no more reference to it. The buffer channel has a limited buffer of size `size` (default: 1000\). If the client requests too old messages, exception `Comet.Channel_full` will be raised (on client side).
 
 With a scope of level [`Common.client_process_scope`](./Eliom-Common.md#type-client_process_scope) the channel can only be accessed by the user who created it. It can only be created when client process data is available (that is: during a request). The eliom service created to communicate with the client is only available in the scope of the client process. To avoid memory leak when the client do not read sent data, the channel has a limited `size`. When a channel is full, no data can be read from it anymore.
 
@@ -75,4 +75,4 @@ val wait_timeout : ?scope:Common.client_process_scope -> float -> unit Lwt.t
 ```
 `wait_timeout ~scope time` waits for a period of inactivity of length `time` in the `scope`. Only activity on stateful channels is taken into accounts.
 
-The default `scope` is `Common.comet_client_process`.
+The default `scope` is [`Common.comet_client_process_scope`](./Eliom-Common.md#val-comet_client_process_scope).

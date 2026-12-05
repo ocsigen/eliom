@@ -31,9 +31,9 @@ val close_server_section : string -> unit
 ```
 Called at the end of each server or shared section. The argument identifies the compilation unit.
 
-Adds the list of recently registered [`Runtime.client_value_datum`](./Eliom-Runtime.md#type-client_value_datum)s into the queue of server section data of the compilation unit (`Lib_base.compilation_unit_global_data`).
+Adds the list of recently registered `Runtime.client_value_datum`s into the queue of server section data of the compilation unit (`Runtime.compilation_unit_global_data`).
 
-Called in parallel with `Client.Syntax_helpers.close_server_section`.
+Called in parallel with the client-side `Client_core.Syntax_helpers.close_server_section`.
 
 ```ocaml
 val close_client_section : 
@@ -43,11 +43,11 @@ val close_client_section :
 ```
 Called at the end of every client or shared section. The first argument identifies the compilation unit. The second is the list of novel injections in that section.
 
-Adds a list of `Lib_base.injection_datum`s into the queue of client section data of the compilation unit (`Lib_base.compilation_unit_global_data`).
+Adds a list of `Runtime.injection_datum`s into the queue of client section data of the compilation unit (`Runtime.compilation_unit_global_data`).
 
-Called in parallel with `Client.Syntax_helpers.open_client_section`.
+Called in parallel with the client-side `Client_core.Syntax_helpers.open_client_section`.
 
 ```ocaml
 val escaped_value : 'a -> Runtime.escaped_value
 ```
-Convert any value to a [`Runtime.escaped_value`](./Eliom-Runtime.md#type-escaped_value) for usage in the `args` argument to [`Syntax.client_value`](./#val-client_value).
+Convert any value to a `Runtime.escaped_value` for usage in the `args` argument to [`Syntax.client_value`](./#val-client_value).

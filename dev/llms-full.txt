@@ -25,7 +25,7 @@ opam install eliom
 
 ## A quick tour
 
-Here is a quick overview of what programming with Eliom looks like.
+Here is a quick overview of what programming with Eliom looks like. The examples use the `let%lwt` syntax of `lwt_ppx` (`opam install lwt_ppx`). In a project made with `eliom-distillery -template app`, add `--preprocess lwt_ppx` to the `ocsigen-dune-rules` command at the top of `lib/dune`, then run `dune runtest --auto-promote` to regenerate the rules.
 
 Defining a service on path `/foo`, taking any GET parameters:
 
@@ -38,7 +38,7 @@ let myservice =
 
 let () =
   Eliom.Registration.Html.register ~service:myservice
-    (fun get_params () ->
+    (fun _get_params () ->
       Lwt.return
          Eliom.Content.Html.F.(html (head (title (txt "")) [])
                                     (body [h1 [txt "Hello"]])))
@@ -103,13 +103,14 @@ Where scope can be:
 - `Eliom.Common.default_process_scope` (different value for each tab),
 - `Eliom.Common.default_group_scope` (different value for each user),
 - `Eliom.Common.site_scope` (value for the whole site),
-- `Eliom.Common.global_scope` (global value for the whole server). Eliom references are persistent if you add `~persistent:(name, json_codec)` to function `Eliom.Reference.eref`. Their values are then stored with Ocsipersist, whose database location [must be configured](./server/state.md#ocsipersist_config).
+- `Eliom.Common.global_scope` (global value for the whole server).
+Eliom references are persistent if you add `~persistent:(name, json_codec)` to function `Eliom.Reference.eref`. Their values are then stored with Ocsipersist: give it the location of its database (see [Configuring the database](./server/state.md#ocsipersist_config)).
 
 ## Learning Eliom
 
 To learn Eliom, read one of the main documentation pages first: [application development](https://ocsigen.org/tuto/latest/basics.html) (client-server programming) or [website development](https://ocsigen.org/tuto/latest/basics-server.html) (server-side programming).
 
-Write your first Web and mobile application with Eliom using `Ocsigen Start`.
+Write your first Web and mobile application with Eliom using [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/).
 
 If you want to use Eliom as a traditional server-side Web framework, have a look at these tutorials:
 
@@ -344,13 +345,14 @@ For example, the following code defines a link to the OCaml Wikipedia page:
 
 ```ocaml
 Eliom.Content.Html.D.a
-  (Eliom.Service.extern
-     ~prefix:"http://en.wikipedia.org"
-     ~path:["wiki";""]
-     ~meth:
-       (Eliom.Service.Get
-          Eliom.Parameter.(suffix (all_suffix "suff")))
-     ())
+  ~service:
+    (Eliom.Service.extern
+       ~prefix:"http://en.wikipedia.org"
+       ~path:["wiki";""]
+       ~meth:
+         (Eliom.Service.Get
+            Eliom.Parameter.(suffix (all_suffix "suff")))
+       ())
   [txt "OCaml on Wikipedia"]
   ["OCaml"]
 ```
@@ -410,7 +412,7 @@ But the user does not usually need to bother with this. Eliom abstracts this mec
 
 By default, services are accessible to anybody (*scope* *"site"*). It is possible to restrict the scope of a service, making it available only to a session, a client side process, or a group of sessions.
 
-To limit the scope of a service, just add the argument `~scope` to the [`Eliom.Registration.Html.register`](./../../eliom.server/Eliom-Registration-Html.md#val-register) function (same for the other `register` variants). The default scope is [`Eliom.Common.site_scope`](./../../eliom.server/Eliom-Common.md#type-site_scope).
+To limit the scope of a service, just add the argument `~scope` to the [`Eliom.Registration.Html.register`](./../../eliom.server/Eliom-Registration-Html.md#val-register) function (same for the other `register` variants). The default scope is [`Eliom.Common.site_scope`](./../../eliom.server/Eliom-Common.md#val-site_scope).
 
 The same service can be registered with several scopes. This makes it possible, for example, to generate custom services for a specific user. Eliom will try to find the service by trying the following (in order):
 
@@ -711,27 +713,30 @@ Services can send several types of data, using a variety of predefined modules. 
 
  Generating content for the browser
 
-;[`Eliom.Registration.Html`](./../../eliom.server/Eliom-Registration-Html.md) : Registration of functions that generate HTML pages statically checked using polymorphic variant types. You may use constructor functions from [`Eliom.Content.Html.D`](./../../eliom.server/Eliom-Content-Html-D.md) or a syntax extension close to the standard HTML syntax. ;[`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md) : Registration of functions that generate a portion of page using [`Eliom.Content.Html.F`](./../../eliom.server/Eliom-Content-Html-F.md) or the syntax extension (useful for `XMLHttpRequest` requests for example). Do not use with Eliom applications: you can instead use [`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#type-server_function) (or the `let%rpc` syntax) to call server functions that produce HTML nodes. ;[`Eliom.Registration.Html_text`](./../../eliom.server/Eliom-Registration-Html_text.md) : Registration of functions that generate text HTML pages, without any validation of the content. The content type sent by the server is "`text/html`". ;[`Eliom.Registration.CssText`](./../../eliom.server/Eliom-Registration-CssText.md) : Registration of functions that generate CSS pages, without any validation of the content. The content type sent by the server is "`text/css`". ;[`Eliom.Registration.String`](./../../eliom.server/Eliom-Registration-String.md) : Registration of functions that generate text pages, without any validation of the content. The services return a pair of strings. The first string is the content of the page, while the second string is the content type. ;[`Eliom.Registration.File`](./../../eliom.server/Eliom-Registration-File.md) : Registration of services that send files. See [here](./#eliomfiles) for an example of use.
-
+- [`Eliom.Registration.Html`](./../../eliom.server/Eliom-Registration-Html.md): registration of functions that generate HTML pages statically checked using polymorphic variant types. You may use constructor functions from [`Eliom.Content.Html.D`](./../../eliom.server/Eliom-Content-Html-D.md) or a syntax extension close to the standard HTML syntax.
+- [`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md): registration of functions that generate a portion of page using [`Eliom.Content.Html.F`](./../../eliom.server/Eliom-Content-Html-F.md) or the syntax extension (useful for `XMLHttpRequest` requests for example). Do not use with Eliom applications: you can instead use [`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#val-server_function) (or the `let%rpc` syntax) to call server functions that produce HTML nodes.
+- [`Eliom.Registration.Html_text`](./../../eliom.server/Eliom-Registration-Html_text.md): registration of functions that generate text HTML pages, without any validation of the content. The content type sent by the server is "`text/html`".
+- [`Eliom.Registration.CssText`](./../../eliom.server/Eliom-Registration-CssText.md): registration of functions that generate CSS pages, without any validation of the content. The content type sent by the server is "`text/css`".
+- [`Eliom.Registration.String`](./../../eliom.server/Eliom-Registration-String.md): registration of functions that generate text pages, without any validation of the content. The services return a pair of strings. The first string is the content of the page, while the second string is the content type.
+- [`Eliom.Registration.File`](./../../eliom.server/Eliom-Registration-File.md): registration of services that send files. See [here](./#eliomfiles) for an example of use.
  Generating content for client-server applications
 
-;[`Eliom.Registration.App`](./../../eliom.server/Eliom-Registration-App.md) : Functor that allows creation of services belonging to a client-server Eliom application (see [chapter client-server applications](./../../clientserver/applications.md)).
-
+- [`Eliom.Registration.App`](./../../eliom.server/Eliom-Registration-App.md): functor that allows creation of services belonging to a client-server Eliom application (see [chapter client-server applications](./../../clientserver/applications.md)).
  Special browser interaction
 
-;[`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md) : Registration of actions (functions that do not generate any page. See [Action](./#actions)). The page corresponding to the URL (without the special parameter identifying the action) is reloaded after the action by default if possible. ;[`Eliom.Registration.Unit`](./../../eliom.server/Eliom-Registration-Unit.md) : Like [`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md), but the URL is not reloaded after the action. (Same as `Eliom.Registration.Action` with the ``NoReload` option). ;[`Eliom.Registration.redirection.Redirection`](./../../eliom.server/Eliom-Registration.md#type-redirection.Redirection) : Registration of HTTP redirections. The handler returns the service (without parameters) of the page you want to redirect to, wrapped in the `Redirection` constructor. The browser gets a 302 code by default and redoes the request to the new URL. To choose another code, use the `?options` parameter of registration functions, for example `register ~options:`MovedPermanently ...` (301) or `register ~options:`TemporaryRedirect ...` (307). ;[`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) : Same but the output type is a string. Use with care\! Warning: the URL must be absolute.
-
+- [`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md): registration of actions (functions that do not generate any page. See [Action](./#actions)). The page corresponding to the URL (without the special parameter identifying the action) is reloaded after the action by default if possible.
+- [`Eliom.Registration.Unit`](./../../eliom.server/Eliom-Registration-Unit.md): like [`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md), but the URL is not reloaded after the action. (Same as `Eliom.Registration.Action` with the ``NoReload` option).
+- [`Eliom.Registration.Redirection`](./../../eliom.server/Eliom-Registration-Redirection.md): registration of HTTP redirections. The handler returns the service (without parameters) of the page you want to redirect to, wrapped in the `Redirection` constructor. The browser gets a 302 code by default and redoes the request to the new URL. To choose another code, use the `?options` parameter of registration functions, for example `register ~options:`MovedPermanently ...` (301) or `register ~options:`TemporaryRedirect ...` (307).
+- [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md): same but the output type is a string. Use with care\! Warning: the URL must be absolute.
  Customization of other outputs
 
-;[`Eliom.Registration.Customize`](./../../eliom.server/Eliom-Registration-Customize.md) : Specialization of service registration functions by customizing the page type.
-
+- [`Eliom.Registration.Customize`](./../../eliom.server/Eliom-Registration-Customize.md): specialization of service registration functions by customizing the page type.
  Sending caml values to client side code
 
-;[`Eliom.Registration.Ocaml`](./../../eliom.server/Eliom-Registration-Ocaml.md) : Registration of services sending marshalled OCaml values. See the section on [communications in the chapter about client-server applications](./../../clientserver/communication.md).
-
+- [`Eliom.Registration.Ocaml`](./../../eliom.server/Eliom-Registration-Ocaml.md): registration of services sending marshalled OCaml values. See the section on [communications in the chapter about client-server applications](./../../clientserver/communication.md).
  Runtime choice of content
 
-;[`Eliom.Registration.Any`](./../../eliom.server/Eliom-Registration-Any.md) : Registration of services that can choose what they send, for example an HTML page or a file, depending on some situation (parameter, user logged or not, page present in a cache ...). It is also possible to create your own modules for other types of pages. See [here](https://ocsigen.org/tuto/latest/faq.html#choose) for an example of use.
+- [`Eliom.Registration.Any`](./../../eliom.server/Eliom-Registration-Any.md): registration of services that can choose what they send, for example an HTML page or a file, depending on some situation (parameter, user logged or not, page present in a cache ...). It is also possible to create your own modules for other types of pages. See [here](https://ocsigen.org/tuto/latest/faq.html#choose) for an example of use.
 
 ### Advanced output modules
 
@@ -763,7 +768,7 @@ The extension [Staticmod](./types.md#staticparts) is another way to handle stati
 
 #### Sending portions of pages
 
-The [`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md) module allows you to register services that send portions of pages, of any element type. It is sometimes useful to create AJAX pages (i.e. pages using the `XMLHttpRequest` JavaScript object). Note that the service returns a list of blocks. For sending HTML to the client-side portion of an Eliom application, server functions ([`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#type-server_function), `let%rpc`) are better-suited.
+The [`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md) module allows you to register services that send portions of pages, of any element type. It is sometimes useful to create AJAX pages (i.e. pages using the `XMLHttpRequest` JavaScript object). Note that the service returns a list of blocks. For sending HTML to the client-side portion of an Eliom application, server functions ([`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#val-server_function), `let%rpc`) are better-suited.
 
 ```ocaml
 let divpage =
@@ -781,7 +786,7 @@ To send portions of pages of other types, create your own output module with [`E
 
 ##### Redirections to Eliom services
 
-The [`Eliom.Registration.redirection.Redirection`](./../../eliom.server/Eliom-Registration.md#type-redirection.Redirection) module allows one to register HTTP redirections.<br/> If a request is made for such a service, the server asks the browser to retry with another URL.
+The [`Eliom.Registration.Redirection`](./../../eliom.server/Eliom-Registration-Redirection.md) module allows one to register HTTP redirections.<br/> If a request is made for such a service, the server asks the browser to retry with another URL.
 
 Redirection services need to return a GET service without parameter at all. Example:
 
@@ -811,7 +816,7 @@ Note that the cost of a redirection is one more request and one more response.
 
 ##### Redirections to generated URLs
 
-The [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) module allows one to register HTTP redirections to custom URLs provided as strings. In most cases, it is a better idea to use [`Eliom.Registration.redirection.Redirection`](./../../eliom.server/Eliom-Registration.md#type-redirection.Redirection), even for external redirections (using [`Eliom.Service.extern`](./../../eliom.server/Eliom-Service.md#val-extern)). Use [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) only when it is not possible to have a service corresponding to a URL.
+The [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) module allows one to register HTTP redirections to custom URLs provided as strings. In most cases, it is a better idea to use [`Eliom.Registration.Redirection`](./../../eliom.server/Eliom-Registration-Redirection.md), even for external redirections (using [`Eliom.Service.extern`](./../../eliom.server/Eliom-Service.md#val-extern)). Use [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) only when it is not possible to have a service corresponding to a URL.
 
 Notice that the supplied URL must be absolute.
 
@@ -819,12 +824,13 @@ Notice that the supplied URL must be absolute.
 
 Actions are used to perform side effects before generating the fallback of a service. When an action is called, the service handler is executed, then the service handler of the fallback service is executed.
 
-Eliom references of scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#type-request_scope) set in an action handler are still available in the service handler of the fallback.
+Eliom references of scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#val-request_scope) set in an action handler are still available in the service handler of the fallback.
 
 A common use of actions and pathless services working synergistically is the implementation of login/logout forms. Actions are well-suited for the following reasons:
 
 - Connection and disconnection can happen as the side-effect of the action, after which we stay on the same page; and
-- The connection/disconnection form generally needs to be present on all pages. An action implemented as a pathless service will respond no matter what page it is called from, so there is no need to create a version with POST parameters of each service. The implementation of the same behavior with standard Web programming techniques is usually much more complicated.
+- The connection/disconnection form generally needs to be present on all pages. An action implemented as a pathless service will respond no matter what page it is called from, so there is no need to create a version with POST parameters of each service.
+The implementation of the same behavior with standard Web programming techniques is usually much more complicated.
 
 #### Registering services that decide what they want to send
 
@@ -1089,7 +1095,7 @@ You can check whether a service was directly called or if it was used as a fallb
 
 #### Error in service handlers of actions
 
-If something wrong happens during an action, it is possible to inform the service generating the page. For instance, you may want to display a "wrong password" message after an aborted connection. To transmit this kind of information, use Eliom references (see module [`Eliom.Reference`](./../../eliom.server/Eliom-Reference.md)) created using scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#type-request_scope). The value will be available to the service generating the page.
+If something wrong happens during an action, it is possible to inform the service generating the page. For instance, you may want to display a "wrong password" message after an aborted connection. To transmit this kind of information, use Eliom references (see module [`Eliom.Reference`](./../../eliom.server/Eliom-Reference.md)) created using scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#val-request_scope). The value will be available to the service generating the page.
 
 Other example: creating user accounts using actions. If the creation fails, you may want to display some message to the user, like "password too weak" or "name already used".
 
@@ -1309,7 +1315,7 @@ let my_service_with_get_and_post =
 
 To create a POST form, use the `Eliom.Content.Html.D.Form.post_form` function. It is similar to `Eliom.Content.Html.D.Form.get_form` with an additional parameter for the GET parameters you want to put in the URL (if any). Here, `form2` is a page containing a form to the service `my_service_with_post_params`, and `form3` (defined using the TyXML syntax extension) contains a form to `my_service_with_get_and_post`, with a GET parameter. `form4` is a form to an external page.
 
-*Warning:* Some examples in this section use the Tyxml syntax extension. (See [Tyxml's manual](../../../../tyxml/dev/tyxml/ppx.md)). *Warning:* After installing Tyxml, add `tyxml-ppx` to the PPX of your project: in a project made from the template `app`, add `--preprocess tyxml-ppx` to the invocation of `ocsigen-dune-rules` in its `dune` files.
+*Warning:* Some examples in this section use the Tyxml syntax extension. (See [Tyxml's manual](../../../../tyxml/dev/tyxml/ppx.md)). *Warning:* The Tyxml syntax extension is in opam package `tyxml-ppx`. Install it, then add it to the PPX of your project: in a project made from the template `app`, add `--preprocess tyxml-ppx` to the invocation of `ocsigen-dune-rules` in its `dune` files, and run `dune runtest --auto-promote` to regenerate the build rules.
 
 ```ocaml
   let form2 =
@@ -1381,7 +1387,7 @@ This section shows more advanced use of page parameters and corresponding forms.
 
 ### Parsing parameters using regular expressions
 
-`Eliom.Parameter.regexp` allows parsing page parameters using (Perl-compatible) regular expressions, of type `Re.Pcre.regexp` (from the [Re](https://github.com/ocaml/ocaml-re) library). The following example shows a service that accepts only parameters values enclosed between `{%html:%} and {%html:%}`:
+`Eliom.Parameter.regexp` allows parsing page parameters using (Perl-compatible) regular expressions, of type `Re.Pcre.regexp` (from the [Re](https://github.com/ocaml/ocaml-re) library). The following example shows a service that accepts only parameters values enclosed between `[` and `]`:
 
 ```ocaml
 let myregexp = Re.Pcre.regexp "\\[(.*)\\]"
@@ -1991,7 +1997,7 @@ The [`Eliom.Reference`](./../eliom.server/Eliom-Reference.md) module also define
 
 ### Persistent references
 
-Persistent references are Eliom references that survive a restart of the server. Their values are stored with [`Ocsipersist`](../../../ocsipersist/dev/ocsipersist/Ocsipersist.md), like the data of persistent sessions. Ocsipersist has three backends: SQLite (package `ocsipersist-sqlite`), DBM (`ocsipersist-dbm`) and PostgreSQL (`ocsipersist-pgsql`). Your program must link one of them, and give it the location of the database (see [Configuring the database](./#ocsipersist_config)). Since ocsipersist 3\.2, there is no default location.
+Persistent references are Eliom references that survive a restart of the server. Their values are stored with [Ocsipersist](https://ocsigen.org/ocsipersist/latest/), like the data of persistent sessions. Ocsipersist has three backends: SQLite (package `ocsipersist-sqlite`), DBM (`ocsipersist-dbm`) and PostgreSQL (`ocsipersist-pgsql`). Your program must link one of them, and give it the location of the database (see [Configuring the database](./#ocsipersist_config)). With SQLite and DBM, always give it: without it, ocsipersist 3\.1 uses a default location (in the data directory of Ocsigen Server with a configuration file, in the current directory without one), and ocsipersist 3\.2 fails.
 
 Persistent references are created by adding the `~persistent` parameter to the [`Eliom.Reference.eref`](./../eliom.server/Eliom-Reference.md#val-eref) function calls. Since Eliom 13, the value of this parameter is a pair `(name, codec)`: `name` is the name of the reference in the database, and `codec` is a `Deriving_Json` codec used to serialise the stored value:
 
@@ -2200,13 +2206,13 @@ To generate a context-aware menu on your Web page, you can use the function [`El
 Here is a simple example:
 
 ```ocaml
-let mymenu =
+let mymenu ?service () =
   let items =
     [(home,     [txt "Home"]);
      (info,     [txt "More info"]);
      (tutorial, [txt "Documentation"])]
   in
-  Eliom.Tools.D.menu ~classe:["menuprincipal"] items
+  Eliom.Tools.D.menu ~classe:["menuprincipal"] items ?service ()
 ```
 `items` is a list of pairs correlating the services to be linked with the text to be displayed: `home`, `info`, and `tutorial` are our three services (generated, for example, by [`Eliom.Service.create`](./../eliom.server/Eliom-Service.md#val-create) and registered with an application module made with [`Eliom.Registration.App`](./../eliom.server/Eliom-Registration-App.md)).
 
@@ -2530,7 +2536,7 @@ Inside a client fragment, `~%` also accepts the local variables of the server co
 
 ## Restrictions
 
-It is not possible to use injections on values containing a closure. This includes lazy values, objects, or anything containing functions. You can use [`Eliom.Client.server_function`](./../eliom.server/Eliom-Client.md#type-server_function) (`let%rpc`) or client or shared fragments to circumvent this limitation.
+It is not possible to use injections on values containing a closure. This includes lazy values, objects, or anything containing functions. You can use [`Eliom.Client.server_function`](./../eliom.server/Eliom-Client.md#val-server_function) (`let%rpc`) or client or shared fragments to circumvent this limitation.
 
 To extend and customize the serialization from server to client, see chapter [Wrapping values](./wrapping.md).
 
@@ -2580,7 +2586,7 @@ The types in OCaml closest to XML types are *polymorphic variants*. Ocsigen uses
 
 ### The TyXML library vs. the DOM API
 
-On client side there are two kinds of HTML representations: one is based on the [TyXML library](../../../tyxml/dev/tyxml/index.md) and the other one is the browser DOM tree accessible through Js\_of\_ocaml modules `Js_of_ocaml.Dom` and `Js_of_ocaml.Dom_html`. The TyXML representation is a OCaml immutable typed tree. The DOM tree is mutable structure manipulated using the browser API which permit the modification of the displayed page. In the DOM representation, adding a node as a child to an other node removes it from its previous parent.
+On client side there are two kinds of HTML representations: one is based on the [TyXML library](../../../tyxml/dev/tyxml/index.md) and the other one is the browser DOM tree accessible through Js\_of\_ocaml modules [`Js_of_ocaml.Dom`](../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml-Dom.md) and [`Js_of_ocaml.Dom_html`](../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml-Dom_html.md). The TyXML representation is a OCaml immutable typed tree. The DOM tree is mutable structure manipulated using the browser API which permit the modification of the displayed page. In the DOM representation, adding a node as a child to an other node removes it from its previous parent.
 
 Since those representations do not behave at all the same way, they are not used for the same thing.
 
@@ -2669,7 +2675,7 @@ The module [`Eliom.Content.Html.Manip`](../eliom.client/Eliom/Content/Html/Manip
 
 ### Reactive DOM
 
-`Eliom.Content.Html.R` allows one to insert time-varying values into the DOM tree. It relies on React's signal `'a React.signal`. More information about react can be found on the [homepage](http://erratique.ch/software/react). The react nodes also use [ReactiveData](https://github.com/ocsigen/reactiveData), which allows to manipulate lists of nodes in a reactive way.
+`Eliom.Content.Html.R` allows one to insert time-varying values into the DOM tree. It relies on React's signal `'a React.signal`. More information about react can be found on the [homepage](http://erratique.ch/software/react). The react nodes also use [ReactiveData](../../../reactiveData/dev/ReactiveData-RList.md), which allows to manipulate lists of nodes in a reactive way.
 
 When dealing with dynamic content, one usually ends up with a lot of imperative DOM manipulations: replacing, appending, removing DOM elements, updating attributes, etc. `Html.R` hides most of those imperative DOM operations. Every time a signal changes, the corresponding DOM tree updates itself.
 
@@ -2978,7 +2984,7 @@ Custom data can be injected into HTML-trees of type [`Eliom.Content.Html.elt`](.
 
 #### Reading/writing the DOM
 
-On the client side, custom data can be read from and written to JavaScript DOM elements of type `Js_of_ocaml.Dom_html.element`.
+On the client side, custom data can be read from and written to JavaScript DOM elements of type [`Js_of_ocaml.Dom_html.element`](../../../js_of_ocaml/dev/js_of_ocaml/Js_of_ocaml-Dom_html-class-type-element.md).
 
 Custom data can be read from a DOM-element with the function [`Eliom.Content.Html.Custom_data.get_dom`](../eliom.client/Eliom/Content/Html/Custom_data/index.html#val-get_dom). If no respective custom data attribute can be found in the element
 
@@ -3015,7 +3021,7 @@ Besides injections and client values, as described in the documentation of our [
 
 ## Remote Procedure Calls
 
-Eliom provides an easy way to call server functions from the client using a PPX syntax extension (provided by opam package `ocsigen-ppx-rpc`).
+Eliom provides an easy way to call server functions from the client using a PPX syntax extension (provided by opam package [`ocsigen-ppx-rpc`](https://github.com/ocsigen/ocsigen-ppx-rpc)). The build rules generated by [ocsigen-dune-rules](https://github.com/ocsigen/ocsigen-dune-rules), as in the template `app` of the [distillery](./../workflow/distillery.md), enable it.
 
 Example:
 
@@ -3034,7 +3040,7 @@ let%client () =
        Lwt.async
          (fun () -> log "Hello from the client to the server!"))
 ```
-The type annotations are mandatory, for the syntax extension to be able to inject the correct serialisation functions. The serialisation functions for each type must be derivable using `Deriving_Json`. To do that, just add `[@@deriving json]` after your type definitions.
+The type annotations are mandatory, for the syntax extension to be able to inject the correct serialisation functions. The serialisation functions for each type must be derivable using [`Deriving_Json`](../../../js_of_ocaml/dev/js_of_ocaml/Deriving_Json.md). To do that, just add `[@@deriving json]` after your type definitions.
 
 Example:
 
@@ -3042,7 +3048,7 @@ Example:
 type%shared t = A | B
 [@@deriving json]
 ```
-Exceptions raised in the server-side function cannot be handled directly on the client; it is impossible to marshal them in OCaml to send them to the client. Instead, if an exception is raised in the server function, the function application fails (in Lwt) on the client with the exception [`Eliom.Client_value.Exception_on_server`](../eliom.client/Eliom/Client_value/index.html#exception-Exception_on_server) whose argument describes the original exception (according to `Printexc.to_string`).
+Exceptions raised in the server-side function cannot be handled directly on the client; it is impossible to marshal them in OCaml to send them to the client. Instead, if an exception is raised in the server function, the function application fails (in Lwt) on the client with the exception [`Eliom.Client_value.Exception_on_server`](../eliom.client/Eliom/Client_value/index.html#exception-Exception_on_server). Its argument is not the original exception, but a random code: the server logs the exception as an error, with this code, so that you can find it in the server's log.
 
 ## Remote Procedure Calls: low level API
 
@@ -3056,9 +3062,9 @@ let%server log str = Lwt_io.write_line Lwt_io.stdout str
 let%client log =
   ~%(Eliom.Client.server_function [%json: string] log)
 ```
-A function `'a -> 'b Lwt.t` can be wrapped on the server by [`Eliom.Client.server_function`](./../eliom.server/Eliom-Client.md#type-server_function). When the result is injected to the client, it appears as a plain function `'a -> 'b Lwt.t`.
+A function `'a -> 'b Lwt.t` can be wrapped on the server by [`Eliom.Client.server_function`](./../eliom.server/Eliom-Client.md#val-server_function). When the result is injected to the client, it appears as a plain function `'a -> 'b Lwt.t`.
 
-It is necessary to provide an instance of `Deriving_Json` for the argument type, to safely send the argument from the client to the server. Syntax `[%json: t]` corresponds to the serialisation functions of type `t`
+It is necessary to provide an instance of [`Deriving_Json`](../../../js_of_ocaml/dev/js_of_ocaml/Deriving_Json.md) for the argument type, to safely send the argument from the client to the server. Syntax `[%json: t]` corresponds to the serialisation functions of type `t`
 
 Every call to `server_function` creates a new pathless POST service. If you want to use a server function in multiple places, it is thus advisable to only apply `server_function` once and bind it to an identifier.
 
@@ -3118,7 +3124,7 @@ Since the client-side representation of values differs from the server-side repr
 
 ## Send OCaml values to services
 
-The client can send OCaml values as parameters to services. To do that, declare the expected parameter type using `Eliom.Parameter.ocaml` (see [`Eliom.Parameter_sigs.S.ocaml`](./../eliom.server/Eliom-Parameter_sigs-module-type-S.md#type-ocaml)).
+The client can send OCaml values as parameters to services. To do that, declare the expected parameter type using `Eliom.Parameter.ocaml` (see [`Eliom.Parameter_sigs.S.ocaml`](./../eliom.server/Eliom-Parameter_sigs-module-type-S.md#val-ocaml)).
 
 This is used for example to implement server functions.
 
@@ -3170,7 +3176,7 @@ let _ =
                        ]]
                  [txt "Click to send Ocaml data"]])))
 ```
-It works for the datatypes you define, and the data types from OCaml's standard library. For types defined in third-party libraries, have a look at Js\_of\_ocaml's `Deriving_Json`.
+It works for the datatypes you define, and the data types from OCaml's standard library. For types defined in third-party libraries, have a look at Js\_of\_ocaml's [`Deriving_Json`](../../../js_of_ocaml/dev/js_of_ocaml/Deriving_Json.md).
 
 ## Server sending data (lower level interfaces for notifications)
 
@@ -3199,7 +3205,7 @@ Channels can be closed on client side by cancelling a thread waiting for data on
 
 Like services, channels have a scope (only site or client process). The constraints vary with respect to the scope you choose:
 
-- Channels created with scope [`Eliom.Common.site_scope`](./../eliom.server/Eliom-Common.md#type-site_scope) or using [`Eliom.Comet.Channel.create_newest`](./../eliom.server/Eliom-Comet-Channel.md#val-create_newest) are stateless channels: the memory consumption does not depend on the number of users requesting data on it. When the channels are not reachable from the server code, they are garbage-collected and closed. Named stateless channels can be accessed from [other servers](./#cors_channels).
+- Channels created with scope [`Eliom.Common.site_scope`](./../eliom.server/Eliom-Common.md#val-site_scope) or using [`Eliom.Comet.Channel.create_newest`](./../eliom.server/Eliom-Comet-Channel.md#val-create_newest) are stateless channels: the memory consumption does not depend on the number of users requesting data on it. When the channels are not reachable from the server code, they are garbage-collected and closed. Named stateless channels can be accessed from [other servers](./#cors_channels).
 - Channels created with scope [`Eliom.Common.default_process_scope`](./../eliom.server/Eliom-Common.md#val-default_process_scope) must be created inside a service handler. They are assigned to a particular client process. Different channels created with the same stream do not share memory. They are closed when requested or when the client process is closed. It is possible to know when a client stops requesting data on those channels using [`Eliom.Comet.Channel.wait_timeout`](./../eliom.server/Eliom-Comet-Channel.md#val-wait_timeout). Be careful about memory consumption when using client process channels.
 
 ### Comet configuration
@@ -3367,7 +3373,7 @@ let () =
 
 ## ReactiveData
 
-Just like [`Eliom.Shared.React`](./../eliom.server/Eliom-Shared-React.md) is the shared counterpart of `React`, [`Eliom.Shared.ReactiveData`](./../eliom.server/Eliom-Shared-ReactiveData.md) is the shared counterpart of [ReactiveData](https://github.com/ocsigen/reactiveData). We provide an example.
+Just like [`Eliom.Shared.React`](./../eliom.server/Eliom-Shared-React.md) is the shared counterpart of `React`, [`Eliom.Shared.ReactiveData`](./../eliom.server/Eliom-Shared-ReactiveData.md) is the shared counterpart of [ReactiveData](../../../reactiveData/dev/ReactiveData.md). We provide an example.
 
 ```ocaml
 let
@@ -3402,7 +3408,7 @@ Adding a new element via `cons_to_l` does not rebuild the whole `l_div ()`, but 
 ## Links
 
 - [React](http://erratique.ch/software/react)
-- [ReactiveData](https://github.com/ocsigen/reactiveData)
+- [ReactiveData](../../../reactiveData/dev/ReactiveData.md)
 - [Our PPX syntax extension](./multitier.md), which is crucial for enabling the discussed paradigm
 
 
@@ -3587,18 +3593,18 @@ For examples, see pre-defined templates like `app`, `basic.ppx` and `os` (from O
 
 Starting with Eliom 6\.0, you can write HTML5 mobile apps with Eliom. It is also possible to have one single code base for your Web and mobile apps (Android, iOS).
 
-The best way to start with this feature is to install `Ocsigen Start`. It contains all the instructions and a template with code samples that you can adapt to your needs.
+The best way to start with this feature is to install [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/). It contains all the instructions and a template with code samples that you can adapt to your needs.
 
 Here are the main principles for writing multi-platform apps with Eliom:
 
 - Use responsive Web design to make your app work with any screen size.
 - Register all your services in shared sections. The mobile app will use the client-side implementation. The Web app will generate the pages server-side during the first request, and by default, subsequent pages will be generated client-side. For more info, see the [client-side services chapter](./../clientserver/services.md) of this manual.
-- Be careful with the order of evaluation, which is different when pages are generated client-side. Client sections sent by the server will be executed when the page is ready and already displayed. But if the page is generated client-side, client sections will be executed straight away. You may sometimes want to delay their execution until the element is inserted in the page (try `/ocsigen-toolkit.client/Ot.Nodeready.nodeready`).
+- Be careful with the order of evaluation, which is different when pages are generated client-side. Client sections sent by the server will be executed when the page is ready and already displayed. But if the page is generated client-side, client sections will be executed straight away. You may sometimes want to delay their execution until the element is inserted in the page (try [`Ot.Nodeready.nodeready`](https://ocsigen.org/ocsigen-toolkit/latest/ocsigen-toolkit.client/Ot/Nodeready/index.html#val-nodeready)).
 - Use Apache Cordova to access the mobile device APIs.
-- The main difference between the Web and mobile version is that the mobile app starts client-side, whereas the Web app is sent by the server. This means that the server won't be able to send global injections (`~%v` where `v` is a global server-side value) to the client. To solve this problem, the mobile app of `Ocsigen Start` starts with a loader script (`eliom_loader.js`), which gets the global data from the server.
-- Define JavaScript variables `__eliom_server` and `__eliom_app_name` in the `index.html` of your mobile app, to set the main server and the name of the app. See [`Eliom.Client.init_client_app`](../eliom.client/Eliom/Client/index.html#val-init_client_app) and the default `eliom.html` file generated by `Ocsigen Start`.
-- Use function [`Eliom.Client.is_client_app`](./../eliom.server/Eliom-Client.md#val-is_client_app) to test whether you are running a mobile app (an app that was started client-side). `Ocsigen Start` also has a class `os-client-app` on the `html` tag.
-- The JavaScript file generated by Js\_of\_ocaml will be included in your mobile app. But it must match exactly the version of the app that is running on the server. To ensure that, we recommend to update the client-side app automatically when the server is updated (for example with Cordova Hot-code-push, as in `Ocsigen Start`), and possibly to keep several versions of your server app, with a load balancer to reach the server that corresponds to the client-side version.
+- The main difference between the Web and mobile version is that the mobile app starts client-side, whereas the Web app is sent by the server. This means that the server won't be able to send global injections (`~%v` where `v` is a global server-side value) to the client. To solve this problem, the mobile app of [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/) starts with a loader script (`eliom_loader.js`), which gets the global data from the server.
+- Define JavaScript variables `__eliom_server` and `__eliom_app_name` in the `index.html` of your mobile app, to set the main server and the name of the app. See [`Eliom.Client.init_client_app`](../eliom.client/Eliom/Client/index.html#val-init_client_app) and the default `eliom.html` file generated by [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/).
+- Use function [`Eliom.Client.is_client_app`](./../eliom.server/Eliom-Client.md#val-is_client_app) to test whether you are running a mobile app (an app that was started client-side). [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/) also has a class `os-client-app` on the `html` tag.
+- The JavaScript file generated by Js\_of\_ocaml will be included in your mobile app. But it must match exactly the version of the app that is running on the server. To ensure that, we recommend to update the client-side app automatically when the server is updated (for example with Cordova Hot-code-push, as in [Ocsigen Start](https://ocsigen.org/ocsigen-start/latest/)), and possibly to keep several versions of your server app, with a load balancer to reach the server that corresponds to the client-side version.
 - By default, all URLs generated by the client app are absolute. Use ~absolute:false for the URLs of all the local assets (css, js...)
 Some caveats:
 
@@ -3639,7 +3645,7 @@ To run an Ocsigen server with an Eliom module `example.cmo`, add the following l
   </site>
 </host>
 ```
-Eliom stores persistent session data and persistent Eliom references with Ocsipersist. The first extension loads the SQLite backend of Ocsipersist, and gives the database file, in an existing directory. Since ocsipersist 3\.2, there is no default location. See [Configuring the database](./../server/state.md#ocsipersist_config) for the other backends.
+Eliom stores persistent session data and persistent Eliom references with Ocsipersist. The first extension loads the SQLite backend of Ocsipersist, and gives the database file, in an existing directory. Always give it: without `<database>`, ocsipersist 3\.1 uses the file `ocsidb` in the data directory of Ocsigen Server (`<datadir>`), and from ocsipersist 3\.2 the server does not start. See [Configuring the database](./../server/state.md#ocsipersist_config) for the other backends.
 
 The block surrounded by the `<site>` tag creates a sub-site on your host, in directory `examples`. The `<site>` tag is optional if you want to register your services at the root of the server path tree.
 
@@ -3663,7 +3669,7 @@ You should see the pages of your module in site `examples/`, for example at url 
 
 **Tip:** Add the option `<debugmode/>` in the configuration file during the development process of your application. Thus, Ocsigen server will display the exceptions raised during the generation of a page in error pages.
 
-**Tip:** To debug your programs, add the option `-v` (or `-vv`, `-vvv`) of the `ocsigenserver` command to have verbose information on what happens during requests. Also have a look at the logs when something goes wrong: the files of the log directory (`<logdir>`), or syslog (`<syslog>`). Since Ocsigen Server 8\.1, there is no default log directory: without these tags, the logs go to the standard output and standard error.
+**Tip:** To debug your programs, add the option `-v` (or `-vv`, `-vvv`) of the `ocsigenserver` command to have verbose information on what happens during requests. Also have a look at the logs when something goes wrong: the files of the log directory (`<logdir>`), or syslog (`<syslog>`). Without these tags, Ocsigen Server 8\.0 writes the logs to the log directory chosen when it was built (with opam, `lib/ocsigenserver/var/log/ocsigenserver` in the switch). From Ocsigen Server 8\.1, there is no default log directory: without these tags, the logs go to the standard output and standard error.
 
 ### Several Eliom modules for one site
 
@@ -3766,15 +3772,15 @@ To initialize the module from the configuration file, use the syntax:
 
 with the exception that it does not load the module using Dynlink, but calls the initialization function.<br/>
 
-You can use functions such as [`Eliom.State.create_volatile_table`](./../eliom.server/Eliom-State.md#val-create_volatile_table) that need information about the site (here, volatile tables are associated to a site), only during a request or during the initialization phase of the server.
+You can use functions such as [`Eliom.State.set_default_max_service_sessions_per_group`](./../eliom.server/Eliom-State.md#val-set_default_max_service_sessions_per_group) that need information about the site (here, the limit is a setting of the site), only during a request or during the initialization phase of the server.
 
-If you want to use this kind of function before the initialization phase, for example if your module is linked statically with the server, you must call these functions using function [`Eliom.Service.register_eliom_module`](./../eliom.server/Eliom-Service.md#val-register_eliom_module). (One solution is to use a lazy value to delay the creation of the table, and force that value from the registration function).
+If you want to use this kind of function before the initialization phase, for example if your module is linked statically with the server, you must call these functions using function [`Eliom.Service.register_eliom_module`](./../eliom.server/Eliom-Service.md#val-register_eliom_module). If such a function creates a value (a table, for instance), make that value lazy and force it from the registration function.
 
 #### Without a configuration file
 
 A program can also start the server itself, without a configuration file, with [`Ocsigen.Server.start`](../../../ocsigenserver/dev/Ocsigen-Server.md#val-start) (see [Using Ocsigen Server as a library](../../../ocsigenserver/dev/staticlink.md)). The instruction [`Eliom.App.run`](./../eliom.server/Eliom-App.md#val-run) runs your Eliom application in a host or a site, and its optional parameters replace the options of the `<eliom>` tag. The services can then be registered by the toplevel code of your modules.
 
-As there is no configuration file, the program must also give the location of the Ocsipersist database, with module `Ocsipersist_settings` (see [Configuring the database](./../server/state.md#ocsipersist_config)). Since Ocsigen Server 8\.1, without `~logdir` (nor `~syslog_facility`), the logs go to the standard output and standard error. For example, with the SQLite backend of Ocsipersist:
+As there is no configuration file, the program must also give the location of the Ocsipersist database, with module `Ocsipersist_settings` (see [Configuring the database](./../server/state.md#ocsipersist_config)). Otherwise, with SQLite or DBM, ocsipersist 3\.1 puts it in the current directory, and ocsipersist 3\.2 fails. Without `~logdir` (nor `~syslog_facility`), Ocsigen Server 8\.0 writes the logs to its default log directory (see Debugging above), and from Ocsigen Server 8\.1 to the standard output and standard error. For example, with the SQLite backend of Ocsipersist:
 
 ```ocaml
 let () =
@@ -3940,7 +3946,74 @@ Here are a few hints on how to write scalable Eliom applications, running on mul
 - Use an external load balancer that will route all the requests of a same user agent to the same server (using cookies for example).
 - Be careful with all global data (references, dynamically created services ...).
 - Use a distributed backend for Ocsipersist (postgresql for example), and disable persistent GC for all but one (by setting `<persistentsessiongcfrequency value="infinity" />`).
-- If you are using [`Eliom.Notif`](./../eliom.server/Eliom-Notif.md) or `/ocsigen-start.server/Os.Notif`, broadcast your notifications to all the servers.
+- If you are using [`Eliom.Notif`](./../eliom.server/Eliom-Notif.md) or [`Os.Notif`](https://ocsigen.org/ocsigen-start/latest/ocsigen-start.server/Os/Notif/index.html), broadcast your notifications to all the servers.
+
+
+---
+
+# Migrating to Eliom 13
+
+This page lists the changes of Eliom 13 that require changes in an application written for Eliom 12\. The [migration page of the tutorial](https://ocsigen.org/tuto/latest/migration.html) explains step by step how to move to the new module names of all the Ocsigen projects (Eliom, Ocsigen Server, Ocsigen Toolkit and Ocsigen Start). The file [CHANGES](https://github.com/ocsigen/eliom/blob/master/CHANGES) lists all the changes.
+
+## Dependencies
+
+Eliom 13 requires OCaml 4\.14 or later, Ocsigen Server 8\.0, TyXML 5\.0, ocsipersist 3\.1 and js\_of\_ocaml 6\.4. Ocsigen Server 8 renames its modules too (`Ocsigen_extensions` becomes `Ocsigen.Extensions`, for instance). TyXML 5 changes some element and attribute types: see its own changelog.
+
+## Module names
+
+The modules of Eliom are now submodules of module `Eliom`: `Eliom_service` becomes [`Eliom.Service`](./../eliom.server/Eliom-Service.md), `Eliom_content` becomes [`Eliom.Content`](./../eliom.server/Eliom-Content.md), `Eliom_common` becomes [`Eliom.Common`](./../eliom.server/Eliom-Common.md), and so on. A few modules keep their name, inside `Eliom`: `Eliom.Eliom_form`, `Eliom.Eliom_lazy`, `Eliom.Eliom_react` and `Eliom.Eliom_uri`.
+
+To migrate progressively, the opam package `eliom-compat` provides the old names as aliases of the new modules. Add library `eliom-compat.server` to the server side of your program, and `eliom-compat.client` to its client side.
+
+Two changes are not covered by `eliom-compat`:
+
+- `Eliom.run` is now [`Eliom.App.run`](./../eliom.server/Eliom-App.md#val-run): module `Eliom`, generated by dune, can only contain modules.
+- A functor parameter of type `module type of Eliom_content.Html.F` no longer type-checks against `Eliom_content.Html.D` (the errors mention `Eliom__Content`). Use the module type [`Eliom.Content.Html.T`](./../eliom.server/Eliom-Content-Html-module-type-T.md) instead (also available as `Eliom_content.Html.T`).
+
+## Build
+
+The syntax extension now processes only `.eliom` and `.eliomi` files. It leaves plain `.ml` and `.mli` files unchanged: keep the client-server code (`let%client`, `[%client ...]`, `~%x`...) in `.eliom` files.
+
+The ocamlbuild plugin `eliom.ocamlbuild` is removed. Build with dune: [ocsigen-dune-rules](https://github.com/ocsigen/ocsigen-dune-rules) generates the dune rules of a client-server application or library, as in the template `app` of the [distillery](./distillery.md).
+
+## Persistent data
+
+Eliom no longer serialises persistent data with `Stdlib.Marshal`. Persistent Eliom references and persistent tables take a `Deriving_Json` codec, for a type `t` annotated with `[@@deriving json]`:
+
+```ocaml
+let r = Eliom.Reference.eref ~scope ~persistent:("name", [%json: t]) v
+let table = Eliom.State.create_persistent_table ~scope ~json:[%json: t] "name"
+```
+**Upgrading resets all persistent data:** persistent references, persistent session data, persistent cookies and session groups. Eliom 13 stores them in new tables and never reads the old ones. Export the data you cannot lose before upgrading. See [Persistent references](./../server/state.md#persistent_eref).
+
+## Limits on sessions and services
+
+The sessions without a session group, and the anonymous coservices registered in the global table during requests, are now limited for the whole site instead of per sub network of the client. In the configuration file:
+
+- `<maxvolatilesessionspersubnet>`, `<maxservicesessionspersubnet>` and `<maxdatasessionspersubnet>` become `<maxvolatilesessionswithoutgroup>`, `<maxservicesessionswithoutgroup>` and `<maxdatasessionswithoutgroup>`;
+- `<maxanonymouscoservicespersubnet>` becomes `<maxanonymouscoservicespersite>`;
+- `<ipv4subnetmask>` and `<ipv6subnetmask>` are removed.
+An old option is a configuration error. In [`Eliom.State`](./../eliom.server/Eliom-State.md), the functions `set_default_max_*_sessions_per_subnet` become `set_default_max_*_sessions_without_group`, `set_max_*_states_for_group_or_subnet` become `set_max_*_states_in_parent`, `set_ipv4_subnet_mask` and `set_ipv6_subnet_mask` are removed, and `unset_service_session_group` and `unset_volatile_data_session_group` no longer take `?set_max`.
+
+The maximum numbers of sessions and of anonymous services given to [`Eliom.App.run`](./../eliom.server/Eliom-App.md#val-run) are now integers instead of pairs: replace `(n, _)` by `n`. To change a maximum number of sessions later from the program, call the `State.set_default_max_*` function with `~override_configfile:true` (the maximum number of anonymous services per session has no such function).
+
+All these limits must now be positive: 0 or less is rejected.
+
+## Services
+
+[`Eliom.App.run`](./../eliom.server/Eliom-App.md#val-run) now checks, as for a site of a configuration file, that the services with a path created during the initialisation of the application are registered. Otherwise, it raises `Common.Eliom_there_are_unregistered_services` and the server does not start.
+
+A value of a suffix parameter may now contain a slash, and thus `"../"`: check it before using it as a file name.
+
+## Client side
+
+Raw HTML built on the client (`Html.F.Unsafe.data`, `Html.D.Unsafe.data` and their `Svg` counterparts) is now parsed as markup, and its scripts run: it must not contain unsanitized user input. As a D node or in reactive content, it must give a single node.
+
+On the client, `Lib.Url.encode` now encodes slashes as `%2F`, `+` always as `%2B`, and spaces as `+` by default (`%20` with `~plus:false`), as on the server.
+
+The client-side modules `Registration.Block5`, `Registration.Text` and `Registration.Streamlist` are removed. They had no server-side counterpart. Use [`Eliom.Service.non_ocaml`](./../eliom.server/Eliom-Service.md#type-non_ocaml) instead of their return type.
+
+The client side of an application requires a browser with the History API: any browser since Internet Explorer 10\.
 
 
 ---
@@ -4056,6 +4129,7 @@ How to start, build, configure and deploy an Eliom project.
 - [Mobile apps](./mobile.md): one code base for a Web application and Android or iOS apps.
 - [Configuration & running](./configuration.md): Eliom's options in the Ocsigen Server configuration file, and options for your own modules.
 - [Scalability](./scalability.md): running an application on several cores or servers.
+- [Migrating to Eliom 13](./migration.md): the changes of Eliom 13 that require changes in your application.
 
 
 ---
@@ -4268,7 +4342,7 @@ val call_ocaml_service :
 ```
 Call a server side service that return an OCaml value.
 
-If the service raises an exception, the call to the `call_ocaml_service` raises an exception [`Client_value.Exception_on_server`](./Eliom-Client_value.md#exception-Exception_on_server) whose argument describes the server-side exception. (NB that we cannot send the original exception as-it, because OCaml permits the marshalling of exceptions ...)
+If the service raises an exception, the call to the `call_ocaml_service` raises an exception [`Client_value.Exception_on_server`](./Eliom-Client_value.md#exception-Exception_on_server), whose argument is a code that lets you find the server-side exception in the server's log. (The original exception cannot be sent, because exceptions cannot be marshalled reliably between programs.)
 
 ```ocaml
 val exit_to : 
@@ -5301,7 +5375,7 @@ exception Exception_on_server of string
 ```
 This exception is raised (in Lwt) on the client if a call to a server function [`Client.server_function`](./Eliom-Client.md#type-server_function) fails (in Lwt) on the server side.
 
-The argument describes the original exception by [`Printexc.to_string`](https://ocaml.org/p/ocaml-compiler/5.4.0/doc/stdlib/Stdlib/Printexc/index.html#val-to_string).
+The argument is not the original exception, but a random code of six hexadecimal digits. The server logs the exception as an error, with this code between brackets (for instance `"Uncaught exception in service name [1a2b3c]"`), so that you can find it in the server's log.
 
 Event handlers like [`Content.Html.F.a_onclick`](./Eliom-Content-Html-F.md#val-a_onclick) may raise `False` to cancel the event (as if the JavaScript function returned `false`).
 
@@ -116311,7 +116385,7 @@ val send_get_form :
   'a result ->
   (string * 'a option) Lwt.t
 ```
-`send_get_form form url result` sends the fields of `form` to `url` through XHR, in the query string, after `~get_args`. With `~post_args`, the request is a POST whose body holds `~post_args`, the fields staying in the query string. `~submitter` is the button that submitted `form`, the `submitter` of its submit event: its name and value are sent, before the fields, as a native submission sends them. An image button sends instead the point of the click in the image, as `name.x` and `name.y`, or `x` and `y` when it has no name. This point is the one recorded by [`track_image_button_clicks`](./#val-track_image_button_clicks) for the last click on this button, (0, 0\) if there is none.
+`send_get_form form url result` sends the fields of `form` to `url` through XHR, in the query string, after `~get_args`. With `~post_args`, the request is a POST whose body holds `~post_args`, the fields staying in the query string. `~submitter` is the button that submitted `form`, the `submitter` of its submit event: its name and value are sent, before the fields, as a native submission sends them. An image button sends instead the point of the click in the image, as `name.x` and `name.y`, or `x` and `y` when it has no name. This point is the one that the client program recorded for the last click on this button, (0, 0\) if there is none.
 
 ```ocaml
 val send_post_form : 
@@ -122533,7 +122607,7 @@ val run :
 ```
 `run ?app ()` run Eliom application `app` under current site. Use this to build a static executable without configuration file. The program must then also configure Ocsipersist, for example with `Ocsipersist_settings.set_db_file` for `ocsipersist-sqlite` (see the [manual](./../workflow/configuration.md#no_config_file)). Default value of `?app` is `default_app_name`. Other optional values correspond to Eliom configuration for this site; the maximum numbers of sessions and services must be positive (`run` raises `Invalid_argument` otherwise). As the values of a configuration file, these maximum numbers are kept when the program calls a `State.set_default_max_*` function without `~override_configfile:true`. The other options that are not given take the defaults that the program set with the functions of [`Config`](./Eliom-Config.md) (such as [`Config.set_secure_cookies`](./Eliom-Config.md#val-set_secure_cookies)), even after the site was created.
 
-As for a site of a configuration file, the services with a path created during the initialisation of the application must be registered by then: otherwise `run` raises [`Common.Eliom_there_are_unregistered_services`](./Eliom-Common.md#exception-Eliom_there_are_unregistered_services), and the server does not start. Unregistered non-attached coservices are reported by a warning.
+As for a site of a configuration file, the services with a path created during the initialisation of the application must be registered by then: otherwise `run` raises `Common.Eliom_there_are_unregistered_services`, and the server does not start. Unregistered non-attached coservices are reported by a warning.
 
 When `?enable_wasm` is set to `true`, the server will generate a detection script that loads the WASM version of your client code if the browser supports WebAssembly, with automatic fallback to JavaScript otherwise. If not specified, the global default is used (see [`Config.set_enable_wasm`](./Eliom-Config.md#val-set_enable_wasm)), which is `false` by default.
 
@@ -122710,9 +122784,9 @@ val create :
 ```
 `create s` returns a channel sending the values returned by stream `s`.
 
-There are two kinds of channels created depending on the given scope (defaults to `Common.comet_client_process`).
+There are two kinds of channels created depending on the given scope (defaults to [`Common.comet_client_process_scope`](./Eliom-Common.md#val-comet_client_process_scope)).
 
-With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope) all users knowing the name of the channel can access it. Only one message queue is created: it is what we call a //stateless// channel in the sense that the memory used by the channel does not depend on the number of users. The channel can be reclaimed by the GC when there is no more reference to it. The buffer channel has a limited buffer of size `size` (default: 1000\). If the client requests too old messages, exception `Comet.Channel_full` will be raised (on client side).
+With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope) all users knowing the name of the channel can access it. Only one message queue is created: it is what we call a *stateless* channel in the sense that the memory used by the channel does not depend on the number of users. The channel can be reclaimed by the GC when there is no more reference to it. The buffer channel has a limited buffer of size `size` (default: 1000\). If the client requests too old messages, exception `Comet.Channel_full` will be raised (on client side).
 
 With a scope of level [`Common.client_process_scope`](./Eliom-Common.md#type-client_process_scope) the channel can only be accessed by the user who created it. It can only be created when client process data is available (that is: during a request). The eliom service created to communicate with the client is only available in the scope of the client process. To avoid memory leak when the client do not read sent data, the channel has a limited `size`. When a channel is full, no data can be read from it anymore.
 
@@ -122762,7 +122836,7 @@ val wait_timeout : ?scope:Common.client_process_scope -> float -> unit Lwt.t
 ```
 `wait_timeout ~scope time` waits for a period of inactivity of length `time` in the `scope`. Only activity on stateful channels is taken into accounts.
 
-The default `scope` is `Common.comet_client_process`.
+The default `scope` is [`Common.comet_client_process_scope`](./Eliom-Common.md#val-comet_client_process_scope).
 
 
 ---
@@ -124852,7 +124926,7 @@ Example:
 ```ocaml
 val set_session_gc_frequency : int option -> unit
 ```
-Set frequency for garnage collection of both in memory data and service sessions. `None` means never.
+Set frequency for garbage collection of both in memory data and service sessions. `None` means never.
 
 ```ocaml
 val set_service_session_gc_frequency : int option -> unit
@@ -125721,7 +125795,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -128132,7 +128206,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -131016,7 +131090,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -133427,7 +133501,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -136066,7 +136140,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -138802,7 +138876,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -141465,7 +141539,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -143884,7 +143958,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -146360,7 +146434,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -148779,7 +148853,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -151326,7 +151400,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -153752,7 +153826,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -156715,7 +156789,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -159118,7 +159192,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -161582,7 +161656,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -163985,7 +164059,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -166730,7 +166804,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -168947,7 +169021,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -171484,7 +171558,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -173899,7 +173973,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -176379,7 +176453,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -178794,7 +178868,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -181500,7 +181574,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -183947,7 +184021,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -186563,7 +186637,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -189066,7 +189140,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -191679,7 +191753,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -194475,7 +194549,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -196922,7 +196996,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -199835,7 +199909,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -202254,7 +202328,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -204870,7 +204944,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -207289,7 +207363,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -209733,7 +209807,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -212152,7 +212226,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -223774,12 +223848,23 @@ Returns the client react event.
 
 `'a Eliom_react.Down.t` \= `'a React.E.t` on client side.
 
-Map a function on this event to react to notifications from the server. For example:
+Map a function on this event to react to notifications from the server. React keeps only weak references to the events derived from an event: keep the result of the map alive, for instance with `Eliom.Lib.Dom_reference.retain` (on the client), as long as the window lives. For example:
 
-let%client handle\_notification some\_stuff ev \= ...
+```ocaml
+let%client handle_notification some_stuff ev =
+   ...
 
-let%server something some\_stuff \= ignore `%client (ignore (React.E.map (handle_notification ~%some_stuff) ~%(Notif_module.client_ev ()) ) : unit) `
-
+let%server something some_stuff =
+   ignore
+     [%client
+        (Eliom.Lib.Dom_reference.retain Js_of_ocaml.Dom_html.window
+           ~keep:
+             (React.E.map
+                (handle_notification ~%some_stuff)
+                ~%(Notif_module.client_ev ()))
+         : unit)
+     ]
+```
 ```ocaml
 val clean : unit -> unit
 ```
@@ -223894,12 +223979,23 @@ Returns the client react event.
 
 `'a Eliom_react.Down.t` \= `'a React.E.t` on client side.
 
-Map a function on this event to react to notifications from the server. For example:
+Map a function on this event to react to notifications from the server. React keeps only weak references to the events derived from an event: keep the result of the map alive, for instance with `Eliom.Lib.Dom_reference.retain` (on the client), as long as the window lives. For example:
 
-let%client handle\_notification some\_stuff ev \= ...
+```ocaml
+let%client handle_notification some_stuff ev =
+   ...
 
-let%server something some\_stuff \= ignore `%client (ignore (React.E.map (handle_notification ~%some_stuff) ~%(Notif_module.client_ev ()) ) : unit) `
-
+let%server something some_stuff =
+   ignore
+     [%client
+        (Eliom.Lib.Dom_reference.retain Js_of_ocaml.Dom_html.window
+           ~keep:
+             (React.E.map
+                (handle_notification ~%some_stuff)
+                ~%(Notif_module.client_ev ()))
+         : unit)
+     ]
+```
 ```ocaml
 val clean : unit -> unit
 ```
@@ -224067,12 +224163,23 @@ Returns the client react event.
 
 `'a Eliom_react.Down.t` \= `'a React.E.t` on client side.
 
-Map a function on this event to react to notifications from the server. For example:
+Map a function on this event to react to notifications from the server. React keeps only weak references to the events derived from an event: keep the result of the map alive, for instance with `Eliom.Lib.Dom_reference.retain` (on the client), as long as the window lives. For example:
 
-let%client handle\_notification some\_stuff ev \= ...
+```ocaml
+let%client handle_notification some_stuff ev =
+   ...
 
-let%server something some\_stuff \= ignore `%client (ignore (React.E.map (handle_notification ~%some_stuff) ~%(Notif_module.client_ev ()) ) : unit) `
-
+let%server something some_stuff =
+   ignore
+     [%client
+        (Eliom.Lib.Dom_reference.retain Js_of_ocaml.Dom_html.window
+           ~keep:
+             (React.E.map
+                (handle_notification ~%some_stuff)
+                ~%(Notif_module.client_ev ()))
+         : unit)
+     ]
+```
 ```ocaml
 val clean : unit -> unit
 ```
@@ -225532,11 +225639,11 @@ val eref :
 ```
 The function `eref ~scope value` creates an Eliom reference for the given `scope` and initialize it with `value`. See the Eliom manual for more information about [scopes](./../server/state.md).
 
-Use the optional parameter `?persistent` if you want the data to survive after relaunching the server. The data are stored with Ocsipersist, whose backend and database location must be configured (see the [manual](./../server/state.md#ocsipersist_config)). The argument is a pair `(name, json)` where `name` identifies the reference in the database, and `json` is a [`Deriving_Json.t`](../../../js_of_ocaml/dev/js_of_ocaml/Deriving_Json.md#type-t) codec (typically `[%json: t]` when `t` has `[@@deriving json]`). Be very careful to use unique names, and to change the name if you change the type of the data. This parameter has no effect for scope [`Common.request_scope`](./Eliom-Common.md#type-request_scope). With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope), a site is identified by its directory, as for sessions: sites at the same path of different virtual hosts share the value.
+Use the optional parameter `?persistent` if you want the data to survive after relaunching the server. The data are stored with Ocsipersist: link one of its backends and give it the location of its database (see the [manual](./../server/state.md#ocsipersist_config)). The argument is a pair `(name, json)` where `name` identifies the reference in the database, and `json` is a [`Deriving_Json.t`](../../../js_of_ocaml/dev/js_of_ocaml/Deriving_Json.md#type-t) codec (typically `[%json: t]` when `t` has `[@@deriving json]`). Be very careful to use unique names, and to change the name if you change the type of the data. This parameter has no effect for scope [`Common.request_scope`](./Eliom-Common.md#type-request_scope). With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope), a site is identified by its directory, as for sessions: sites at the same path of different virtual hosts share the value.
 
 Use the optional parameter `~secure:true` if you want the data to be available only using HTTPS. This parameter has no effect for scopes [`Common.global_scope`](./Eliom-Common.md#type-global_scope), [`Common.site_scope`](./Eliom-Common.md#type-site_scope), and [`Common.request_scope`](./Eliom-Common.md#type-request_scope). The default is `false`, but this default can be changed in configuration file (`<securecookies value="true"/>`). This option can be placed as global Eliom option (inside the `<extension>` tag which is loading Eliom), or in the local configuration of one site (inside the `<eliom>` tag). But in the latter case, it will only have effect on the actions performed after in the same `<site>` (and NOT on the top-level instructions of the modules loaded before).
 
-*Warning: Eliom references of scope [`Common.global_scope`](./Eliom-Common.md#type-global_scope), [`Common.site_scope`](./Eliom-Common.md#type-site_scope) or [`Common.request_scope`](./Eliom-Common.md#type-request_scope) may be created at any time. Persistent references access the database only when they are read or written, which must happen after Ocsipersist is configured, for instance with `Ocsipersist_settings.set_db_file` for SQLite. Eliom references of other scopes must be created when the site information is available to Eliom, that is, either during the initialization phase of the server (while reading the configuration file) or during a request. Otherwise, it will raise the exception [`Common.Site_information_not_available`](./Eliom-Common.md#exception-Site_information_not_available). If you are using static linking, you must delay the call to this function until the configuration file is read, using [`Service.register_eliom_module`](./Eliom-Service.md#val-register_eliom_module). Otherwise you will also get this exception.*
+*Warning: Non-persistent Eliom references may be created at any time, also at the top level of a module: with a session, session group or client process scope, the table of their values is created when they are first used, which must happen during a request or during the initialisation of a site. Persistent references access the database only when they are read or written, which must happen after Ocsipersist is configured, for instance with `Ocsipersist_settings.set_db_file` for SQLite. Persistent Eliom references of a session, session group or client process scope must be created when the site information is available to Eliom, that is, either during the initialization phase of the server (while reading the configuration file) or during a request. Otherwise, it will raise the exception [`Common.Site_information_not_available`](./Eliom-Common.md#exception-Site_information_not_available). If you are using static linking, you must delay the call to this function until the configuration file is read, using [`Service.register_eliom_module`](./Eliom-Service.md#val-register_eliom_module). Otherwise you will also get this exception.*
 
 ```ocaml
 val eref_from_fun : 
@@ -226639,7 +226746,7 @@ val translate : page -> R.page Lwt.t
 
 # Module `Registration.Customize`
 
-The `Customize` functor allows specialization of service registration functions by customizing the page type. See the [Eliom tutorial](https://ocsigen.org/tuto/latest/interaction.html) for example.
+The `Customize` functor allows specialization of service registration functions by customizing the page type. See the [Eliom tutorial](https://ocsigen.org/tuto/latest/misc.html#mixing-client-server-application-with-traditional-web-interaction) for an example.
 
 ## Parameters
 
@@ -229794,7 +229901,7 @@ module Customize
      and type page = T.page
      and type result = R.result
 ```
-The `Customize` functor allows specialization of service registration functions by customizing the page type. See the [Eliom tutorial](https://ocsigen.org/tuto/latest/interaction.html) for example.
+The `Customize` functor allows specialization of service registration functions by customizing the page type. See the [Eliom tutorial](https://ocsigen.org/tuto/latest/misc.html#mixing-client-server-application-with-traditional-web-interaction) for an example.
 
 ### Using your own error pages
 
@@ -231341,7 +231448,7 @@ Creation and manipulation of Eliom services.
 
 See the Eliom manual for a detailed introduction to the concept of [Eliom services](./../server/services/types.md).
 
-See [`create`](./#val-create) for the main service creation function.x
+See [`create`](./#val-create) for the main service creation function.
 
 ### Services
 
@@ -231751,7 +231858,7 @@ val create :
 ```
 **Service definition**
 
-The function `create ~id ~path ()` creates a service ([`Service_sigs.S.t`](./Eliom-Service_sigs-module-type-S.md#type-t)) identified as per `path` and accepting parameters as per `meth`. See [`Service_sigs.S.path_option`](./Eliom-Service_sigs-module-type-S.md#type-path_option) and [`Service_sigs.TYPES.meth`](./Eliom-Service_sigs-module-type-TYPES.md#type-meth) for the respective arguments.
+The function `create ~path ~meth ()` creates a service ([`Service_sigs.S.t`](./Eliom-Service_sigs-module-type-S.md#type-t)) identified as per `path` and accepting parameters as per `meth`. See [`Service_sigs.S.path_option`](./Eliom-Service_sigs-module-type-S.md#type-path_option) and [`Service_sigs.TYPES.meth`](./Eliom-Service_sigs-module-type-TYPES.md#type-meth) for the respective arguments.
 
 If `path = Path p`, the service appears on path `p`. Otherwise (`No_path`), the service doesn't have its own path. Rather, the service responds on any path as long as an internal automatically-generated parameter is provided.
 
@@ -233881,7 +233988,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a container for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -236318,7 +236425,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt
@@ -239324,7 +239431,7 @@ val discard_services :
   unit ->
   unit
 ```
-Remove all services registered for the given scope (the default being ``Session`).
+Remove all services registered for the given scope by the current client (its browser session, session group or client process), by closing its service state.
 
 #### State status
 
@@ -239333,8 +239440,6 @@ The following functions return the current state of the state for a given scope:
 - `Alive_state` means that data has been recorded for this scope
 - `Empty_state` means that there is no data for this scope
 - `Expired_state` means that data for this scope has been removed because the timeout has been reached.
-The default scope is ``Session`.
-
 ```ocaml
 type state_status = 
   | Alive_state
@@ -239899,7 +240004,9 @@ Discard all services and persistent and volatile data for every scopes.
 ```ocaml
 val discard_all : scope:Common.user_scope -> ?secure:bool -> unit -> unit Lwt.t
 ```
-Discard all services and persistent and volatile data for one scope.
+`discard_all ~scope ()` discards the services and the persistent and volatile data of *all the clients* of the current site for `scope`: all the browser sessions (scope ``Session`) or all the client processes (scope ``Client_process`) of the scope hierarchy of `scope`, not only those of the current request. Use [`discard`](./#val-discard) to close the state of the current client only.
+
+Only the states that use the global timeout are closed: a state given its own timeout (for example with [`set_service_state_timeout`](./#val-set_service_state_timeout)) is kept. Scope ``Session_group` is not supported: nothing is closed. Without `?secure`, it closes the secure states if the site uses secure cookies (`<securecookies>`), the others otherwise.
 
 ```ocaml
 val discard_all_data : 
@@ -239909,7 +240016,7 @@ val discard_all_data :
   unit ->
   unit Lwt.t
 ```
-Discard server side data for all clients, for the given scope.
+Discard server side data for all clients, for the given scope, as [`discard_all`](./#val-discard_all) does.
 
 If the optional parameter `?persistent` is not present, both the persistent and volatile data will be removed.
 
@@ -239920,7 +240027,7 @@ val discard_all_services :
   unit ->
   unit Lwt.t
 ```
-Remove all services registered for clients for the given scope.
+Remove all services registered by all clients for the given scope, as [`discard_all`](./#val-discard_all) does.
 
 ```ocaml
 module Ext : sig ... end
@@ -239962,9 +240069,9 @@ val close_server_section : string -> unit
 ```
 Called at the end of each server or shared section. The argument identifies the compilation unit.
 
-Adds the list of recently registered [`Runtime.client_value_datum`](./Eliom-Runtime.md#type-client_value_datum)s into the queue of server section data of the compilation unit (`Lib_base.compilation_unit_global_data`).
+Adds the list of recently registered `Runtime.client_value_datum`s into the queue of server section data of the compilation unit (`Runtime.compilation_unit_global_data`).
 
-Called in parallel with `Client.Syntax_helpers.close_server_section`.
+Called in parallel with the client-side `Client_core.Syntax_helpers.close_server_section`.
 
 ```ocaml
 val close_client_section : 
@@ -239974,14 +240081,14 @@ val close_client_section :
 ```
 Called at the end of every client or shared section. The first argument identifies the compilation unit. The second is the list of novel injections in that section.
 
-Adds a list of `Lib_base.injection_datum`s into the queue of client section data of the compilation unit (`Lib_base.compilation_unit_global_data`).
+Adds a list of `Runtime.injection_datum`s into the queue of client section data of the compilation unit (`Runtime.compilation_unit_global_data`).
 
-Called in parallel with `Client.Syntax_helpers.open_client_section`.
+Called in parallel with the client-side `Client_core.Syntax_helpers.open_client_section`.
 
 ```ocaml
 val escaped_value : 'a -> Runtime.escaped_value
 ```
-Convert any value to a [`Runtime.escaped_value`](./Eliom-Runtime.md#type-escaped_value) for usage in the `args` argument to [`Syntax.client_value`](./#val-client_value).
+Convert any value to a `Runtime.escaped_value` for usage in the `args` argument to [`Syntax.client_value`](./#val-client_value).
 
 
 ---

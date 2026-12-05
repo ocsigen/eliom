@@ -41,7 +41,7 @@ type 'a list_wrap = 'a Xml.W.tlist
 ```
 `list_wrap` is a containre for list of elements.
 
-In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be `ReactiveData.RList.t`.
+In most cases, `'a list_wrap = 'a list`. For `R` modules (in eliom or js\_of\_ocaml), It will be [`ReactiveData.RList.t`](../../../reactiveData/dev/ReactiveData-RList.md#type-t).
 
 ```ocaml
 type ('a, 'b) nullary = ?a:'a attrib list -> unit -> 'b elt

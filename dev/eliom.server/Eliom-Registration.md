@@ -271,7 +271,7 @@ module Customize
      and type page = T.page
      and type result = R.result
 ```
-The `Customize` functor allows specialization of service registration functions by customizing the page type. See the [Eliom tutorial](https://ocsigen.org/tuto/latest/interaction.html) for example.
+The `Customize` functor allows specialization of service registration functions by customizing the page type. See the [Eliom tutorial](https://ocsigen.org/tuto/latest/misc.html#mixing-client-server-application-with-traditional-web-interaction) for an example.
 
 ### Using your own error pages
 

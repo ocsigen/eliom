@@ -47,7 +47,7 @@ val discard_services :
   unit ->
   unit
 ```
-Remove all services registered for the given scope (the default being ``Session`).
+Remove all services registered for the given scope by the current client (its browser session, session group or client process), by closing its service state.
 
 #### State status
 
@@ -56,8 +56,6 @@ The following functions return the current state of the state for a given scope:
 - `Alive_state` means that data has been recorded for this scope
 - `Empty_state` means that there is no data for this scope
 - `Expired_state` means that data for this scope has been removed because the timeout has been reached.
-The default scope is ``Session`.
-
 ```ocaml
 type state_status = 
   | Alive_state
@@ -622,7 +620,9 @@ Discard all services and persistent and volatile data for every scopes.
 ```ocaml
 val discard_all : scope:Common.user_scope -> ?secure:bool -> unit -> unit Lwt.t
 ```
-Discard all services and persistent and volatile data for one scope.
+`discard_all ~scope ()` discards the services and the persistent and volatile data of *all the clients* of the current site for `scope`: all the browser sessions (scope ``Session`) or all the client processes (scope ``Client_process`) of the scope hierarchy of `scope`, not only those of the current request. Use [`discard`](./#val-discard) to close the state of the current client only.
+
+Only the states that use the global timeout are closed: a state given its own timeout (for example with [`set_service_state_timeout`](./#val-set_service_state_timeout)) is kept. Scope ``Session_group` is not supported: nothing is closed. Without `?secure`, it closes the secure states if the site uses secure cookies (`<securecookies>`), the others otherwise.
 
 ```ocaml
 val discard_all_data : 
@@ -632,7 +632,7 @@ val discard_all_data :
   unit ->
   unit Lwt.t
 ```
-Discard server side data for all clients, for the given scope.
+Discard server side data for all clients, for the given scope, as [`discard_all`](./#val-discard_all) does.
 
 If the optional parameter `?persistent` is not present, both the persistent and volatile data will be removed.
 
@@ -643,7 +643,7 @@ val discard_all_services :
   unit ->
   unit Lwt.t
 ```
-Remove all services registered for clients for the given scope.
+Remove all services registered by all clients for the given scope, as [`discard_all`](./#val-discard_all) does.
 
 ```ocaml
 module Ext : sig ... end

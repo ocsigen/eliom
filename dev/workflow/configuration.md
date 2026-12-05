@@ -24,7 +24,7 @@ To run an Ocsigen server with an Eliom module `example.cmo`, add the following l
   </site>
 </host>
 ```
-Eliom stores persistent session data and persistent Eliom references with Ocsipersist. The first extension loads the SQLite backend of Ocsipersist, and gives the database file, in an existing directory. Since ocsipersist 3\.2, there is no default location. See [Configuring the database](./../server/state.md#ocsipersist_config) for the other backends.
+Eliom stores persistent session data and persistent Eliom references with Ocsipersist. The first extension loads the SQLite backend of Ocsipersist, and gives the database file, in an existing directory. Always give it: without `<database>`, ocsipersist 3\.1 uses the file `ocsidb` in the data directory of Ocsigen Server (`<datadir>`), and from ocsipersist 3\.2 the server does not start. See [Configuring the database](./../server/state.md#ocsipersist_config) for the other backends.
 
 The block surrounded by the `<site>` tag creates a sub-site on your host, in directory `examples`. The `<site>` tag is optional if you want to register your services at the root of the server path tree.
 
@@ -48,7 +48,7 @@ You should see the pages of your module in site `examples/`, for example at url 
 
 **Tip:** Add the option `<debugmode/>` in the configuration file during the development process of your application. Thus, Ocsigen server will display the exceptions raised during the generation of a page in error pages.
 
-**Tip:** To debug your programs, add the option `-v` (or `-vv`, `-vvv`) of the `ocsigenserver` command to have verbose information on what happens during requests. Also have a look at the logs when something goes wrong: the files of the log directory (`<logdir>`), or syslog (`<syslog>`). Since Ocsigen Server 8\.1, there is no default log directory: without these tags, the logs go to the standard output and standard error.
+**Tip:** To debug your programs, add the option `-v` (or `-vv`, `-vvv`) of the `ocsigenserver` command to have verbose information on what happens during requests. Also have a look at the logs when something goes wrong: the files of the log directory (`<logdir>`), or syslog (`<syslog>`). Without these tags, Ocsigen Server 8\.0 writes the logs to the log directory chosen when it was built (with opam, `lib/ocsigenserver/var/log/ocsigenserver` in the switch). From Ocsigen Server 8\.1, there is no default log directory: without these tags, the logs go to the standard output and standard error.
 
 ### Several Eliom modules for one site
 
@@ -151,15 +151,15 @@ To initialize the module from the configuration file, use the syntax:
 
 with the exception that it does not load the module using Dynlink, but calls the initialization function.<br/>
 
-You can use functions such as [`Eliom.State.create_volatile_table`](./../eliom.server/Eliom-State.md#val-create_volatile_table) that need information about the site (here, volatile tables are associated to a site), only during a request or during the initialization phase of the server.
+You can use functions such as [`Eliom.State.set_default_max_service_sessions_per_group`](./../eliom.server/Eliom-State.md#val-set_default_max_service_sessions_per_group) that need information about the site (here, the limit is a setting of the site), only during a request or during the initialization phase of the server.
 
-If you want to use this kind of function before the initialization phase, for example if your module is linked statically with the server, you must call these functions using function [`Eliom.Service.register_eliom_module`](./../eliom.server/Eliom-Service.md#val-register_eliom_module). (One solution is to use a lazy value to delay the creation of the table, and force that value from the registration function).
+If you want to use this kind of function before the initialization phase, for example if your module is linked statically with the server, you must call these functions using function [`Eliom.Service.register_eliom_module`](./../eliom.server/Eliom-Service.md#val-register_eliom_module). If such a function creates a value (a table, for instance), make that value lazy and force it from the registration function.
 
 #### Without a configuration file
 
 A program can also start the server itself, without a configuration file, with [`Ocsigen.Server.start`](../../../ocsigenserver/dev/Ocsigen-Server.md#val-start) (see [Using Ocsigen Server as a library](../../../ocsigenserver/dev/staticlink.md)). The instruction [`Eliom.App.run`](./../eliom.server/Eliom-App.md#val-run) runs your Eliom application in a host or a site, and its optional parameters replace the options of the `<eliom>` tag. The services can then be registered by the toplevel code of your modules.
 
-As there is no configuration file, the program must also give the location of the Ocsipersist database, with module `Ocsipersist_settings` (see [Configuring the database](./../server/state.md#ocsipersist_config)). Since Ocsigen Server 8\.1, without `~logdir` (nor `~syslog_facility`), the logs go to the standard output and standard error. For example, with the SQLite backend of Ocsipersist:
+As there is no configuration file, the program must also give the location of the Ocsipersist database, with module `Ocsipersist_settings` (see [Configuring the database](./../server/state.md#ocsipersist_config)). Otherwise, with SQLite or DBM, ocsipersist 3\.1 puts it in the current directory, and ocsipersist 3\.2 fails. Without `~logdir` (nor `~syslog_facility`), Ocsigen Server 8\.0 writes the logs to its default log directory (see Debugging above), and from Ocsigen Server 8\.1 to the standard output and standard error. For example, with the SQLite backend of Ocsipersist:
 
 ```ocaml
 let () =

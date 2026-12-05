@@ -10,27 +10,30 @@ Services can send several types of data, using a variety of predefined modules. 
 
  Generating content for the browser
 
-;[`Eliom.Registration.Html`](./../../eliom.server/Eliom-Registration-Html.md) : Registration of functions that generate HTML pages statically checked using polymorphic variant types. You may use constructor functions from [`Eliom.Content.Html.D`](./../../eliom.server/Eliom-Content-Html-D.md) or a syntax extension close to the standard HTML syntax. ;[`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md) : Registration of functions that generate a portion of page using [`Eliom.Content.Html.F`](./../../eliom.server/Eliom-Content-Html-F.md) or the syntax extension (useful for `XMLHttpRequest` requests for example). Do not use with Eliom applications: you can instead use [`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#type-server_function) (or the `let%rpc` syntax) to call server functions that produce HTML nodes. ;[`Eliom.Registration.Html_text`](./../../eliom.server/Eliom-Registration-Html_text.md) : Registration of functions that generate text HTML pages, without any validation of the content. The content type sent by the server is "`text/html`". ;[`Eliom.Registration.CssText`](./../../eliom.server/Eliom-Registration-CssText.md) : Registration of functions that generate CSS pages, without any validation of the content. The content type sent by the server is "`text/css`". ;[`Eliom.Registration.String`](./../../eliom.server/Eliom-Registration-String.md) : Registration of functions that generate text pages, without any validation of the content. The services return a pair of strings. The first string is the content of the page, while the second string is the content type. ;[`Eliom.Registration.File`](./../../eliom.server/Eliom-Registration-File.md) : Registration of services that send files. See [here](./#eliomfiles) for an example of use.
-
+- [`Eliom.Registration.Html`](./../../eliom.server/Eliom-Registration-Html.md): registration of functions that generate HTML pages statically checked using polymorphic variant types. You may use constructor functions from [`Eliom.Content.Html.D`](./../../eliom.server/Eliom-Content-Html-D.md) or a syntax extension close to the standard HTML syntax.
+- [`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md): registration of functions that generate a portion of page using [`Eliom.Content.Html.F`](./../../eliom.server/Eliom-Content-Html-F.md) or the syntax extension (useful for `XMLHttpRequest` requests for example). Do not use with Eliom applications: you can instead use [`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#val-server_function) (or the `let%rpc` syntax) to call server functions that produce HTML nodes.
+- [`Eliom.Registration.Html_text`](./../../eliom.server/Eliom-Registration-Html_text.md): registration of functions that generate text HTML pages, without any validation of the content. The content type sent by the server is "`text/html`".
+- [`Eliom.Registration.CssText`](./../../eliom.server/Eliom-Registration-CssText.md): registration of functions that generate CSS pages, without any validation of the content. The content type sent by the server is "`text/css`".
+- [`Eliom.Registration.String`](./../../eliom.server/Eliom-Registration-String.md): registration of functions that generate text pages, without any validation of the content. The services return a pair of strings. The first string is the content of the page, while the second string is the content type.
+- [`Eliom.Registration.File`](./../../eliom.server/Eliom-Registration-File.md): registration of services that send files. See [here](./#eliomfiles) for an example of use.
  Generating content for client-server applications
 
-;[`Eliom.Registration.App`](./../../eliom.server/Eliom-Registration-App.md) : Functor that allows creation of services belonging to a client-server Eliom application (see [chapter client-server applications](./../../clientserver/applications.md)).
-
+- [`Eliom.Registration.App`](./../../eliom.server/Eliom-Registration-App.md): functor that allows creation of services belonging to a client-server Eliom application (see [chapter client-server applications](./../../clientserver/applications.md)).
  Special browser interaction
 
-;[`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md) : Registration of actions (functions that do not generate any page. See [Action](./#actions)). The page corresponding to the URL (without the special parameter identifying the action) is reloaded after the action by default if possible. ;[`Eliom.Registration.Unit`](./../../eliom.server/Eliom-Registration-Unit.md) : Like [`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md), but the URL is not reloaded after the action. (Same as `Eliom.Registration.Action` with the ``NoReload` option). ;[`Eliom.Registration.redirection.Redirection`](./../../eliom.server/Eliom-Registration.md#type-redirection.Redirection) : Registration of HTTP redirections. The handler returns the service (without parameters) of the page you want to redirect to, wrapped in the `Redirection` constructor. The browser gets a 302 code by default and redoes the request to the new URL. To choose another code, use the `?options` parameter of registration functions, for example `register ~options:`MovedPermanently ...` (301) or `register ~options:`TemporaryRedirect ...` (307). ;[`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) : Same but the output type is a string. Use with care\! Warning: the URL must be absolute.
-
+- [`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md): registration of actions (functions that do not generate any page. See [Action](./#actions)). The page corresponding to the URL (without the special parameter identifying the action) is reloaded after the action by default if possible.
+- [`Eliom.Registration.Unit`](./../../eliom.server/Eliom-Registration-Unit.md): like [`Eliom.Registration.Action`](./../../eliom.server/Eliom-Registration-Action.md), but the URL is not reloaded after the action. (Same as `Eliom.Registration.Action` with the ``NoReload` option).
+- [`Eliom.Registration.Redirection`](./../../eliom.server/Eliom-Registration-Redirection.md): registration of HTTP redirections. The handler returns the service (without parameters) of the page you want to redirect to, wrapped in the `Redirection` constructor. The browser gets a 302 code by default and redoes the request to the new URL. To choose another code, use the `?options` parameter of registration functions, for example `register ~options:`MovedPermanently ...` (301) or `register ~options:`TemporaryRedirect ...` (307).
+- [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md): same but the output type is a string. Use with care\! Warning: the URL must be absolute.
  Customization of other outputs
 
-;[`Eliom.Registration.Customize`](./../../eliom.server/Eliom-Registration-Customize.md) : Specialization of service registration functions by customizing the page type.
-
+- [`Eliom.Registration.Customize`](./../../eliom.server/Eliom-Registration-Customize.md): specialization of service registration functions by customizing the page type.
  Sending caml values to client side code
 
-;[`Eliom.Registration.Ocaml`](./../../eliom.server/Eliom-Registration-Ocaml.md) : Registration of services sending marshalled OCaml values. See the section on [communications in the chapter about client-server applications](./../../clientserver/communication.md).
-
+- [`Eliom.Registration.Ocaml`](./../../eliom.server/Eliom-Registration-Ocaml.md): registration of services sending marshalled OCaml values. See the section on [communications in the chapter about client-server applications](./../../clientserver/communication.md).
  Runtime choice of content
 
-;[`Eliom.Registration.Any`](./../../eliom.server/Eliom-Registration-Any.md) : Registration of services that can choose what they send, for example an HTML page or a file, depending on some situation (parameter, user logged or not, page present in a cache ...). It is also possible to create your own modules for other types of pages. See [here](https://ocsigen.org/tuto/latest/faq.html#choose) for an example of use.
+- [`Eliom.Registration.Any`](./../../eliom.server/Eliom-Registration-Any.md): registration of services that can choose what they send, for example an HTML page or a file, depending on some situation (parameter, user logged or not, page present in a cache ...). It is also possible to create your own modules for other types of pages. See [here](https://ocsigen.org/tuto/latest/faq.html#choose) for an example of use.
 
 ### Advanced output modules
 
@@ -62,7 +65,7 @@ The extension [Staticmod](./types.md#staticparts) is another way to handle stati
 
 #### Sending portions of pages
 
-The [`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md) module allows you to register services that send portions of pages, of any element type. It is sometimes useful to create AJAX pages (i.e. pages using the `XMLHttpRequest` JavaScript object). Note that the service returns a list of blocks. For sending HTML to the client-side portion of an Eliom application, server functions ([`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#type-server_function), `let%rpc`) are better-suited.
+The [`Eliom.Registration.Flow5`](./../../eliom.server/Eliom-Registration-Flow5.md) module allows you to register services that send portions of pages, of any element type. It is sometimes useful to create AJAX pages (i.e. pages using the `XMLHttpRequest` JavaScript object). Note that the service returns a list of blocks. For sending HTML to the client-side portion of an Eliom application, server functions ([`Eliom.Client.server_function`](./../../eliom.server/Eliom-Client.md#val-server_function), `let%rpc`) are better-suited.
 
 ```ocaml
 let divpage =
@@ -80,7 +83,7 @@ To send portions of pages of other types, create your own output module with [`E
 
 ##### Redirections to Eliom services
 
-The [`Eliom.Registration.redirection.Redirection`](./../../eliom.server/Eliom-Registration.md#type-redirection.Redirection) module allows one to register HTTP redirections.<br/> If a request is made for such a service, the server asks the browser to retry with another URL.
+The [`Eliom.Registration.Redirection`](./../../eliom.server/Eliom-Registration-Redirection.md) module allows one to register HTTP redirections.<br/> If a request is made for such a service, the server asks the browser to retry with another URL.
 
 Redirection services need to return a GET service without parameter at all. Example:
 
@@ -110,7 +113,7 @@ Note that the cost of a redirection is one more request and one more response.
 
 ##### Redirections to generated URLs
 
-The [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) module allows one to register HTTP redirections to custom URLs provided as strings. In most cases, it is a better idea to use [`Eliom.Registration.redirection.Redirection`](./../../eliom.server/Eliom-Registration.md#type-redirection.Redirection), even for external redirections (using [`Eliom.Service.extern`](./../../eliom.server/Eliom-Service.md#val-extern)). Use [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) only when it is not possible to have a service corresponding to a URL.
+The [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) module allows one to register HTTP redirections to custom URLs provided as strings. In most cases, it is a better idea to use [`Eliom.Registration.Redirection`](./../../eliom.server/Eliom-Registration-Redirection.md), even for external redirections (using [`Eliom.Service.extern`](./../../eliom.server/Eliom-Service.md#val-extern)). Use [`Eliom.Registration.String_redirection`](./../../eliom.server/Eliom-Registration-String_redirection.md) only when it is not possible to have a service corresponding to a URL.
 
 Notice that the supplied URL must be absolute.
 
@@ -118,12 +121,13 @@ Notice that the supplied URL must be absolute.
 
 Actions are used to perform side effects before generating the fallback of a service. When an action is called, the service handler is executed, then the service handler of the fallback service is executed.
 
-Eliom references of scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#type-request_scope) set in an action handler are still available in the service handler of the fallback.
+Eliom references of scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#val-request_scope) set in an action handler are still available in the service handler of the fallback.
 
 A common use of actions and pathless services working synergistically is the implementation of login/logout forms. Actions are well-suited for the following reasons:
 
 - Connection and disconnection can happen as the side-effect of the action, after which we stay on the same page; and
-- The connection/disconnection form generally needs to be present on all pages. An action implemented as a pathless service will respond no matter what page it is called from, so there is no need to create a version with POST parameters of each service. The implementation of the same behavior with standard Web programming techniques is usually much more complicated.
+- The connection/disconnection form generally needs to be present on all pages. An action implemented as a pathless service will respond no matter what page it is called from, so there is no need to create a version with POST parameters of each service.
+The implementation of the same behavior with standard Web programming techniques is usually much more complicated.
 
 #### Registering services that decide what they want to send
 
@@ -388,6 +392,6 @@ You can check whether a service was directly called or if it was used as a fallb
 
 #### Error in service handlers of actions
 
-If something wrong happens during an action, it is possible to inform the service generating the page. For instance, you may want to display a "wrong password" message after an aborted connection. To transmit this kind of information, use Eliom references (see module [`Eliom.Reference`](./../../eliom.server/Eliom-Reference.md)) created using scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#type-request_scope). The value will be available to the service generating the page.
+If something wrong happens during an action, it is possible to inform the service generating the page. For instance, you may want to display a "wrong password" message after an aborted connection. To transmit this kind of information, use Eliom references (see module [`Eliom.Reference`](./../../eliom.server/Eliom-Reference.md)) created using scope [`Eliom.Common.request_scope`](./../../eliom.server/Eliom-Common.md#val-request_scope). The value will be available to the service generating the page.
 
 Other example: creating user accounts using actions. If the creation fails, you may want to display some message to the user, like "password too weak" or "name already used".

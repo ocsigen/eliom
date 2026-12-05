@@ -33,13 +33,13 @@ To generate a context-aware menu on your Web page, you can use the function [`El
 Here is a simple example:
 
 ```ocaml
-let mymenu =
+let mymenu ?service () =
   let items =
     [(home,     [txt "Home"]);
      (info,     [txt "More info"]);
      (tutorial, [txt "Documentation"])]
   in
-  Eliom.Tools.D.menu ~classe:["menuprincipal"] items
+  Eliom.Tools.D.menu ~classe:["menuprincipal"] items ?service ()
 ```
 `items` is a list of pairs correlating the services to be linked with the text to be displayed: `home`, `info`, and `tutorial` are our three services (generated, for example, by [`Eliom.Service.create`](./../eliom.server/Eliom-Service.md#val-create) and registered with an application module made with [`Eliom.Registration.App`](./../eliom.server/Eliom-Registration-App.md)).
 

@@ -4,7 +4,7 @@ Creation and manipulation of Eliom services.
 
 See the Eliom manual for a detailed introduction to the concept of [Eliom services](./../server/services/types.md).
 
-See [`create`](./#val-create) for the main service creation function.x
+See [`create`](./#val-create) for the main service creation function.
 
 ### Services
 
@@ -414,7 +414,7 @@ val create :
 ```
 **Service definition**
 
-The function `create ~id ~path ()` creates a service ([`Service_sigs.S.t`](./Eliom-Service_sigs-module-type-S.md#type-t)) identified as per `path` and accepting parameters as per `meth`. See [`Service_sigs.S.path_option`](./Eliom-Service_sigs-module-type-S.md#type-path_option) and [`Service_sigs.TYPES.meth`](./Eliom-Service_sigs-module-type-TYPES.md#type-meth) for the respective arguments.
+The function `create ~path ~meth ()` creates a service ([`Service_sigs.S.t`](./Eliom-Service_sigs-module-type-S.md#type-t)) identified as per `path` and accepting parameters as per `meth`. See [`Service_sigs.S.path_option`](./Eliom-Service_sigs-module-type-S.md#type-path_option) and [`Service_sigs.TYPES.meth`](./Eliom-Service_sigs-module-type-TYPES.md#type-meth) for the respective arguments.
 
 If `path = Path p`, the service appears on path `p`. Otherwise (`No_path`), the service doesn't have its own path. Rather, the service responds on any path as long as an internal automatically-generated parameter is provided.
 

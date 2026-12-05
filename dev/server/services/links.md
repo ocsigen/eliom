@@ -211,7 +211,7 @@ let my_service_with_get_and_post =
 
 To create a POST form, use the `Eliom.Content.Html.D.Form.post_form` function. It is similar to `Eliom.Content.Html.D.Form.get_form` with an additional parameter for the GET parameters you want to put in the URL (if any). Here, `form2` is a page containing a form to the service `my_service_with_post_params`, and `form3` (defined using the TyXML syntax extension) contains a form to `my_service_with_get_and_post`, with a GET parameter. `form4` is a form to an external page.
 
-*Warning:* Some examples in this section use the Tyxml syntax extension. (See [Tyxml's manual](../../../../tyxml/dev/tyxml/ppx.md)). *Warning:* After installing Tyxml, add `tyxml-ppx` to the PPX of your project: in a project made from the template `app`, add `--preprocess tyxml-ppx` to the invocation of `ocsigen-dune-rules` in its `dune` files.
+*Warning:* Some examples in this section use the Tyxml syntax extension. (See [Tyxml's manual](../../../../tyxml/dev/tyxml/ppx.md)). *Warning:* The Tyxml syntax extension is in opam package `tyxml-ppx`. Install it, then add it to the PPX of your project: in a project made from the template `app`, add `--preprocess tyxml-ppx` to the invocation of `ocsigen-dune-rules` in its `dune` files, and run `dune runtest --auto-promote` to regenerate the build rules.
 
 ```ocaml
   let form2 =
@@ -283,7 +283,7 @@ This section shows more advanced use of page parameters and corresponding forms.
 
 ### Parsing parameters using regular expressions
 
-`Eliom.Parameter.regexp` allows parsing page parameters using (Perl-compatible) regular expressions, of type `Re.Pcre.regexp` (from the [Re](https://github.com/ocaml/ocaml-re) library). The following example shows a service that accepts only parameters values enclosed between `{%html:%} and {%html:%}`:
+`Eliom.Parameter.regexp` allows parsing page parameters using (Perl-compatible) regular expressions, of type `Re.Pcre.regexp` (from the [Re](https://github.com/ocaml/ocaml-re) library). The following example shows a service that accepts only parameters values enclosed between `[` and `]`:
 
 ```ocaml
 let myregexp = Re.Pcre.regexp "\\[(.*)\\]"
