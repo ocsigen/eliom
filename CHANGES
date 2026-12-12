@@ -6,6 +6,12 @@
 * Distillery templates app and basic.ppx: formatted with the ocsigen
   profile of OCamlformat 0.30.0, which the .ocamlformat of generated
   projects selects.
+* Parameters: a missing file no longer drops the parameters that follow
+  it. opt (file "f") ** string "x", sets of files followed by other
+  parameters, and opt (file "f") ** any now work. A missing mandatory file
+  followed by other parameters is now a typing error on the file, as when
+  it is alone, instead of a wrong parameter: the next service with the same
+  path is no longer tried.
 
 ===== 13.0.0 (2026-11-01) =====
 * Dependencies

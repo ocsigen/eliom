@@ -840,11 +840,14 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
         with e -> Errors_ ([pref ^ name ^ suff, v, e], l, files)
       )
     | TFile name -> (
-      try
-        let v, f = List.assoc_remove (pref ^ name ^ suff) files in
-        Res_ (v, params, f)
-      with e -> Errors_ ([pref ^ name ^ suff, "", e], [], files)
-    )
+        (* A missing file is an error on an empty value, as for an empty field,
+         so that an optional file gives [None]. The other parameters are kept
+         for the rest of the type. *)
+        let n = pref ^ name ^ suff in
+        match List.assoc_remove n files with
+        | v, f -> Res_ (v, params, f)
+        | exception Not_found -> Errors_ ([n, "", Not_found], params, files)
+      )
     | TCoord name -> (
         let r1 =
           let v, l = List.assoc_remove (pref ^ name ^ suff ^ ".x") params in

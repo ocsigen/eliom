@@ -14,8 +14,8 @@ let encode typ v =
   let suffix, l = construct_params_list no_nl typ v in
   suffix, sorted l
 
-let decode ?suffix ?(nosuffix = false) typ l =
-  reconstruct_params_ typ l [] nosuffix suffix
+let decode ?suffix ?(nosuffix = false) ?(files = []) typ l =
+  reconstruct_params_ typ l files nosuffix suffix
 
 let round_trip typ v =
   let suffix, l = construct_params_list no_nl typ v in
@@ -222,6 +222,67 @@ let test_decode_errors () =
         ["i", "-1"]
   )
 
+let test_decode_files () =
+  let upload =
+    { Ocsigen.Request.tmp_filename = "/tmp/upload"
+    ; filesize = 3L
+    ; raw_original_filename = "a.txt"
+    ; file_content_type = None
+    }
+  in
+  let name = Option.map (fun f -> f.Ocsigen.Request.raw_original_filename) in
+  let check msg expected (f, x) =
+    Alcotest.(check (pair (option string) string)) msg expected (name f, x)
+  in
+  let typ = opt (file "f") ** string "x" in
+  check "optional file" (Some "a.txt", "1")
+    (decode ~files:["f", upload] typ ["x", "1"]);
+  check "missing optional file, then a field" (None, "1") (decode typ ["x", "1"]);
+  Alcotest.(check (pair string (option string)))
+    "field, then a missing optional file" ("1", None)
+    (let x, f = decode (string "x" ** opt (file "f")) ["x", "1"] in
+     x, name f
+    );
+  check_typing_error "missing file" ["f"] (fun () ->
+      decode (file "f" ** string "x") ["x", "1"]
+  );
+  let set_typ = set file "f" ** string "x" in
+  let check_set msg expected (files, x) =
+    let names =
+      List.map (fun f -> f.Ocsigen.Request.raw_original_filename) files
+    in
+    Alcotest.(check (pair (list string) string))
+      msg expected
+      (List.sort compare names, x)
+  in
+  check_set "set of files, none" ([], "1") (decode set_typ ["x", "1"]);
+  check_set "set of files, one" (["a.txt"], "1")
+    (decode ~files:["f", upload] set_typ ["x", "1"]);
+  check_set "set of files, two"
+    (["a.txt"; "b.txt"], "1")
+    (decode
+       ~files:["f", upload; "f", {upload with raw_original_filename = "b.txt"}]
+       set_typ
+       ["x", "1"]
+    );
+  Alcotest.(check (list (pair (option string) string)))
+    "list with a missing optional file"
+    [None, "a"; Some "a.txt", "b"]
+    (List.map
+       (fun (f, s) -> name f, s)
+       (decode
+          ~files:["l.f[1]", upload]
+          (list "l" (opt (file "f") ** string "s"))
+          ["l.s[0]", "a"; "l.s[1]", "b"]
+       )
+    );
+  Alcotest.(check (pair (option string) (list (pair string string))))
+    "missing optional file, then any"
+    (None, ["u", "1"; "v", "2"])
+    (let f, l = decode (opt (file "f") ** any) ["u", "1"; "v", "2"] in
+     name f, List.sort compare l
+    )
+
 let test_decode_suffix () =
   let typ = suffix (int "i" ** string "s") in
   Alcotest.(check (pair int string))
@@ -357,6 +418,7 @@ let suite =
     ; Alcotest.test_case "decode set" `Quick test_decode_set
     ; Alcotest.test_case "decode optional" `Quick test_decode_optional
     ; Alcotest.test_case "decode errors" `Quick test_decode_errors
+    ; Alcotest.test_case "decode files" `Quick test_decode_files
     ; Alcotest.test_case "decode suffix" `Quick test_decode_suffix
     ; Alcotest.test_case "decode suffix with slashes" `Quick
         test_decode_suffix_slashes
