@@ -256,6 +256,8 @@ let outputs server =
           Alcotest.(check (option string))
             "content type" (Some "text/plain") (content_type r);
           check_header "cache" "cache-control" (Some "max-age=60") r;
+          let* r = Browser.get ~headers:["range", "bytes=5-8"] b "/file" in
+          check_response "range" ~status:206 ~body:"cont" r;
           let+ r = Browser.get b "/missing_file" in
           check_response "missing" ~status:404 r
       )
