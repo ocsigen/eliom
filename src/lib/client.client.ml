@@ -1525,12 +1525,6 @@ let revisit full_uri state_id =
       Lwt.return_unit
     with Not_found -> (
       let session_changed = state_id.session_id <> session_id in
-      if session_changed && is_client_app ()
-      then
-        failwith
-          (Printf.sprintf "revisit: session changed on client: %d => %d (%s)"
-             state_id.session_id session_id full_uri
-          );
       try
         (* same session *)
         if session_changed then raise Not_found;
@@ -1574,13 +1568,46 @@ let revisit full_uri state_id =
             let* () = set_template_content content ~replace:true ~uri in
             scroll_to_fragment ~offset:state.position fragment;
             Lwt.return_unit
+        | _ when is_client_app () ->
+            Logs.debug ~src:section_page (fun fmt ->
+                fmt "revisit: generate the page from its URL"
+            );
+            let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+            with_new_page
+              ?state_id:(if session_changed then None else Some state_id)
+              ~replace:false ()
+            @@ fun () ->
+            current_reload_function := None;
+            set_current_uri uri;
+            History.replace (get_this_page ());
+            let i_subpath, i_get_params = path_and_args_of_uri uri in
+            let* _, result =
+              Lwt.catch
+                (fun () ->
+                  route
+                    { Route.i_sess_info = Request_info.get_sess_info ()
+                    ; i_subpath
+                    ; i_meth = `Get
+                    ; i_get_params
+                    ; i_post_params = []
+                    }
+                )
+                (function
+                  | Common.Eliom_404 | Common.Eliom_Wrong_parameter ->
+                      failwith
+                        (Printf.sprintf
+                           "revisit: could not generate page client-side (%s)"
+                           full_uri
+                        )
+                  | exn -> Lwt.reraise exn
+                  )
+            in
+            let* () =
+              handle_result ~replace:true ~uri:full_uri (Lwt.return result)
+            in
+            scroll_to_fragment ~offset:state.position fragment;
+            Lwt.return_unit
         | _ ->
-            if is_client_app ()
-            then
-              failwith
-                (Printf.sprintf
-                   "revisit: could not generate page client-side (%s)" full_uri
-                );
             Logs.debug ~src:section_page (fun fmt ->
                 fmt "revisit: template is anything else"
             );
