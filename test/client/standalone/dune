@@ -2,9 +2,9 @@
 ; WebAssembly: standalone mode, and remote server.
 
 (executables
- (names default named remote services routing start)
+ (names default named remote services routing start external)
  (modes js wasm)
- (modules show default named remote services routing start)
+ (modules show default named remote services routing start external)
  (preprocess
   (pps js_of_ocaml-ppx))
  (libraries eliom.client))
@@ -336,3 +336,51 @@
  (enabled_if %{bin-available:node})
  (action
   (diff start.expected start.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   external.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:xhr.js}
+    %{dep:external.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff external.expected external.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   external.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:xhr.js}
+    %{dep:external.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff external.expected external.wasm.output)))

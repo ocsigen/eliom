@@ -1,8 +1,9 @@
 ===== dev =====
 * Client: standalone mode. A client program in a page that no Eliom server
   sent, and that has no remote server ([__eliom_server]), now starts
-  without Eliom server: no JS variable is needed, and Eliom nodes can be
-  manipulated at once. New function [Eliom.Client.has_server].
+  without Eliom server: no JS variable is needed, Eliom nodes can be
+  manipulated at once, and requests have no Eliom header. New function
+  [Eliom.Client.has_server].
 * Client: mobile applications get an error if [__eliom_server] is not an http
   or https URL, or without [__eliom_app_name]. The tab cookie with the name of
   the application is also sent to a server given by a second call to
