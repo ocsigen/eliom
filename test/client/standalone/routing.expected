@@ -1,0 +1,15 @@
+main
+  -> main
+item
+  -> item 1
+wiki
+  -> wiki a b, é
+pathless
+  -> pathless x&y
+named attached
+  -> named x&y
+unnamed attached
+  -> unnamed x&y
+unknown
+  -> no service
+pushState: shop/item?id=2

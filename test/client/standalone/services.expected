@@ -1,0 +1,10 @@
+not registered: http://eliom-test:8080/shop/item?id=1
+main: ./
+item: shop/item?id=1
+pathless: page?__na_eliom_text=a%26b&__eliom_na__name=pathless
+attached GET: ./?__co_eliom_text=a%26b&__eliom__=attached
+random names: 12 characters, different: true
+start with a server: Not_standalone
+create with a server: Not_standalone
+create_attached_get with a server: Not_standalone
+create_attached_post with a server: Not_standalone

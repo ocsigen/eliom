@@ -615,7 +615,8 @@ let init () =
         if not (is_client_app ()) then dom_history_ready := true;
         let load_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
-        (* Even if a callback fails: Comet waits for it *)
+        (* Even if a callback fails: Comet and the first page of a standalone
+           program wait for it *)
         Fun.protect ~finally:Client_core.broadcast_load_end (fun () ->
             run_callbacks load_callbacks
         );
@@ -1246,10 +1247,18 @@ and change_page :
             Logs.debug ~src:section_page (fun fmt ->
                 fmt "change page: client_fun service is None and is_client_app"
             );
-            Lwt.return
-            @@ Client_call.exit_to ?absolute ?absolute_path ?https ~service
-                 ?hostname ?port ?fragment ?keep_nl_params ~nl_params
-                 ?keep_get_na_params get_params post_params
+            if has_server ()
+            then
+              Lwt.return
+              @@ Client_call.exit_to ?absolute ?absolute_path ?https ~service
+                   ?hostname ?port ?fragment ?keep_nl_params ~nl_params
+                   ?keep_get_na_params get_params post_params
+            else
+              (* The URL of the service would load this program again *)
+              Lwt.fail_with
+                (Printf.sprintf "No handler is registered for the service %s"
+                   (Eliom_uri.make_string_uri_ ~service get_params)
+                )
         | _ ->
             Logs.debug ~src:section_page (fun fmt ->
                 fmt "change page: client_fun service is anything else"
@@ -1364,7 +1373,23 @@ let route_uri ?replace full_uri =
       change_page_unknown ?replace
         (remove_leading_slash url.Url.fu_path)
         url.Url.fu_arguments []
-  | _ -> failwith "invalid url"
+  | _ -> Lwt.fail Common.Eliom_404
+
+let standalone_start ~default =
+  Service.check_standalone ();
+  (* The end of the load runs the pending [onload] functions. It must not run
+     the ones of the handler, whose page is not displayed yet. *)
+  let* () = Client_core.wait_load_end () in
+  Lwt.catch
+    (fun () ->
+      route_uri ~replace:true (Js.to_string Dom_html.window##.location##.href)
+    )
+    (function
+      | Common.Eliom_404 | Common.Eliom_Wrong_parameter
+      | Common.Eliom_Typing_Error _ ->
+          change_page ~replace:true ~service:default () ()
+      | exn -> Lwt.reraise exn
+      )
 
 let change_page_uri ?replace full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
