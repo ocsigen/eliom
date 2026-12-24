@@ -1,11 +1,14 @@
 val is_client_app : unit -> bool
-(** Returns whether the application is sent by a server or started on
-    client side. If called on server side, always returns [false].
-    Otherwise, it tests the presence of JS variables added automatically by
-    Eliom when the page is sent by a server.
-    Example:
-    {[ if not (Client.is_client_app ())
- then Client.init_client_app ... ]}
+(** Returns whether the client program was started on client side, rather
+    than sent with a page by an Eliom server: a mobile app, or a program
+    without Eliom server (see {!has_server}). If called on server side, always
+    returns [false]. Otherwise, it tests the absence of the JS variables that
+    Eliom adds to the pages it sends. *)
+
+val has_server : unit -> bool
+(** Returns whether the application has an Eliom server: [false] in
+    standalone mode, on client side only, when the page was not sent by an
+    Eliom server and no remote server is given. Always [true] on server side.
 *)
 
 (** {2 RPC / Server functions}

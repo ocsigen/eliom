@@ -1,0 +1,14 @@
+client app: true
+server: false
+application: eliom
+host: eliom-test
+port: 8080
+ssl: false
+site: /
+page: /a?b/page
+cookies: __eliom_appl_name
+current path: /a?b/page
+parameters: x=1 __nl_n_a-b.c=3
+non-localized n_a-b: __nl_n_a-b.c=3
+base: http://eliom-test:8080/a%3Fb/page?x=1&__nl_n_a-b.c=3
+node before load: DIV
