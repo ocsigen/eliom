@@ -38,6 +38,8 @@
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the
   user has left. Before, it changed the URL of the page now displayed.
+* Client: a form for a client-side service can have a set of parameters
+  (Eliom.Parameter.set) that is not the last one.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.
