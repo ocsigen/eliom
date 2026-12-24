@@ -55,8 +55,8 @@ let typed_apply ~service f ~get_params ~post_params suffix =
   (* The parameters are already available, so the promises below are
      resolved and Lwt runs the rest, including the handler [f], at once:
      without this catch, an exception raised synchronously by [f] would
-     escape instead of rejecting the promise (and a Not_found would be
-     taken by [wrap] for a wrong parameter). *)
+     escape instead of rejecting the promise (and [Route.call_naservice]
+     would take a Not_found for a missing service). *)
   Lwt.catch
     (fun () ->
       let* g =
@@ -83,17 +83,18 @@ let wrap service att f _ suffix =
   and post_params =
     Option.value (Request_info.get_sess_info ()).si_all_post_params ~default:[]
   in
+  let coservice param_name s =
+    match List.assoc_opt param_name get_params with
+    | Some name when name = s ->
+        typed_apply ~service f
+          ~get_params:(List.remove_assoc param_name get_params)
+          ~post_params:(List.remove_assoc param_name post_params)
+          suffix
+    | _ -> Lwt.fail Common.Eliom_Wrong_parameter
+  in
   match Service.get_name att with
-  | Common.SAtt_named s | Common.SAtt_anon s -> (
-    try
-      let eliom_name = List.assoc "__eliom__" get_params
-      and get_params = List.remove_assoc "__eliom__" get_params
-      and post_params = List.remove_assoc "__eliom__" post_params in
-      if eliom_name = s
-      then typed_apply ~service f ~get_params ~post_params suffix
-      else Lwt.fail Common.Eliom_Wrong_parameter
-    with Not_found -> Lwt.fail Common.Eliom_Wrong_parameter
-  )
+  | Common.SAtt_named s -> coservice Common.get_state_param_name s
+  | Common.SAtt_anon s -> coservice Common.get_numstate_param_name s
   | _ -> typed_apply ~service f ~get_params ~post_params suffix
 
 let wrap_na
