@@ -359,12 +359,7 @@ let raw_form_handler form kind cookies_info tmpl ev client_form_handler =
     | `Form_get -> !change_page_get_form_
     | `Form_post -> !change_page_post_form_
   in
-  (* [ev] is the submit event of [form]. Its submitter is the button that
-     submitted the form, if any. *)
-  let submitter =
-    Js.Opt.to_option
-      (Js.Unsafe.coerce ev : Dom_html.submitEvent Js.t)##.submitter
-  in
+  let submitter = Request.submitter ev in
   (* A submitter can send the form to another URL, or in another way,
      than the form says. Eliom does not know the service behind it, so
      it lets the browser submit the form, except in a client application,

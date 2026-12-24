@@ -8,8 +8,21 @@ const { open, markDocument, sameDocument } = require("./helpers");
 
 const modes = [
   { name: "XHR", path: "forms", keepsDocument: true },
+  {
+    name: "client service",
+    path: "client-forms",
+    generated: true,
+    keepsDocument: true,
+  },
   { name: "native", path: "native", keepsDocument: false },
 ];
+
+// Opens the page of the forms. The client program generates it with [generated].
+async function openForms(page, mode, meth) {
+  await open(page, `/${mode.path}/${meth}`);
+  await markDocument(page);
+  if (mode.generated) await page.click("#generate");
+}
 
 // [submit] submits a form of the page; [received] is what the server receives
 const cases = [
@@ -45,8 +58,7 @@ for (const meth of ["get", "post"]) {
     test.describe(`${meth.toUpperCase()}, ${mode.name}`, () => {
       for (const [name, submit, received] of cases) {
         test(name, async ({ page }) => {
-          await open(page, `/${mode.path}/${meth}`);
-          await markDocument(page);
+          await openForms(page, mode, meth);
           await submit(page);
           await expect(page.locator("#received")).toHaveText(received);
           expect(await sameDocument(page)).toBe(mode.keepsDocument);
@@ -54,8 +66,7 @@ for (const meth of ["get", "post"]) {
       }
 
       test("button with formaction", async ({ page }) => {
-        await open(page, `/${mode.path}/${meth}`);
-        await markDocument(page);
+        await openForms(page, mode, meth);
         await page.click("#elsewhere");
         await expect(page).toHaveURL(/\/elsewhere\?/);
         await expect(page.locator("#received")).toHaveText(
@@ -70,15 +81,16 @@ for (const meth of ["get", "post"]) {
   // of the click: the client program sends the point that the browser sends
   test(`${meth.toUpperCase()}, click on an image button`, async ({ page }) => {
     const point = async (mode) => {
-      await open(page, `/${mode.path}/${meth}`);
-      await markDocument(page);
+      await openForms(page, mode, meth);
       await page.click("#img", { position: { x: 5, y: 7 } });
       const received = page.locator("#received");
       await expect(received).toHaveText(/^t=image img=[4-6],[6-8]$/);
       expect(await sameDocument(page)).toBe(mode.keepsDocument);
       return received.textContent();
     };
-    const [xhr, native] = modes;
+    const [xhr, client, native] = modes;
     expect(await point(xhr)).toBe(await point(native));
+    // Its page has another layout, which can change the rounding
+    await point(client);
   });
 }

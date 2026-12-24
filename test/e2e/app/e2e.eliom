@@ -106,36 +106,9 @@ let () =
 (* Forms, submitted through XHR or natively (~xhr:false). Each one is sent
    to an echo page that shows what the server received. *)
 
+[%%shared.start]
+
 module P = Eliom.Parameter
-
-let fields = P.(string "t" ** set string "b" ** set string "n")
-let image_fields = P.(string "t" ** opt (coordinates "img"))
-
-let echo_get =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo"])
-    ~meth:(Eliom.Service.Get fields) ()
-
-let echo_image_get =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo_image"])
-    ~meth:(Eliom.Service.Get image_fields) ()
-
-let echo_post =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo_post"])
-    ~meth:(Eliom.Service.Post (P.unit, fields))
-    ()
-
-let echo_image_post =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo_image_post"])
-    ~meth:(Eliom.Service.Post (P.unit, image_fields))
-    ()
-
-(* The target of a button with formaction, distinct from the action of the
-   forms *)
-let elsewhere =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["elsewhere"])
-    ~meth:(Eliom.Service.Get fields) ()
-
-let echo received = page "echo" [pre ~a:[a_id "received"] [txt received]]
 
 let show (t, (buttons, names)) =
   Printf.sprintf "t=%s b=[%s] n=[%s]" t
@@ -148,6 +121,48 @@ let show_image (t, img) =
     | None -> "none"
     | Some {P.abscissa; ordinate} -> Printf.sprintf "%d,%d" abscissa ordinate)
 
+[%%server.start]
+
+let fields = P.(string "t" ** set string "b" ** set string "n")
+let image_fields = P.(string "t" ** opt (coordinates "img"))
+
+let echo_get_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Get fields) ()
+
+let echo_image_get_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Get image_fields) ()
+
+let echo_post_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Post (P.unit, fields))
+    ()
+
+let echo_image_post_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Post (P.unit, image_fields))
+    ()
+
+let echo_get = echo_get_service "echo"
+let echo_image_get = echo_image_get_service "echo_image"
+let echo_post = echo_post_service "echo_post"
+let echo_image_post = echo_image_post_service "echo_image_post"
+
+(* The same ones, which the client program implements *)
+let client_echo_get = echo_get_service "client_echo"
+let client_echo_image_get = echo_image_get_service "client_echo_image"
+let client_echo_post = echo_post_service "client_echo_post"
+let client_echo_image_post = echo_image_post_service "client_echo_image_post"
+
+(* The target of a button with formaction, distinct from the action of the
+   forms *)
+let elsewhere =
+  Eliom.Service.create ~path:(Eliom.Service.Path ["elsewhere"])
+    ~meth:(Eliom.Service.Get fields) ()
+
+let echo received = page "echo" [pre ~a:[a_id "received"] [txt received]]
+
 let () =
   App.register ~service:echo_get (fun fields () -> echo (show fields));
   App.register ~service:echo_image_get (fun fields () ->
@@ -156,6 +171,16 @@ let () =
   App.register ~service:echo_image_post (fun () fields ->
     echo (show_image fields));
   App.register ~service:elsewhere (fun fields () -> echo (show fields))
+
+(* Not used by the tests, as the client program answers *)
+let () =
+  let echo _ = echo "sent to the server" in
+  App.register ~service:client_echo_get (fun fields () -> echo fields);
+  App.register ~service:client_echo_image_get (fun fields () -> echo fields);
+  App.register ~service:client_echo_post (fun () fields -> echo fields);
+  App.register ~service:client_echo_image_post (fun () fields -> echo fields)
+
+[%%shared.start]
 
 (* A text field, a named button that does not submit (decoy), the submit
    buttons A, B, C (an input) and D (whose label is a span), a named input of
@@ -201,31 +226,70 @@ let image_form_fields (t, img) =
       ~a:[a_id "img"; a_style "width: 20px; height: 20px"]
       ~name:img ~src:pixel () ]
 
-let forms_page ~xhr meth =
-  match meth with
-  | `Get ->
-      page "forms"
-        [ Form.get_form ~xhr ~a:[a_id "main-form"] ~service:echo_get main_fields
-        ; Form.get_form ~xhr
-            ~a:[a_id "image-form"]
-            ~service:echo_image_get image_form_fields ]
-  | `Post ->
-      page "forms"
-        [ Form.post_form ~xhr
-            ~a:[a_id "main-form"]
-            ~service:echo_post main_fields ()
-        ; Form.post_form ~xhr
-            ~a:[a_id "image-form"]
-            ~service:echo_image_post image_form_fields () ]
+let get_forms ~xhr service image_service =
+  [ Form.get_form ~xhr ~a:[a_id "main-form"] ~service main_fields
+    ; Form.get_form ~xhr
+        ~a:[a_id "image-form"]
+        ~service:image_service image_form_fields ]
+
+let post_forms ~xhr service image_service =
+  [ Form.post_form ~xhr ~a:[a_id "main-form"] ~service main_fields ()
+    ; Form.post_form ~xhr
+        ~a:[a_id "image-form"]
+        ~service:image_service image_form_fields () ]
+
+[%%server.start]
 
 let () =
-  List.iter
-    (fun (path, xhr, meth) ->
-       App.register ~service:(get path) (fun () () -> forms_page ~xhr meth))
-    [ ["forms"; "get"], true, `Get
-    ; ["forms"; "post"], true, `Post
-    ; ["native"; "get"], false, `Get
-    ; ["native"; "post"], false, `Post ]
+  let register path forms =
+    App.register ~service:(get path) (fun () () -> page "forms" (forms ()))
+  in
+  register ["forms"; "get"] (fun () ->
+    get_forms ~xhr:true echo_get echo_image_get);
+  register ["forms"; "post"] (fun () ->
+    post_forms ~xhr:true echo_post echo_image_post);
+  register ["native"; "get"] (fun () ->
+    get_forms ~xhr:false echo_get echo_image_get);
+  register ["native"; "post"] (fun () ->
+    post_forms ~xhr:false echo_post echo_image_post)
+
+(* The client program implements these pages too. The server gives the first
+   one, whose link displays the one of the client, with the forms. *)
+let client_get_forms = get ["client-forms"; "get"]
+let client_post_forms = get ["client-forms"; "post"]
+
+let () =
+  let register service =
+    App.register ~service (fun () () ->
+      page "forms" [p [a ~a:[a_id "generate"] ~service [txt "generate"] ()]])
+  in
+  register client_get_forms; register client_post_forms
+
+[%%client.start]
+
+let client_echo_get = ~%client_echo_get
+let client_echo_image_get = ~%client_echo_image_get
+let client_echo_post = ~%client_echo_post
+let client_echo_image_post = ~%client_echo_image_post
+
+let () =
+  let page content =
+    Lwt.return (html (head (title (txt "client")) []) (body content))
+  in
+  let echo received = page [pre ~a:[a_id "received"] [txt received]] in
+  App.register ~service:~%client_get_forms (fun () () ->
+    page (get_forms ~xhr:true client_echo_get client_echo_image_get));
+  App.register ~service:~%client_post_forms (fun () () ->
+    page (post_forms ~xhr:true client_echo_post client_echo_image_post));
+  App.register ~service:client_echo_get (fun fields () -> echo (show fields));
+  App.register ~service:client_echo_image_get (fun fields () ->
+    echo (show_image fields));
+  App.register ~service:client_echo_post (fun () fields ->
+    echo (show fields));
+  App.register ~service:client_echo_image_post (fun () fields ->
+    echo (show_image fields))
+
+[%%server.start]
 
 (* Client and server: server functions, a bus, React events and signals of the
    server, and state of the client process (tab) and of the session *)
