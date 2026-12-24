@@ -232,7 +232,11 @@ val call_service :
   -> 'b
   -> string Lwt.t
 (** (low level) Call a server side service and return the content
-    of the resulting HTTP frame as a string. *)
+    of the resulting HTTP frame as a string.
+
+    It is the empty string if the response has no content (204). The call fails
+    with [Request.Failed_request code] if the status code is not a success
+    (2xx). *)
 
 (** {2 Misc} *)
 

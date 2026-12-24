@@ -689,6 +689,11 @@ let call_ocaml_service
       ?hostname ?port ?fragment ?keep_nl_params ?nl_params ?keep_get_na_params
       ?progress ?upload_progress ?override_mime_type get_params post_params
   in
+  let* content =
+    match content with
+    | Some content -> Lwt.return content
+    | None -> Lwt.fail (Request.Failed_request 204)
+  in
   Client_core.with_load_mutex (fun unlock ->
       Client_core.set_loading_phase ();
       let* content, request_data = unwrap_caml_content content in
@@ -1220,7 +1225,7 @@ and change_page :
               ?keep_get_na_params ?progress ?upload_progress ?override_mime_type
               get_params post_params
           in
-          set_template_content ~replace ~uri ?fragment (Some content)
+          set_template_content ~replace ~uri ?fragment content
       | _ -> (
         match Service.client_fun service with
         | Some f when not ignore_client_fun ->

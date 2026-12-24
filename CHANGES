@@ -12,6 +12,9 @@
   programs without Eliom server, and display the page of the current URL at
   startup. Links, forms and the back button work as in other Eliom
   applications.
+* Client: requests accept all the success status codes (2xx), such as 201,
+  and not only 200. Eliom.Client.call_service returns an empty string if there
+  is no content (204), instead of failing with Failed_request 204.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.

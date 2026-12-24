@@ -343,7 +343,7 @@ let send
           in
           Lwt.return (url, Some (result r))
         else if
-          r.XmlHttpRequest.code = 200
+          XmlHttpRequest.(r.code >= 200 && r.code < 300)
           || XmlHttpRequest.(r.code = 0 && r.content <> "")
           (* HACK for file access within Cordova which yields code 0.
                     Code 0 might mean a network error, but then we have no
