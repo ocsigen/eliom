@@ -367,25 +367,20 @@ let normalize_app_path p =
   let p = match p with "" :: p -> p | _ -> p in
   match List.rev p with "" :: p -> List.rev p | _ -> p
 
-let init_client_app ~app_name ?(ssl = false) ~hostname ?(port = 80) ~site_dir ()
-    =
-  Logs.debug (fun fmt -> fmt "Client.init_client_app called.");
+let set_client_app_info
+    ~app_name ~ssl ~hostname ~port ~site_dir ~original_full_path =
   Process.appl_name_r := Some app_name;
   Request_info.client_app_initialised := true;
   (* For site_dir, we want no trailing slash. We tend to concatenate
      it with relative paths, or treat it as a prefix to be removed
-     from other paths. The trailing slash would be burdensome.
-
-     In contrast, we do need the trailing slash in
-     cpi_original_full_path, because we do have the trailing slash in
-     page URLs., Hence the site_dir @ [""] below. *)
+     from other paths. The trailing slash would be burdensome. *)
   Process.set_sitedata
     {Types.site_dir; site_dir_string = String.concat "/" site_dir};
   Process.set_info
     { Common.cpi_ssl = ssl
     ; cpi_hostname = hostname
     ; cpi_server_port = port
-    ; cpi_original_full_path = site_dir @ [""]
+    ; cpi_original_full_path = original_full_path
     };
   Process.set_request_template None;
   (* We set the tab cookie table, with the app name inside: *)
@@ -394,9 +389,49 @@ let init_client_app ~app_name ?(ssl = false) ~hostname ?(port = 80) ~site_dir ()
        (Ocsigen_cookie_map.OSet (None, app_name, false))
        Ocsigen_cookie_map.empty
     );
+  (* [init] fills the table only for the host known at that time *)
+  Mod_cookies.update_cookie_table (Some hostname)
+    (Request_info.get_request_cookies ())
+
+let init_client_app ~app_name ?(ssl = false) ~hostname ?(port = 80) ~site_dir ()
+    =
+  Logs.debug (fun fmt -> fmt "Client.init_client_app called.");
+  (* We need the trailing slash in cpi_original_full_path, because we do
+     have the trailing slash in page URLs. Hence the site_dir @ [""]. *)
+  let original_full_path = site_dir @ [""] in
+  set_client_app_info ~app_name ~ssl ~hostname ~port ~site_dir
+    ~original_full_path;
+  if not !Common.has_server
+  then (
+    Common.has_server := true;
+    Request_info.init_session_info ~path:original_full_path ~all_get_params:[]
+  );
   ignore (get_global_data ())
 
 let is_client_app () = !Common.is_client_app
+let has_server () = !Common.has_server
+let default_standalone_app_name = "eliom"
+
+(* Standalone mode: no Eliom server sent the page and none is given. Process
+   info comes from the page URL, and Eliom nodes are usable before the load
+   event. *)
+let init_standalone ~app_name ~site_dir =
+  Logs.info ~src:section (fun fmt ->
+      fmt "No Eliom server: running in standalone mode"
+  );
+  Common.has_server := false;
+  (* As on the server: no leading "", and [""] for the root. *)
+  let original_full_path =
+    match Url.Current.path with [] -> [""] | "" :: (_ :: _ as p) -> p | p -> p
+  in
+  set_client_app_info ~app_name ~ssl:Request_info.ssl_
+    ~hostname:Request_info.host_ ~port:Request_info.port_ ~site_dir
+    ~original_full_path;
+  (* Session info is set at load time for pages sent by a server. Here, links
+     and forms may need it before. *)
+  Request_info.init_session_info ~path:original_full_path
+    ~all_get_params:Url.Current.arguments;
+  Client_core.set_initial_load ()
 
 let _ =
   Common.is_client_app :=
@@ -425,12 +460,15 @@ let onunload_fun _ =
 let onbeforeunload_fun _ = run_onbeforeunload ()
 
 let set_base_url () =
+  let location = Dom_html.window##.location in
   Process.set_base_url
     (String.concat ""
-       [ Js.to_string Dom_html.window##.location##.protocol
+       [ Js.to_string location##.protocol
        ; "//"
-       ; Js.to_string Dom_html.window##.location##.host
-       ; Js.to_string Dom_html.window##.location##.pathname
+       ; Js.to_string location##.host
+       ; Js.to_string location##.pathname
+       ; (* In a static page, a link to a fragment must stay in the page *)
+         (if has_server () then "" else Js.to_string location##.search)
        ]
     )
 
@@ -440,21 +478,20 @@ let dom_history_ready = ref false
    Either when sent by a server or initiated on client side.
 
    For client apps, we read __eliom_server, __eliom_app_name,
-   __eliom_app_path JS variables set by the client app (via the HTML
+   __eliom_path JS variables set by the client app (via the HTML
    file loading us).
 
-   - __eliom_server   : remote Eliom server to contact
-   - __eliom_app_name : application name
-   - __eliom_app_path : path app is under. We use this path for calls to
+   - __eliom_server   : remote Eliom server to contact. Without it, there is
+                        no Eliom server at all: standalone mode.
+   - __eliom_app_name : application name (optional in standalone mode)
+   - __eliom_path     : path app is under. We use this path for calls to
                         server functions (see Eliom_uri). *)
 let init () =
-  (* Initialize client app if the __eliom_server variable is defined *)
-  ( if
-      is_client_app ()
-      && Js.Optdef.test Js.Unsafe.global##.___eliom_server_
-      && Js.Optdef.test Js.Unsafe.global##.___eliom_app_name_
+  ( if is_client_app ()
     then
-      let app_name = Js.to_string Js.Unsafe.global##.___eliom_app_name_
+      let app_name =
+        Js.Optdef.to_option Js.Unsafe.global##.___eliom_app_name_
+        |> Option.map Js.to_string
       and site_dir =
         Js.Optdef.case
           Js.Unsafe.global##.___eliom_path_
@@ -462,15 +499,28 @@ let init () =
           (fun p -> normalize_app_path (Js.to_string p))
       in
       match
-        Url.url_of_string (Js.to_string Js.Unsafe.global##.___eliom_server_)
+        Js.Optdef.to_option Js.Unsafe.global##.___eliom_server_, app_name
       with
-      | Some (Http {hu_host; hu_port; _}) ->
-          init_client_app ~app_name ~ssl:false ~hostname:hu_host ~port:hu_port
+      | None, _ ->
+          init_standalone
+            ~app_name:
+              (Option.value app_name ~default:default_standalone_app_name)
+            ~site_dir
+      | Some server, Some app_name ->
+          let server = Js.to_string server in
+          let ssl, {Url.hu_host; hu_port; _} =
+            match Url.url_of_string server with
+            | Some (Http url) -> false, url
+            | Some (Https url) -> true, url
+            | _ ->
+                raise_error ~section
+                  "__eliom_server is not an http or https URL: %s" server
+          in
+          init_client_app ~app_name ~ssl ~hostname:hu_host ~port:hu_port
             ~site_dir ()
-      | Some (Https {hu_host; hu_port; _}) ->
-          init_client_app ~app_name ~ssl:true ~hostname:hu_host ~port:hu_port
-            ~site_dir ()
-      | _ -> ()
+      | Some _, None ->
+          raise_error ~section
+            "__eliom_server is defined but not __eliom_app_name"
   );
   let js_data = lazy (Request_info.get_request_data ()) in
   Js.Optdef.case
@@ -514,10 +564,15 @@ let init () =
     Lwt.async (fun () ->
         Config.debug_time "onload";
         let* () =
-          Request_info.set_session_info
-            ~uri:(String.concat "/" (Request_info.get_csp_original_full_path ()))
-            js_data.Common.ejs_sess_info
-          @@ fun () -> Lwt.return_unit
+          (* In standalone mode, it is already set, with the parameters of the
+             URL *)
+          if has_server ()
+          then
+            Request_info.set_session_info
+              ~uri:
+                (String.concat "/" (Request_info.get_csp_original_full_path ()))
+              js_data.Common.ejs_sess_info Lwt.return
+          else Lwt.return_unit
         in
         (* Give the browser the chance to actually display the page NOW *)
         let* () = Js_of_ocaml_lwt.Lwt_js.sleep 0.001 in
@@ -551,18 +606,32 @@ let init () =
     Js._false
   in
   Logs.debug ~src:section (fun fmt -> fmt "Set load/onload events");
-  if Dom_html.document##.readyState = Js.string "complete"
-  then
-    Lwt.async @@ fun () ->
-    let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-    let _ = onload () in
-    Lwt.return_unit
-  else
-    onload_handler :=
-      Some
-        (Dom.addEventListener Dom_html.window (Dom.Event.make "load")
-           (Dom.handler onload) Js._true
-        );
+  let ready_state = Js.to_string Dom_html.document##.readyState in
+  (* Standalone: nothing to relink, a parsed document is enough *)
+  let standalone = not (has_server ()) in
+  ( if ready_state = "complete" || (standalone && ready_state = "interactive")
+    then
+      Lwt.async @@ fun () ->
+      let* () =
+        (* A hidden tab has no animation frame *)
+        if standalone
+        then Lwt.pause ()
+        else Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame ()
+      in
+      let _ = onload () in
+      Lwt.return_unit
+    else
+      let listen target event =
+        Dom.addEventListener target (Dom.Event.make event) (Dom.handler onload)
+          Js._true
+      in
+      onload_handler :=
+        Some
+          ( if standalone
+            then listen Dom_html.document "DOMContentLoaded"
+            else listen Dom_html.window "load"
+          )
+  );
   Request.track_image_button_clicks ();
   add_string_event_listener Dom_html.window "beforeunload" onbeforeunload_fun
     false;
