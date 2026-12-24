@@ -106,6 +106,20 @@ val send_post_form :
     the fields of [form] in the body of a POST request, before
     [~post_args]. [~get_args] go in the query string. *)
 
+val submitter : #Dom_html.event Js.t -> Dom_html.element Js.t option
+(** The button that submitted a form, if any, from the submit event. *)
+
+val submitter_args :
+     (Js.js_string Js.t -> 'a)
+  -> Dom_html.element Js.t option
+  -> (string * 'a) list
+(** The parameters that a button adds to the form it submits. See
+    {!send_get_form}. *)
+
+val forget_image_button_click : unit -> unit
+(** Forgets the point of the last click on an image button, once the form is
+    submitted. {!send_get_form} and {!send_post_form} do it. *)
+
 val http_get :
      ?with_credentials:bool
   -> ?expecting_process_page:bool

@@ -447,18 +447,19 @@ let track_image_button_clicks () =
       : Dom_html.event_listener_id
     )
 
-(* The point that [image] sends when it submits a form. The click is
-   forgotten once used, so that a later submission without a click sends
-   (0, 0), and the image button, maybe no longer in the page, is not kept
-   alive. *)
+(* The click is forgotten once the form is submitted, so that a later submission
+   without a click sends (0, 0), and the image button, maybe no longer in the
+   page, is not kept alive. *)
+let forget_image_button_click () = image_button_click := None
+
+(* The point that [image] sends when it submits a form *)
 let selected_point image =
-  let point =
-    match !image_button_click with
-    | Some (clicked, point) when clicked == image -> point
-    | _ -> 0, 0
-  in
-  image_button_click := None;
-  point
+  match !image_button_click with
+  | Some (clicked, point) when clicked == image -> point
+  | _ -> 0, 0
+
+let submitter (ev : #Dom_html.event Js.t) =
+  Js.Opt.to_option (Js.Unsafe.coerce ev : Dom_html.submitEvent Js.t)##.submitter
 
 (* The name and value of the button that submitted a form. Eliom sends
    forms through XHR, serializing their fields with
@@ -504,6 +505,7 @@ let send_get_form
     @ get_args
     @ Form.get_form_contents form
   in
+  forget_image_button_click ();
   send ?with_credentials ?expecting_process_page ?cookies_info ~get_args
     ?post_args ?progress ?upload_progress ?override_mime_type url
 
@@ -523,6 +525,7 @@ let send_post_form
     submitter_args (fun x -> `String x) submitter
     @ Form.form_elements form @ post_args
   in
+  forget_image_button_click ();
   send ?with_credentials ?expecting_process_page ?cookies_info ?get_args
     ~post_args ?progress ?upload_progress ?override_mime_type url
 
