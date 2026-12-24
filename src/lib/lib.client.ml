@@ -164,8 +164,23 @@ let unmarshal_js var = Marshal.from_string (Js.to_bytestring var) 0
 
 type file_info = File.file Js.t
 
-let make_cryptographic_safe_string ?len:_ () =
-  failwith "make_cryptographic_safe_string not implemented client-side"
+(* js_of_ocaml has bindings (Crypto) only since version 6.5 *)
+let get_random_values (a : Typed_array.uint8Array Js.t) : unit =
+  Js.Optdef.case Js.Unsafe.global##.crypto
+    (fun () ->
+      failwith
+        "make_cryptographic_safe_string: the JavaScript object crypto is not \
+         available"
+    )
+    (fun crypto -> ignore (crypto##getRandomValues a))
+
+let make_cryptographic_safe_string ?(len = 27) () =
+  let alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+  in
+  let random = new%js Typed_array.uint8Array len in
+  get_random_values random;
+  String.init len (fun i -> alphabet.[Typed_array.unsafe_get random i land 63])
 
 module Dom_reference = struct
   class type ['a, 'b] map = object

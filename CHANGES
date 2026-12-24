@@ -7,6 +7,7 @@
   or https URL, or without [__eliom_app_name]. The tab cookie with the name of
   the application is also sent to a server given by a second call to
   [init_client_app].
+* Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,
