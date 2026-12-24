@@ -196,7 +196,15 @@ let send
           Some (Process.get_info ()).Common.cpi_hostname
       | _ -> host
     in
-    let cookies = Mod_cookies.get_cookies_to_send host https path in
+    (* Other servers may refuse cross-origin requests that have our headers *)
+    let has_server = !Common.has_server in
+    let use_cookie_substitutes =
+      has_server
+      && Js.Optdef.test Js.Unsafe.global##.___eliom_use_cookie_substitutes_
+    in
+    let cookies =
+      if has_server then Mod_cookies.get_cookies_to_send host https path else []
+    in
     let headers =
       match cookies with
       | [] -> []
@@ -206,7 +214,7 @@ let send
           ]
     in
     let headers =
-      if Js.Optdef.test Js.Unsafe.global##.___eliom_use_cookie_substitutes_
+      if use_cookie_substitutes
       then
         (* Cookie substitutes are for iOS WKWebView *)
         let cookies =
@@ -230,7 +238,7 @@ let send
        not support it ( like google ones for instance ) *)
     let headers =
       match host with
-      | Some host when host = Url.Current.host ->
+      | Some host when has_server && host = Url.Current.host ->
           ( Common.tab_cpi_header_name
           , encode_header_value ~typ:[%json: Common_base.client_process_info]
               (Process.get_info ())
@@ -291,7 +299,7 @@ let send
               ~keep:(React.E.map (fun _ -> Lwt.wakeup unlock ()) unlock_event)
         );
         let* () = wait_for_unlock in
-        ( if Js.Optdef.test Js.Unsafe.global##.___eliom_use_cookie_substitutes_
+        ( if use_cookie_substitutes
           then
             match
               (* Cookie substitutes are for iOS WKWebView *)
@@ -302,7 +310,11 @@ let send
                 Mod_cookies.update_cookie_table ~in_local_storage:true host
                   (Mod_cookies.cookieset_of_json cookie_substitutes)
         );
-        ( match r.XmlHttpRequest.headers Common.set_tab_cookies_header_name with
+        (* Reading our headers in the answer of another server logs errors *)
+        let eliom_header name =
+          if has_server then r.XmlHttpRequest.headers name else None
+        in
+        ( match eliom_header Common.set_tab_cookies_header_name with
         | None | Some "" -> () (* No tab_cookies header *)
         | Some tab_cookies ->
             let tab_cookies = Mod_cookies.cookieset_of_json tab_cookies in
@@ -310,9 +322,9 @@ let send
         );
         if r.XmlHttpRequest.code = 204
         then
-          match r.XmlHttpRequest.headers Common.full_xhr_redir_header with
+          match eliom_header Common.full_xhr_redir_header with
           | None | Some "" -> (
-            match r.XmlHttpRequest.headers Common.half_xhr_redir_header with
+            match eliom_header Common.half_xhr_redir_header with
             | None | Some "" -> Lwt.return (r.XmlHttpRequest.url, None)
             | Some _uri ->
                 redirect_post url (Option.value post_args ~default:[]);

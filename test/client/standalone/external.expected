@@ -1,0 +1,23 @@
+-- same host, other port
+GET http://eliom-test:3000/api
+data
+-- other host
+GET http://api.example/api
+data
+-- no content
+GET http://api.example/empty
+failed: 204
+-- Eliom server
+GET http://eliom-test:8080/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+data
+-- Eliom server, no content
+GET http://eliom-test:8080/empty
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+response header X-Eliom-Location-Half
+failed: 204
