@@ -96,9 +96,9 @@ val raw_call_service :
   -> ?override_mime_type:string
   -> 'a
   -> 'b
-  -> (string * string) Lwt.t
-(** Calls a service and returns the URI of the response and its content.
-    Fails with [Request.Failed_request 204] if there is no content. *)
+  -> (string * string option) Lwt.t
+(** Calls a service and returns the URI of the response and its content, or
+    [None] if there is no content (204). *)
 
 val call_service :
      ?absolute:bool
