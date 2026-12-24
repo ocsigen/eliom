@@ -1,0 +1,22 @@
+program loaded
+document loaded
+error: Failure("onload")
+replaceState: same URL
+main page
+http://eliom-test:8080/
+main page
+http://eliom-test:8080/item?id=3
+item 3
+http://eliom-test:8080/item?id=x
+main page
+http://eliom-test:8080/item
+main page
+http://eliom-test:8080/nowhere
+main page
+http://eliom-test:8080/item?id=0
+item 0
+error: Failure("no item 0")
+app://localhost/index.html
+main page
+http://eliom-test:8080/nowhere
+error: Failure("No handler is registered for the service http://eliom-test:8080/unregistered")

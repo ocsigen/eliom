@@ -7,6 +7,10 @@
   or https URL, or without [__eliom_app_name]. The tab cookie with the name of
   the application is also sent to a server given by a second call to
   [init_client_app].
+* Client: new module Eliom.Standalone, to create services on the client in
+  programs without Eliom server, and display the page of the current URL at
+  startup. Links, forms and the back button work as in other Eliom
+  applications.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.

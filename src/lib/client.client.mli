@@ -504,3 +504,21 @@ module Additional_headers : sig
   val add : string -> string -> unit
   val remove : string -> unit
 end
+
+(* [Standalone.start] *)
+val standalone_start :
+     default:
+       ( unit
+       , unit
+       , Service.get
+       , _
+       , _
+       , Service.non_ext
+       , _
+       , [`WithoutSuffix]
+       , unit
+       , unit
+       , Service.non_ocaml
+       )
+       Service.t
+  -> unit Lwt.t
