@@ -42,6 +42,8 @@
   name and value of the button that submits it, as with the server.
 * Client: a form for a client-side service can have a set of parameters
   (Eliom.Parameter.set) that is not the last one.
+* Client: Eliom.Client.Additional_headers.remove works also when the name has
+  uppercase letters.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.

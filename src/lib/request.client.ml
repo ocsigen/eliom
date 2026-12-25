@@ -141,7 +141,9 @@ module Additional_headers = struct
         (fun _ -> Some value)
         !headers
 
-  let remove header = headers := Headers.remove header !headers
+  let remove header =
+    headers := Headers.remove (String.lowercase_ascii header) !headers
+
   let to_list () = Headers.bindings !headers
 end
 
