@@ -29,6 +29,11 @@ let tag =
       )
     ()
 
+let dir =
+  Service.create
+    ~path:(Eliom.Service.Path ["dir"; ""])
+    ~meth:(Eliom.Service.Get Eliom.Parameter.unit) ()
+
 let text = Eliom.Parameter.string "text"
 
 let pathless =
@@ -51,6 +56,7 @@ let () =
   register item (Printf.sprintf "item %d");
   register wiki (fun l -> "wiki " ^ String.concat ", " l);
   register tag (fun s -> "tag " ^ s);
+  register dir (fun () -> "dir");
   register pathless (fun s -> "pathless " ^ s);
   register named (fun s -> "named " ^ s);
   register unnamed (fun s -> "unnamed " ^ s)
@@ -85,6 +91,9 @@ let () =
   follow "pathless" (uri ~service:pathless "x&y");
   follow "named attached" (uri ~service:named "x&y");
   follow "unnamed attached" (uri ~service:unnamed "x&y");
+  follow "directory" (uri ~service:dir ());
+  follow "directory without slash" "dir";
+  follow "suffix service without slash" "wiki";
   follow "unknown" "nowhere"
 
 let () = Eliom.Client.change_url ~service:item 2

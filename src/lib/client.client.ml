@@ -1074,7 +1074,7 @@ let make_uri subpath params =
   and params = List.map (fun (s, s') -> s, `String (Js.string s')) params in
   Eliom_uri.make_string_uri_from_components (base, params, None)
 
-let route ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
+let route_path ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
   Logs.debug ~src:section_page (fun fmt -> fmt "Route");
   let info, i_subpath =
     match i_subpath with
@@ -1093,6 +1093,17 @@ let route ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
       }
   in
   Lwt.return (uri, result)
+
+(* For the path of a directory, the server redirects to the same path with a
+   slash at the end *)
+let route info =
+  Lwt.catch
+    (fun () -> route_path info)
+    (function
+      | Common.Eliom_404 when Route.is_directory info.Route.i_subpath ->
+          route_path {info with i_subpath = info.i_subpath @ [""]}
+      | exn -> Lwt.reraise exn
+      )
 
 let switch_to_https () =
   let info = Process.get_info () in
