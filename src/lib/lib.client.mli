@@ -67,6 +67,11 @@ module Url : sig
   val path_of_url_string : string -> string list
   (** Extracts path from a URL string. Works on a best-effort basis
       for relative URLs *)
+
+  val decoded_path_of_url_string : string -> string list
+  (** The path of an absolute or relative URL, without leading [""]. Its
+      segments are decoded as on the server: the value of a segment can contain
+      a slash. *)
 end
 
 (** Extension of {!Ocsigen_lib_base.String_base}. *)

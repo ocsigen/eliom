@@ -76,6 +76,20 @@ module Url = struct
     | Url.File {Url.fu_path = path; _} ->
         path
 
+  let raw_path_re =
+    Regexp.regexp "^([a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*)?/?([^?#]*)"
+
+  (* Js_of_ocaml decodes the path before splitting it. As on the server, a
+     slash written %2F does not separate two segments, and + is not a space. *)
+  let decoded_path_of_url_string s =
+    let decode_segment s =
+      decode (String.concat "%2B" (String.split_on_char '+' s))
+    in
+    Option.bind (Regexp.string_match raw_path_re s 0) (fun r ->
+        Regexp.matched_group r 2
+    )
+    |> Option.value ~default:"" |> split_path |> List.map decode_segment
+
   let path_of_url_string s =
     match Url.url_of_string s with
     | Some path -> path_of_url path

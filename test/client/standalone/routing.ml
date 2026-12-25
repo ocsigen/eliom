@@ -22,10 +22,18 @@ let wiki =
       )
     ()
 
+let tag =
+  Service.create ~path:(Eliom.Service.Path ["tag"])
+    ~meth:
+      (Eliom.Service.Get (Eliom.Parameter.suffix (Eliom.Parameter.string "name"))
+      )
+    ()
+
 let text = Eliom.Parameter.string "text"
 
 let pathless =
-  Service.create ~path:Eliom.Service.No_path ~meth:(Eliom.Service.Get text) ()
+  Service.create ~name:"pathless" ~path:Eliom.Service.No_path
+    ~meth:(Eliom.Service.Get text) ()
 
 let named =
   Service.create_attached_get ~name:"named" ~fallback:main ~get_params:text ()
@@ -42,6 +50,7 @@ let () =
   register main (fun () -> "main");
   register item (Printf.sprintf "item %d");
   register wiki (fun l -> "wiki " ^ String.concat ", " l);
+  register tag (fun s -> "tag " ^ s);
   register pathless (fun s -> "pathless " ^ s);
   register named (fun s -> "named " ^ s);
   register unnamed (fun s -> "unnamed " ^ s)
@@ -69,7 +78,10 @@ let () =
   let uri = Eliom.Eliom_uri.make_string_uri in
   follow "main" (uri ~service:main ());
   follow "item" (uri ~service:item 1);
-  follow "wiki" (uri ~service:wiki ["a b"; "é"]);
+  follow "wiki" (uri ~service:wiki ["a b"; "é"; "e?f#g"; "50%+1"]);
+  follow "slash in a segment" (uri ~service:tag "c/d");
+  Printf.printf "  pathless service: %s\n"
+    (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:pathless "x");
   follow "pathless" (uri ~service:pathless "x&y");
   follow "named attached" (uri ~service:named "x&y");
   follow "unnamed attached" (uri ~service:unnamed "x&y");

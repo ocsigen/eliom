@@ -418,13 +418,6 @@ let page_has_service_url () =
   (not (is_client_app ()))
   || ((not (has_server ())) && List.mem Url.Current.protocol ["http:"; "https:"])
 
-(* The paths of js_of_ocaml's [Url.Current] and [Url.File] begin with "",
-   those of Eliom do not. *)
-let remove_leading_slash = function
-  | [] -> [""]
-  | "" :: (_ :: _ as p) -> p
-  | p -> p
-
 let default_standalone_app_name = "eliom"
 
 (* The host of pages opened from the file system: we need one to compute the
@@ -439,8 +432,10 @@ let init_standalone ~app_name ~site_dir =
       fmt "No Eliom server: running in standalone mode"
   );
   Common.has_server := false;
-  (* As on the server: no leading "", and [""] for the root. *)
-  let original_full_path = remove_leading_slash Url.Current.path in
+  let original_full_path =
+    Js.to_string Dom_html.window##.location##.href
+    |> Url.decoded_path_of_url_string |> Url.change_empty_list
+  in
   let hostname =
     match Request_info.host_ with "" -> file_page_hostname | host -> host
   in
@@ -588,8 +583,7 @@ let init () =
           if has_server ()
           then
             Request_info.set_session_info
-              ~uri:
-                (String.concat "/" (Request_info.get_csp_original_full_path ()))
+              ~path:(Request_info.get_csp_original_full_path ())
               js_data.Common.ejs_sess_info Lwt.return
           else Lwt.return_unit
         in
@@ -717,20 +711,23 @@ let call_ocaml_service
 *)
 
 let path_and_args_of_uri uri =
-  let path_of_string s =
-    match Url.path_of_path_string s with "." :: path -> path | path -> path
+  let path =
+    match Url.decoded_path_of_url_string uri with
+    | "." :: path -> path
+    | path -> path
+  and args =
+    match Url.url_of_string uri with
+    | Some (Url.Http url | Url.Https url) -> url.Url.hu_arguments
+    | Some (Url.File url) -> url.Url.fu_arguments
+    | None -> (
+      match String.index_opt uri '?' with
+      | Some n ->
+          Url.decode_arguments
+            (String.sub uri (n + 1) (String.length uri - n - 1))
+      | None -> []
+    )
   in
-  match Url.url_of_string uri with
-  | Some (Url.Http url | Url.Https url) -> url.Url.hu_path, url.Url.hu_arguments
-  | Some (Url.File url) ->
-      remove_leading_slash url.Url.fu_path, url.Url.fu_arguments
-  | _ -> (
-    match try Some (String.index uri '?') with Not_found -> None with
-    | Some n ->
-        ( path_of_string String.(sub uri 0 n)
-        , Url.decode_arguments String.(sub uri (n + 1) (length uri - n - 1)) )
-    | None -> path_of_string uri, []
-  )
+  path, args
 
 let set_current_uri, get_current_uri =
   let set_current_uri uri =
@@ -997,7 +994,10 @@ let set_content ~replace ~uri ?offset ?fragment content =
            handler.  Relinking closure nodes must take place after
            initializing the client values *)
             let nodes = Client_relink.relink_page_but_client_values fake_page in
-            Request_info.set_session_info ~uri js_data.Common.ejs_sess_info
+            let path =
+              Url.decoded_path_of_url_string (if uri = "./" then "" else uri)
+            in
+            Request_info.set_session_info ~path js_data.Common.ejs_sess_info
             @@ fun () ->
             (* Really change page contents *)
             replace_page ~do_insert_base:false fake_page;
@@ -1058,9 +1058,12 @@ let ocamlify_params =
 let make_uri subpath params =
   let base =
     if not (page_has_service_url ())
-    then match subpath with _ :: _ -> String.concat "/" subpath | [] -> "/"
+    then
+      match subpath with
+      | _ :: _ -> Url.string_of_url_path ~encode:true subpath
+      | [] -> "/"
     else
-      let path = String.concat "/" subpath
+      let path = Url.string_of_url_path ~encode:true subpath
       and port =
         match Url.Current.port with
         | Some port -> Printf.sprintf ":%d" port
@@ -1235,7 +1238,7 @@ and change_page :
             in
             let l = ocamlify_params l in
             Request_info.update_session_info
-              ~path:(Url.path_of_url_string uri)
+              ~path:(Url.decoded_path_of_url_string uri)
               ~all_get_params:l ~all_post_params:l'
             @@ fun () ->
             let* () = run_onchangepage_for_new_page uri in
@@ -1364,13 +1367,13 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
 
 (* Display the page of the client-side service of this URL *)
 let route_uri ?replace full_uri =
+  let display () =
+    let path, args = path_and_args_of_uri full_uri in
+    change_page_unknown ?replace path args []
+  in
   match Url.url_of_string full_uri with
-  | Some (Url.Http url | Url.Https url) ->
-      change_page_unknown ?replace url.Url.hu_path url.Url.hu_arguments []
-  | Some (Url.File url) when is_client_app () ->
-      change_page_unknown ?replace
-        (remove_leading_slash url.Url.fu_path)
-        url.Url.fu_arguments []
+  | Some (Url.Http _ | Url.Https _) -> display ()
+  | Some (Url.File _) when is_client_app () -> display ()
   | _ -> Lwt.fail Common.Eliom_404
 
 let standalone_start ~default =

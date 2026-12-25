@@ -14,6 +14,10 @@
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.
+* Client: client-side services decode the path of a URL as the server does (a
+  segment can contain an encoded slash or a +), and encode it in the address
+  bar, in the URLs of services without path and in the result of
+  Eliom.Request_info.get_original_full_path_string.
 * Client: with the back button, a client app generates a page from its URL if
   it cannot do it otherwise, instead of failing.
 * Distillery: without -template, use the template app. The default was
