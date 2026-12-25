@@ -124,6 +124,8 @@
 * Server: at most 10,000 absent elements, such as boxes not checked, are
   accepted in the lists of a request, and the names of the parameters have
   restrictions (see Parameter.list).
+* Client: the decoding of a form sent to a client-side service no longer loops
+  on a set whose elements can be absent.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,
