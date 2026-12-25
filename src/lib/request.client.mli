@@ -60,6 +60,7 @@ val send :
   -> ?cookies_info:bool * string list
   -> ?get_args:(string * string) list
   -> ?contents:contents
+  -> ?headers:(string * string) list
   -> ?override_method:[`GET | `POST | `HEAD | `PUT | `DELETE | `OPTIONS | `PATCH]
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
@@ -67,6 +68,10 @@ val send :
   -> string
   -> 'a result
   -> (string * 'a option) Lwt.t
+(** [~headers] replace the {!Additional_headers} with the same name; they cannot
+    contain the content type. If the Eliom server redirects the request to
+    another origin, they are not sent there. The browser alone handles the
+    ordinary HTTP redirections (3xx). *)
 
 val send_get_form :
      ?with_credentials:bool

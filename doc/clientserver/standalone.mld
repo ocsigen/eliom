@@ -87,9 +87,24 @@ let delete id = Eliom.Client.call_service ~service:delete_item id None
 If the id is in the path ([/items/12]), use [~path:["items"; ""]] and a
 suffix: [Eliom.Parameter.(suffix (int "id"))].
 
+The parameter [~headers] adds HTTP headers to one request, for example to
+authenticate:
+
+{@ocaml[
+let item token id =
+  Eliom.Client.call_service ~service:get_item
+    ~headers:["Authorization", "Bearer " ^ token]
+    id ()
+]}
+
+The headers of [Eliom.Client.Additional_headers], on the contrary, are sent to
+all servers: do not put credentials there. If the other server answers with an
+HTTP redirection, the browser follows it, and can send some of the headers to
+the new address.
+
 If the status code is not a success (2xx), [call_service] fails with
 [Eliom.Request.Failed_request]. The other server must accept requests from the
-origin of the page (CORS).
+origin of the page, with their method and headers (CORS).
 
 {1 Services}
 

@@ -123,6 +123,7 @@ let send_request
     ?with_credentials
     ?expecting_process_page
     ?cookies_info
+    ?headers
     ?progress
     ?upload_progress
     ?override_mime_type
@@ -136,7 +137,8 @@ let send_request
     | `Delete (uri, _, contents) -> Some `DELETE, uri, Some contents
   in
   Request.send ?with_credentials ?expecting_process_page ?cookies_info ?contents
-    ?override_method ?progress ?upload_progress ?override_mime_type uri result
+    ?override_method ?headers ?progress ?upload_progress ?override_mime_type uri
+    result
 
 let raw_call_service
     ?absolute
@@ -149,6 +151,7 @@ let raw_call_service
     ?keep_nl_params
     ?nl_params
     ?keep_get_na_params
+    ?headers
     ?progress
     ?upload_progress
     ?override_mime_type
@@ -167,8 +170,8 @@ let raw_call_service
       post_params
   in
   let cookies_info = Eliom_uri.make_cookies_info (https, service) in
-  send_request ~with_credentials ?cookies_info ?progress ?upload_progress
-    ?override_mime_type request Request.string_result
+  send_request ~with_credentials ?cookies_info ?headers ?progress
+    ?upload_progress ?override_mime_type request Request.string_result
 
 let call_service
     ?absolute
@@ -181,6 +184,7 @@ let call_service
     ?keep_nl_params
     ?nl_params
     ?keep_get_na_params
+    ?headers
     ?progress
     ?upload_progress
     ?override_mime_type
@@ -188,8 +192,8 @@ let call_service
     post_params =
   let* _, content =
     raw_call_service ?absolute ?absolute_path ?https ~service ?hostname ?port
-      ?fragment ?keep_nl_params ?nl_params ?keep_get_na_params ?progress
-      ?upload_progress ?override_mime_type get_params post_params
+      ?fragment ?keep_nl_params ?nl_params ?keep_get_na_params ?headers
+      ?progress ?upload_progress ?override_mime_type get_params post_params
   in
   Lwt.return (Option.value content ~default:"")
 
