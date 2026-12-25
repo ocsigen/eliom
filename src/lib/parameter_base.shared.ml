@@ -790,12 +790,16 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
         let rec aux_set params files =
           try
             match aux t params files pref suff with
+            | Res_ (_, ll, ff) when ll == params && ff == files ->
+                (* An absent element, such as an option: stop. Physical equality,
+                   as a structural one would be quadratic. *)
+                Res_ ([], params, files)
             | Res_ (vv, ll, ff) -> (
               match aux_set ll ff with
               | Res_ (vv2, ll2, ff2) -> Res_ (vv :: vv2, ll2, ff2)
               | err -> err
             )
-            | Errors_ (_errs, ll, ff) when ll = params && ff = files ->
+            | Errors_ (_errs, ll, ff) when ll == params && ff == files ->
                 Res_ ([], params, files)
             | Errors_ (errs, ll, ff) -> (
               match aux_set ll ff with

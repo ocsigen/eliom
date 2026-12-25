@@ -180,7 +180,24 @@ let test_decode_set () =
   Alcotest.(check (list int))
     "set" [4; 22; 111]
     (List.sort compare (decode (set int "i") ["i", "111"; "i", "4"; "i", "22"]));
-  Alcotest.(check (list int)) "empty set" [] (decode (set int "i") [])
+  Alcotest.(check (list int)) "empty set" [] (decode (set int "i") []);
+  let opt_set = set (fun n -> opt (int n)) "i" in
+  Alcotest.(check (list (option int)))
+    "set of options" [Some 4; Some 22]
+    (List.sort compare (decode opt_set ["i", "22"; "i", "4"]));
+  Alcotest.(check (list (option int)))
+    "empty set of options" [] (decode opt_set []);
+  Alcotest.(check (pair (list (option int)) string))
+    "set of options before another parameter" ([Some 4], "a")
+    (decode (opt_set ** string "s") ["i", "4"; "s", "a"]);
+  Alcotest.(check (list (option int)))
+    "set of options with an empty value" [Some 4; None; Some 5]
+    (decode opt_set ["i", "4"; "i", ""; "i", "5"]);
+  (* Comparing the remaining parameters at each element would be quadratic, and
+     take a minute *)
+  Alcotest.(check int)
+    "many equal values" 100_000
+    (List.length (decode (set int "i") (List.init 100_000 (fun _ -> "i", "1"))))
 
 let test_decode_optional () =
   Alcotest.(check bool) "absent bool" false (decode (bool "b") []);
