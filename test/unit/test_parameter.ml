@@ -199,6 +199,107 @@ let test_decode_set () =
     "many equal values" 100_000
     (List.length (decode (set int "i") (List.init 100_000 (fun _ -> "i", "1"))))
 
+let test_decode_list () =
+  let boxes = list "l" (bool "b") in
+  let check msg expected l =
+    Alcotest.(check (list bool)) msg expected (decode boxes l)
+  in
+  check "no box" [] [];
+  check "boxes not checked" [false; true; false; true]
+    ["l.b[1]", "on"; "l.b[3]", "on"];
+  Alcotest.(check (list (list int)))
+    "empty lists" [[]; [1]; []; [2]]
+    (decode
+       (list "l" (list "m" (int "i")))
+       ["l.m[1].i[0]", "1"; "l.m[3].i[0]", "2"]
+    );
+  Alcotest.(check int)
+    "longest list" 10_001
+    (List.length (decode boxes ["l.b[10000]", "on"]));
+  (* Parameters that no element of the list takes *)
+  List.iter
+    (fun name ->
+      check_wrong_parameter name (fun () -> decode boxes [name, "on"])
+    )
+    [ "l.x"
+    ; "l.x[1]"
+    ; "l.b[-1]"
+    ; "l.b[0x1]"
+    ; "l.b["
+    ; "l."
+    ; "l.b[10001]"
+    ; "l.b[99999999999999999999]"
+    ];
+  check_wrong_parameter "options" (fun () ->
+      decode (list "l" (opt (int "i"))) ["l.x", "1"]
+  );
+  check_wrong_parameter "nested lists" (fun () ->
+      decode (list "l" (list "m" (int "i"))) ["l.x", "1"]
+  );
+  (* The names of the elements can contain brackets *)
+  List.iter
+    (fun name ->
+      Alcotest.(check (list bool))
+        name [false; false; true]
+        (decode (list "l" (bool name)) ["l." ^ name ^ "[2]", "on"])
+    )
+    ["b[]"; "b[x]"; "b[7]"; "b["];
+  check_wrong_parameter "too many boxes, other parameters expected" (fun () ->
+      decode (boxes ** any) ["l.b[10001]", "on"]
+  );
+  (* The cost of the boxes not checked does not depend on the other
+     parameters: this would take minutes *)
+  let others = List.init 100_000 (fun _ -> "a", "") in
+  Alcotest.(check int)
+    "many other parameters" 10_001
+    (let l, _ = decode (boxes ** any) (others @ ["l.b[10000]", "on"]) in
+     List.length l
+    );
+  (* The parameters that belong to no element of the list do not add
+     elements, and the list ends at the first one: trying them all would
+     take more than a minute *)
+  let foreign = List.init 10_000 (fun i -> Printf.sprintf "l.x[%d]" i, "1") in
+  Alcotest.(check int)
+    "many parameters that no element takes" 0
+    (List.length (fst (decode (boxes ** any) (others @ foreign))));
+  Alcotest.(check (pair (list bool) (list (pair string string))))
+    "parameter that no element takes"
+    ([], ["l.x[5]", "1"])
+    (decode (boxes ** any) ["l.x[5]", "1"]);
+  check_wrong_parameter "repeated box" (fun () ->
+      decode boxes ["l.b[1]", "on"; "l.b[1]", "on"]
+  );
+  let uploaded name =
+    { Ocsigen.Extensions.tmp_filename = name
+    ; filesize = 0L
+    ; raw_original_filename = name
+    ; file_content_type = None
+    }
+  in
+  Alcotest.(check (list string))
+    "files" ["a"; "b"]
+    (List.map
+       (fun f -> f.Ocsigen.Extensions.tmp_filename)
+       (reconstruct_params_
+          (list "l" (file "f"))
+          []
+          ["l.f[1]", uploaded "b"; "l.f[0]", uploaded "a"]
+          false None
+       )
+    );
+  (* The number of boxes not checked is limited for all the lists *)
+  let decode_nested index =
+    decode
+      (list "l" (list "m" (bool "b")))
+      (List.init 2 (fun i -> Printf.sprintf "l.m[%d].b[%d]" i index, "on"))
+  in
+  Alcotest.(check (list int))
+    "nested lists of boxes" [5001; 5001]
+    (List.map List.length (decode_nested 5000));
+  check_wrong_parameter "too many boxes in nested lists" (fun () ->
+      decode_nested 5001
+  )
+
 let test_decode_optional () =
   Alcotest.(check bool) "absent bool" false (decode (bool "b") []);
   Alcotest.(check bool) "bool with any value" true (decode (bool "b") ["b", "x"]);
@@ -372,6 +473,7 @@ let suite =
     ; Alcotest.test_case "encode query string" `Quick test_encode_query_string
     ; Alcotest.test_case "round trip" `Quick test_round_trip
     ; Alcotest.test_case "decode set" `Quick test_decode_set
+    ; Alcotest.test_case "decode list" `Quick test_decode_list
     ; Alcotest.test_case "decode optional" `Quick test_decode_optional
     ; Alcotest.test_case "decode errors" `Quick test_decode_errors
     ; Alcotest.test_case "decode suffix" `Quick test_decode_suffix
