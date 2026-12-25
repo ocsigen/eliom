@@ -347,6 +347,33 @@ let () =
   Eliom.Registration.Action.register ~options:`NoReload ~service:server_action
     (fun () () -> Lwt.return_unit)
 
+(* Services with raw data in the body of the request, called by the client *)
+let put_item =
+  Eliom.Service.create ~path:(Eliom.Service.Path ["item"])
+    ~meth:(Eliom.Service.Put (Eliom.Parameter.int "id"))
+    ()
+
+let delete_item =
+  Eliom.Service.create ~path:(Eliom.Service.Path ["item"])
+    ~meth:(Eliom.Service.Delete (Eliom.Parameter.int "id"))
+    ()
+
+let show_item meth id (content_type, body) =
+  let content_type =
+    match content_type with
+    | Some ((typ, subtype), _) -> typ ^ "/" ^ subtype
+    | None -> "no type"
+  in
+  Lwt.map
+    (fun body ->
+       ( Printf.sprintf "%s %d, %s: %s" meth id content_type body
+       , "text/plain" ))
+    (Cohttp_lwt.Body.to_string body)
+
+let () =
+  Eliom.Registration.String.register ~service:put_item (show_item "PUT");
+  Eliom.Registration.String.register ~service:delete_item (show_item "DELETE")
+
 let client_server = get ["client-server"]
 
 let () =
@@ -395,6 +422,15 @@ let () =
               Lwt.map
                 (fun _ -> "done")
                 (Eliom.Client.call_service ~service:~%server_action () ())] )
+      ; ( "put"
+        , [%client
+            fun () ->
+              Eliom.Client.call_service ~service:~%put_item 1
+                (Some ("application/json", {|{"name":"café"}|}))] )
+      ; ( "delete"
+        , [%client
+            fun () ->
+              Eliom.Client.call_service ~service:~%delete_item 2 None] )
       ; ( "count"
         , [%client
             fun () ->

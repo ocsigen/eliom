@@ -49,12 +49,17 @@ module Additional_headers : sig
   val remove : string -> unit
 end
 
+type contents =
+  [ `Form of (string * Mod_parameters.param) list
+  | `Raw of Parameter.raw_post_data ]
+(** The body of a request *)
+
 val send :
      ?with_credentials:bool
   -> ?expecting_process_page:bool
   -> ?cookies_info:bool * string list
   -> ?get_args:(string * string) list
-  -> ?post_args:(string * Mod_parameters.param) list
+  -> ?contents:contents
   -> ?override_method:[`GET | `POST | `HEAD | `PUT | `DELETE | `OPTIONS | `PATCH]
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
@@ -129,42 +134,6 @@ val http_get :
   -> ?override_mime_type:string
   -> string
   -> (string * string) list
-  -> 'a result
-  -> (string * 'a option) Lwt.t
-
-val http_post :
-     ?with_credentials:bool
-  -> ?expecting_process_page:bool
-  -> ?cookies_info:bool * string list
-  -> ?progress:(int -> int -> unit)
-  -> ?upload_progress:(int -> int -> unit)
-  -> ?override_mime_type:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> 'a result
-  -> (string * 'a option) Lwt.t
-
-val http_put :
-     ?with_credentials:bool
-  -> ?expecting_process_page:bool
-  -> ?cookies_info:bool * string list
-  -> ?progress:(int -> int -> unit)
-  -> ?upload_progress:(int -> int -> unit)
-  -> ?override_mime_type:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> 'a result
-  -> (string * 'a option) Lwt.t
-
-val http_delete :
-     ?with_credentials:bool
-  -> ?expecting_process_page:bool
-  -> ?cookies_info:bool * string list
-  -> ?progress:(int -> int -> unit)
-  -> ?upload_progress:(int -> int -> unit)
-  -> ?override_mime_type:string
-  -> string
-  -> (string * Mod_parameters.param) list
   -> 'a result
   -> (string * 'a option) Lwt.t
 

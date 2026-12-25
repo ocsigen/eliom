@@ -20,7 +20,10 @@
 open Js_of_ocaml
 include Parameter_base
 
-type raw_post_data = unit
+type raw_post_data = Request_info.raw_post_data
+
+let raw_post_data_opt : type a c. (a, _, c) params_type -> a -> raw option =
+ fun typ v -> match typ with TRaw_post_data -> Some v | _ -> None
 
 module M : sig
   type 'a t
