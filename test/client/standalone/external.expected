@@ -1,3 +1,33 @@
+-- form
+POST http://api.example/items?id=1
+request header Content-type: application/x-www-form-urlencoded
+body "name=a%20b"
+"data"
+-- raw POST data
+POST http://api.example/items?id=1
+request header Content-type: application/json
+body "{\"name\":\"café\"}"
+"data"
+-- PUT
+PUT http://api.example/items?id=1
+request header Content-type: application/json
+body "{\"name\":\"café\"}"
+"data"
+-- DELETE
+DELETE http://api.example/items?id=1
+request header Content-type: application/json
+body "{\"name\":\"café\"}"
+"data"
+-- DELETE without body
+DELETE http://api.example/items?id=1
+"data"
+-- POST without body
+POST http://api.example/items?id=1
+"data"
+-- binary data, without content type
+PUT http://api.example/items?id=1
+body "bytes ff0041"
+"data"
 -- same host, other port
 GET http://eliom-test:3000/api
 "data"

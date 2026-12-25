@@ -199,7 +199,7 @@ exception No_raw_post_data_on_client
 
 let raw_post_data _ = Lwt.fail No_raw_post_data_on_client
 
-type raw_post_data = unit
+type raw_post_data = (string * string) option
 
 let get_ignored_get_params () = (get_sess_info ()).si_ignored_get_params
 let get_ignored_post_params () = (get_sess_info ()).si_ignored_post_params

@@ -43,8 +43,50 @@ Two JavaScript variables, defined before loading the program, are optional:
 - [__eliom_app_name] is the name of the application.
 
 Features that need an Eliom server are not available: server functions,
-notifications, sessions, etc. To call other servers, define their services with
-{!Eliom.Service.extern}.
+notifications, sessions, etc. But the program can
+{{!section:web_apis}call other servers}.
+
+{1:web_apis Calling a Web API}
+
+Define the services of the other server with {!Eliom.Service.extern}, and call
+them with {{:../eliom.client/Eliom/Client/index.html#val-call_service}[Eliom.Client.call_service]}, which returns the content of
+the response:
+
+{@ocaml[
+let get_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
+    ()
+
+let item id = Eliom.Client.call_service ~service:get_item id ()
+]}
+
+To send JSON, or any other content, use the parameter type
+[Eliom.Parameter.raw_post_data]. Its value is the content type and the content,
+or [None] to send no body.
+The PUT and DELETE services always have a parameter of this type:
+
+{@ocaml[
+let create_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:Eliom.(Service.Post (Parameter.unit, Parameter.raw_post_data))
+    ()
+
+let create json =
+  Eliom.Client.call_service ~service:create_item ()
+    (Some ("application/json", json))
+
+let delete_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:(Eliom.Service.Delete (Eliom.Parameter.int "id"))
+    ()
+
+let delete id = Eliom.Client.call_service ~service:delete_item id None
+]}
+
+If the status code is not a success (2xx), [call_service] fails with
+[Eliom.Request.Failed_request]. The other server must accept requests from the
+origin of the page (CORS).
 
 {1 Services}
 

@@ -1,6 +1,7 @@
 (* Without Eliom server, requests to other servers have no Eliom header, even
    if they are on the host of the page. With a server, they have.
-   All the 2xx status codes are successes. *)
+   All the 2xx status codes are successes.
+   The body of a request can be a form, or raw data with its content type. *)
 
 let print name request =
   Printf.printf "-- %s\n%!" name;
@@ -26,6 +27,24 @@ let call ?(path = ["api"]) name prefix =
 let service =
   Eliom.Standalone.Service.create ~path:(Eliom.Service.Path ["empty"])
     ~meth:(Eliom.Service.Get Eliom.Parameter.unit) ()
+
+let send name meth data =
+  let service =
+    Eliom.Service.extern ~prefix:"http://api.example" ~path:["items"] ~meth ()
+  in
+  print name (fun () -> Eliom.Client.call_service ~service 1 data)
+
+let () =
+  let open Eliom.Service in
+  let id = Eliom.Parameter.int "id" in
+  let json = Some ("application/json", {|{"name":"café"}|}) in
+  send "form" (Post (id, Eliom.Parameter.string "name")) "a b";
+  send "raw POST data" (Post (id, Eliom.Parameter.raw_post_data)) json;
+  send "PUT" (Put id) json;
+  send "DELETE" (Delete id) json;
+  send "DELETE without body" (Delete id) None;
+  send "POST without body" (Post (id, Eliom.Parameter.raw_post_data)) None;
+  send "binary data, without content type" (Put id) (Some ("", "\xff\x00A"))
 
 let () =
   call "same host, other port" "http://eliom-test:3000";

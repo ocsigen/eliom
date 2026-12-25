@@ -1250,8 +1250,15 @@ and change_page :
                   ?keep_get_na_params get_params post_params
               with
               | `Get (uri, l) -> uri, l, None
-              | `Post (uri, l, l') | `Put (uri, l, l') | `Delete (uri, l, l') ->
-                  uri, l, Some (ocamlify_params l')
+              | `Post (uri, l, contents)
+              | `Put (uri, l, contents)
+              | `Delete (uri, l, contents) ->
+                  let l' =
+                    match contents with
+                    | `Form l' -> ocamlify_params l'
+                    | `Raw _ -> []
+                  in
+                  uri, l, Some l'
             in
             let l = ocamlify_params l in
             Request_info.update_session_info
@@ -1296,23 +1303,13 @@ and change_page :
             with_new_page ~replace () @@ fun () ->
             let cookies_info = Eliom_uri.make_cookies_info (https, service) in
             let* uri, content =
-              match
-                Client_call.create_request_ ?absolute ?absolute_path ?https
-                  ~service ?hostname ?port ?fragment ?keep_nl_params ~nl_params
-                  ?keep_get_na_params get_params post_params
-              with
-              | `Get (uri, _) ->
-                  Request.http_get ~expecting_process_page:true ?cookies_info
-                    uri [] Request.xml_result
-              | `Post (uri, _, p) ->
-                  Request.http_post ~expecting_process_page:true ?cookies_info
-                    uri p Request.xml_result
-              | `Put (uri, _, p) ->
-                  Request.http_put ~expecting_process_page:true ?cookies_info
-                    uri p Request.xml_result
-              | `Delete (uri, _, p) ->
-                  Request.http_delete ~expecting_process_page:true ?cookies_info
-                    uri p Request.xml_result
+              Client_call.send_request ~expecting_process_page:true
+                ?cookies_info
+                (Client_call.create_request_ ?absolute ?absolute_path ?https
+                   ~service ?hostname ?port ?fragment ?keep_nl_params ~nl_params
+                   ?keep_get_na_params get_params post_params
+                )
+                Request.xml_result
             in
             let uri, fragment = Url.split_fragment uri in
             set_content ~replace ~uri ?fragment content

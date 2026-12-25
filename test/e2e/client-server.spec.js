@@ -82,3 +82,9 @@ test("state of the tabs and of the session", async ({ context }) => {
   await run(one, "count", "tab 2, session 2");
   await run(two, "count", "tab 1, session 3");
 });
+
+test("services with raw data in the body of the request", async ({ page }) => {
+  await open(page, "/client-server");
+  await run(page, "put", 'PUT 1, application/json: {"name":"café"}');
+  await run(page, "delete", "DELETE 2, no type: ");
+});

@@ -294,7 +294,13 @@ module type S = sig
       multipart data, it is possible to get it as a stream of strings.
       The first element of the pair is the content-type.  This kind of
       parameter cannot be combined with others. It is not possible to
-      create a form towards a service taking such a parameter. *)
+      create a form towards a service taking such a parameter.
+
+      On the client, it is an optional pair of strings: the content type and
+      the content, for example [Some ("application/json", json)]. The bytes of
+      the content are sent unchanged. If the content type is empty, it is not
+      sent. With [None], the request has no body. If the service has a
+      client-side handler, only [Client.change_page] calls it. *)
 
   val raw_post_data :
     (raw_post_data, [`WithoutSuffix], no_param_name) params_type

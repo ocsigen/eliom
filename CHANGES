@@ -42,6 +42,12 @@
   name and value of the button that submits it, as with the server.
 * Client: a form for a client-side service can have a set of parameters
   (Eliom.Parameter.set) that is not the last one.
+* Client: Eliom.Client.call_service can send raw data, such as JSON, to the
+  services with a parameter Eliom.Parameter.raw_post_data. On the client, the
+  type raw_post_data is now an optional pair (content type, content), and not
+  unit. PUT and DELETE services with a path can now be called from the client.
+  Eliom.Request.send takes ~contents instead of ~post_args, and http_post,
+  http_put and http_delete are removed.
 * Client: Eliom.Client.Additional_headers.remove works also when the name has
   uppercase letters.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
