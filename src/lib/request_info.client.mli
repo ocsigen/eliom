@@ -106,7 +106,7 @@ val init_session_info :
 (* For a page that no server sent *)
 
 val set_session_info :
-  uri:string -> Common.sess_info -> (unit -> 'a Lwt.t) -> 'a Lwt.t
+  path:Url.path -> Common.sess_info -> (unit -> 'a Lwt.t) -> 'a Lwt.t
 
 val update_session_info :
      path:Url.path

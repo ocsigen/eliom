@@ -3,7 +3,10 @@ main
 item
   -> item 1
 wiki
-  -> wiki a b, é
+  -> wiki a b, é, e?f#g, 50%+1
+slash in a segment
+  -> tag c/d
+  pathless service: http://eliom-test:8080/tag/c%2Fd?__na_eliom_text=x&__eliom_na__name=pathless
 pathless
   -> pathless x&y
 named attached
