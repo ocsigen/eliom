@@ -1,6 +1,9 @@
 ===== dev =====
 * Server: decoding no longer loops on a set whose elements can be absent, such
-  as set (fun n -> opt (int n)) "i": one request could block the server.
+  as set (fun n -> opt (int n)) "i", nor on a list of such elements if the
+  request has an unexpected parameter such as l.x: one request could block the
+  server. At most 10,000 absent elements are accepted per decoding, and the
+  names of the parameters have restrictions (see Parameter.list).
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,

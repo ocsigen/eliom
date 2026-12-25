@@ -215,7 +215,16 @@ module type S = sig
       this function is the name of the list. The service handler will
       receive a list of values. To create the form, an iterator of
       type {!Parameter.listnames} is given to generate the name
-      for each value. *)
+      for each value.
+
+      An element can have no parameter in the request, for example a box
+      that is not checked. At most 10,000 such elements are accepted per
+      decoding, for all the lists together: with more, the request is refused
+      with {!Common.Eliom_Wrong_parameter}.
+
+      To find these elements, the names of the parameters of an element must
+      not contain an index followed by a dot, such as ["a[5].b"], and two lists
+      must not have the same name. *)
 
   val suffix :
        ?redirect_if_not_suffix:bool
