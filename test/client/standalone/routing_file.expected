@@ -13,6 +13,12 @@ named attached
   -> named x&y
 unnamed attached
   -> unnamed x&y
+directory
+  -> dir
+directory without slash
+  -> dir
+suffix service without slash
+  -> wiki 
 unknown
   -> no service
 pushState: same URL
