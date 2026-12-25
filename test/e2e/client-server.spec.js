@@ -88,3 +88,20 @@ test("services with raw data in the body of the request", async ({ page }) => {
   await run(page, "put", 'PUT 1, application/json: {"name":"café"}');
   await run(page, "delete", "DELETE 2, no type: ");
 });
+
+test("no Eliom header for a host with an underscore", async ({ page }) => {
+  let headers;
+  await page.route("http://other_host/**", async (route) => {
+    headers = await route.request().allHeaders();
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      contentType: "text/plain",
+      body: "other",
+    });
+  });
+  await open(page, "/client-server");
+  // The tab now has a cookie
+  await run(page, "count", "tab 1, session 1");
+  await run(page, "other-host", "other");
+  expect(Object.keys(headers).filter((h) => h.startsWith("x-eliom"))).toEqual([]);
+});

@@ -7,6 +7,12 @@ document.createElement = (tagName) => {
   elt.setAttribute = (name, value) => {
     elt.attributes[name] = value;
   };
+  // The parts of the URL of a link
+  if (tagName === "a")
+    for (const part of ["protocol", "hostname", "pathname", "origin"])
+      Object.defineProperty(elt, part, {
+        get: () => new URL(elt.href, location.href)[part],
+      });
   return elt;
 };
 document.createEvent = () => ({ initEvent() {} });

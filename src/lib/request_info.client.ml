@@ -112,11 +112,7 @@ let get_persistent_nl_get_params_sp = get_persistent_nl_get_params
 let get_si () = get_sess_info ()
 let get_site_dir () = (Process.get_sitedata ()).site_dir
 let get_site_dir_option () = Some (get_site_dir ())
-
-let ssl_ =
-  match Url.Current.get () with
-  | Some (Url.Https _) -> true
-  | Some (Url.Http _) | Some (Url.File _) | None -> false
+let ssl_ = Url.Current.protocol = "https:"
 
 let get_csp_ssl () =
   if !client_app_initialised then (Process.get_info ()).Common.cpi_ssl else ssl_

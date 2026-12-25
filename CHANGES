@@ -53,6 +53,11 @@
   sent again if Eliom redirects the request to another origin.
 * Client: Eliom.Client.Additional_headers.remove works also when the name has
   uppercase letters.
+* Client: a URL that Js_of_ocaml cannot parse (underscore in the name of the
+  host, for example) is not taken for a relative one anymore: that server does
+  not get the tab cookies of the application and cannot change them. The client
+  also finds the service of such a URL.
+  Eliom.Request.get_cookie_info_for_uri_js is removed.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.

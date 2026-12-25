@@ -59,6 +59,11 @@ module Url : sig
   val make_encoded_parameters : (string * string) list -> string
   val split_path : string -> string list
   val get_ssl : string -> bool option
+
+  val browser_url : string -> Js_of_ocaml.Dom_html.location Js_of_ocaml.Js.t
+  (** The parts of a URL, parsed by the browser. {!url_of_string} refuses some
+      URLs (underscore in the host, user name, no scheme...). *)
+
   val resolve : string -> string
   val add_get_args : string -> (string * string) list -> string
   val string_of_url_path : encode:bool -> string list -> string

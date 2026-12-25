@@ -374,6 +374,11 @@ let () =
   Eliom.Registration.String.register ~service:put_item (show_item "PUT");
   Eliom.Registration.String.register ~service:delete_item (show_item "DELETE")
 
+(* Another server, whose name Js_of_ocaml does not parse. The test answers. *)
+let other_host =
+  Eliom.Service.extern ~prefix:"http://other_host" ~path:["api"]
+    ~meth:(Eliom.Service.Get Eliom.Parameter.unit) ()
+
 let client_server = get ["client-server"]
 
 let () =
@@ -431,6 +436,9 @@ let () =
         , [%client
             fun () ->
               Eliom.Client.call_service ~service:~%delete_item 2 None] )
+      ; ( "other-host"
+        , [%client
+            fun () -> Eliom.Client.call_service ~service:~%other_host () ()] )
       ; ( "count"
         , [%client
             fun () ->

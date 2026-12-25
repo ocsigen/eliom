@@ -32,42 +32,40 @@ let section = Logs.Src.create "eliom:request"
 (* == ... *)
 
 let max_redirection_level = 12
-let short_url_re = new%js Js.regExp (Js.bytestring "^([^\\?]*)(\\?(.*))?$")
 
-let get_cookie_info_for_uri_js uri_js =
-  match Url.url_of_string (Js.to_string uri_js) with
-  | None ->
-      (* Decoding failed *)
-      Js.Opt.case
-        short_url_re##(exec uri_js)
-        (fun () -> assert false)
-        (fun res ->
-          let match_result = Js.match_result res in
-          let path =
-            Url.path_of_path_string
-              (Js.to_string
-                 (Js.Optdef.get (Js.array_get match_result 1) (fun () ->
-                      assert false
-                  )
-                 )
-              )
-          in
-          let path =
-            match path with
-            | "" :: _ -> path (* absolute *)
-            | _ ->
-                Common_base.make_actual_path
-                  (Request_info.get_csp_original_full_path () @ path)
-          in
-          Request_info.get_csp_ssl (), path
-        )
-  | Some (Url.Https {Url.hu_path = path; _}) -> true, path
-  | Some (Url.Http {Url.hu_path = path; _}) -> false, path
-  | Some (Url.File {Url.fu_path = path; _}) -> false, path
+(* As the browser: spaces and control characters ignored at the beginning, tabs
+   and line breaks anywhere, "\\" read as "/" *)
+let absolute_url_re =
+  new%js Js.regExp_withFlags
+    (Js.bytestring
+       "^[\\x00-\\x20]*([a-z][a-z0-9+.\\t\\n\\r-]*:|[/\\\\][\\t\\n\\r]*[/\\\\])"
+    )
+    (Js.bytestring "i")
 
-let get_cookie_info_for_uri uri =
-  let uri_js = Js.bytestring uri in
-  get_cookie_info_for_uri_js uri_js
+(* Whether the URL uses HTTPS, its host (none for a file, for example), and its
+   path *)
+let parse_url uri =
+  if Js.to_bool absolute_url_re##(test (Js.string uri))
+  then
+    let url = Url.browser_url uri in
+    let host = Js.to_string url##.hostname in
+    let path = Url.urldecode (Js.to_string url##.pathname) in
+    ( Js.to_string url##.protocol = "https:"
+    , (if host = "" then None else Some host)
+    , Url.remove_slash_at_beginning (Url.path_of_path_string path) )
+  else
+    let path =
+      match Url.path_of_url_string uri with
+      | "" :: _ as path -> path (* absolute *)
+      | path ->
+          Common_base.make_actual_path
+            (Request_info.get_csp_original_full_path () @ path)
+    in
+    Request_info.get_csp_ssl (), Some Url.Current.host, path
+
+(* The name of a host as the browser writes it in a URL (lower case) *)
+let browser_host host =
+  Js.to_string (Url.browser_url ("http://" ^ host))##.hostname
 
 type 'a result = XmlHttpRequest.http_frame -> 'a
 
@@ -160,17 +158,12 @@ let blob_of_string s =
         )
     ]
 
-(* Same scheme, host and port? [false] if one of the URLs is not understood,
-   for example because of an underscore in the name of the host. *)
+(* Same scheme, host and port? *)
 let same_origin url url' =
-  let origin url =
-    match Url.url_of_string (Url.resolve url) with
-    | Some (Url.Http {Url.hu_host; hu_port; _}) -> Some (`Http, hu_host, hu_port)
-    | Some (Url.Https {Url.hu_host; hu_port; _}) ->
-        Some (`Https, hu_host, hu_port)
-    | Some (Url.File _) | None -> None
-  in
-  match origin url, origin url' with Some o, Some o' -> o = o' | _ -> false
+  let origin url = Js.to_string (Url.browser_url url)##.origin in
+  match origin url with
+  | "" | "null" -> false
+  | origin1 -> origin1 = origin url'
 
 let locked, set_locked = React.S.create false
 let lock () = set_locked true
@@ -217,25 +210,15 @@ let send
       ?override_method
       ~headers:request_headers
       url =
-    let https, path =
-      match cookies_info with
-      | Some c -> c
-      (* CCC Is it really necessary to allow to specify cookie_info here?
-         hence, is it necessary to send it with the links? (attribute data-eliom-cookie-info) *)
-      | None -> get_cookie_info_for_uri url
-    in
+    let https, host, path = parse_url url in
+    (* CCC Is it really necessary to allow to specify cookie_info here?
+       hence, is it necessary to send it with the links? (attribute data-eliom-cookie-info) *)
+    let https, path = Option.value cookies_info ~default:(https, path) in
     let host =
-      match Url.url_of_string url with
-      | Some (Url.Http url) | Some (Url.Https url) -> Some url.Url.hu_host
-      | Some (Url.File _) -> None
-      | None ->
-          (* decoding failed: it is a relative link *)
-          Some Url.Current.host
-    in
-    let host =
+      let server = (Process.get_info ()).Common.cpi_hostname in
       match host with
-      | Some host when host = Url.Current.host ->
-          Some (Process.get_info ()).Common.cpi_hostname
+      | Some host when host = Url.Current.host || host = browser_host server ->
+          Some server
       | _ -> host
     in
     (* Other servers may refuse cross-origin requests that have our headers *)

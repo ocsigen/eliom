@@ -1,5 +1,6 @@
 (* Without Eliom server, requests to other servers have no Eliom header, even
-   if they are on the host of the page. With a server, they have.
+   if they are on the host of the page. With a server, they have if they are
+   on its host.
    All the 2xx status codes are successes.
    The body of a request can be a form, or raw data with its content type.
    The headers given to a call are for this call only, and a redirection by
@@ -77,4 +78,13 @@ let () =
   call "headers, redirection to another origin" ~path:["moved-away"] ~headers
     "http://eliom-test:8080";
   call "headers, redirection to another port" ~path:["moved-port"] ~headers
-    "http://eliom-test:8080"
+    "http://eliom-test:8080";
+  (* Js_of_ocaml does not parse these URLs *)
+  call "host with an underscore" "http://other_host";
+  call "host of the application, with a user name" "http://me@eliom-test:8080";
+  call "without scheme" "//api.example";
+  call "space before the scheme" " http://api.example";
+  call "backslashes" "/\\api.example";
+  Eliom.Client.init_client_app ~app_name:"app" ~hostname:"Remote.Example"
+    ~site_dir:[] ();
+  call "Eliom server with uppercase letters" "http://Remote.Example"

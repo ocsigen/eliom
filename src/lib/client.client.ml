@@ -1403,10 +1403,11 @@ let route_get full_uri =
 
 (* The page of the client-side service of this URL *)
 let route_uri full_uri =
-  match Url.url_of_string full_uri with
-  | Some (Url.Http _ | Url.Https _) -> route_get full_uri
-  | Some (Url.File _) when is_client_app () -> route_get full_uri
-  | _ -> Lwt.fail Common.Eliom_404
+  if
+    Option.is_some (Url.get_ssl full_uri)
+    || (is_client_app () && String.starts_with ~prefix:"file:" full_uri)
+  then route_get full_uri
+  else Lwt.fail Common.Eliom_404
 
 (* The default page of a standalone program *)
 let default_page = ref None

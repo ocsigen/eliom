@@ -94,6 +94,7 @@ let () =
   follow "directory" (uri ~service:dir ());
   follow "directory without slash" "dir";
   follow "suffix service without slash" "wiki";
-  follow "unknown" "nowhere"
+  follow "unknown" "nowhere";
+  follow "host with an underscore" "http://my_app/shop/item?id=3"
 
 let () = Eliom.Client.change_url ~service:item 2

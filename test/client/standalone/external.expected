@@ -85,15 +85,11 @@ response header X-Eliom-Set-Process-Cookies
 "data"
 -- headers, redirection to a host that Url does not understand
 GET http://my_app:8080/moved-unknown
-request header X-Eliom-Process-Info
 request header Authorization: Bearer token
 request header x-lang: fr
-request header X-Eliom-Process-Cookies
 response header X-Eliom-Set-Process-Cookies
 response header X-Eliom-Location-Full
 GET http://other_host/api
-request header X-Eliom-Process-Info
-request header X-Eliom-Process-Cookies
 response header X-Eliom-Set-Process-Cookies
 "data"
 -- headers, redirection to another origin
@@ -117,6 +113,33 @@ response header X-Eliom-Set-Process-Cookies
 response header X-Eliom-Location-Full
 GET http://eliom-test:3000/api
 request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- host with an underscore
+GET http://other_host/api
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- host of the application, with a user name
+GET http://me@eliom-test:8080/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- without scheme
+GET //api.example/api
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- space before the scheme
+GET  http://api.example/api
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- backslashes
+GET /\api.example/api
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- Eliom server with uppercase letters
+GET http://Remote.Example/api
 request header X-Eliom-Process-Cookies
 response header X-Eliom-Set-Process-Cookies
 "data"

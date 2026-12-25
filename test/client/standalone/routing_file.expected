@@ -21,4 +21,6 @@ suffix service without slash
   -> wiki 
 unknown
   -> no service
+host with an underscore
+  -> item 3
 pushState: same URL
