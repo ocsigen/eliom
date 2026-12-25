@@ -1,4 +1,6 @@
 ===== dev =====
+* Server: decoding no longer loops on a set whose elements can be absent, such
+  as set (fun n -> opt (int n)) "i": one request could block the server.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,
