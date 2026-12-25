@@ -160,6 +160,18 @@ let blob_of_string s =
         )
     ]
 
+(* Same scheme, host and port? [false] if one of the URLs is not understood,
+   for example because of an underscore in the name of the host. *)
+let same_origin url url' =
+  let origin url =
+    match Url.url_of_string (Url.resolve url) with
+    | Some (Url.Http {Url.hu_host; hu_port; _}) -> Some (`Http, hu_host, hu_port)
+    | Some (Url.Https {Url.hu_host; hu_port; _}) ->
+        Some (`Https, hu_host, hu_port)
+    | Some (Url.File _) | None -> None
+  in
+  match origin url, origin url' with Some o, Some o' -> o = o' | _ -> false
+
 let locked, set_locked = React.S.create false
 let lock () = set_locked true
 let unlock () = set_locked false
@@ -183,13 +195,28 @@ let send
     ?cookies_info
     ?get_args
     ?contents
+    ?(headers = [])
     ?override_method
     ?progress
     ?upload_progress
     ?override_mime_type
     url
     result =
-  let rec aux i ?cookies_info ?(get_args = []) ?contents ?override_method url =
+  if
+    List.exists
+      (fun (name, _) -> String.lowercase_ascii name = "content-type")
+      headers
+  then
+    invalid_arg
+      "The content type of a request is not in ~headers: see raw_post_data";
+  let rec aux
+      i
+      ?cookies_info
+      ?(get_args = [])
+      ?contents
+      ?override_method
+      ~headers:request_headers
+      url =
     let https, path =
       match cookies_info with
       | Some c -> c
@@ -241,7 +268,16 @@ let send
         :: headers
       else headers
     in
-    let headers = Additional_headers.to_list () @ headers in
+    let headers =
+      let names =
+        List.map (fun (name, _) -> String.lowercase_ascii name) request_headers
+      in
+      request_headers
+      @ List.filter
+          (fun (name, _) -> not (List.mem name names))
+          (Additional_headers.to_list ())
+      @ headers
+    in
     (* CCC *
        For now we assume that an eliom application is not distributed
        among different server with different hostnames:
@@ -356,7 +392,12 @@ let send
           )
           | Some uri ->
               if i < max_redirection_level
-              then aux (i + 1) (Url.resolve uri)
+              then
+                (* The headers can contain credentials for this server *)
+                let headers =
+                  if same_origin uri url then request_headers else []
+                in
+                aux (i + 1) ~headers (Url.resolve uri)
               else Lwt.fail Looping_redirection
         else if expecting_process_page
         then
@@ -411,7 +452,7 @@ let send
         )
   in
   let* url, content =
-    aux 0 ?cookies_info ?get_args ?contents ?override_method url
+    aux 0 ?cookies_info ?get_args ?contents ?override_method ~headers url
   in
   let filter_url url =
     { url with

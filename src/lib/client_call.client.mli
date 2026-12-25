@@ -65,6 +65,7 @@ val send_request :
      ?with_credentials:bool
   -> ?expecting_process_page:bool
   -> ?cookies_info:bool * string list
+  -> ?headers:(string * string) list
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
   -> ?override_mime_type:string
@@ -97,6 +98,7 @@ val raw_call_service :
   -> ?keep_nl_params:[`All | `None | `Persistent]
   -> ?nl_params:Parameter.nl_params_set
   -> ?keep_get_na_params:bool
+  -> ?headers:(string * string) list
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
   -> ?override_mime_type:string
@@ -130,6 +132,7 @@ val call_service :
   -> ?keep_nl_params:[`All | `None | `Persistent]
   -> ?nl_params:Parameter.nl_params_set
   -> ?keep_get_na_params:bool
+  -> ?headers:(string * string) list
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
   -> ?override_mime_type:string

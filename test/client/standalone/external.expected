@@ -43,6 +43,17 @@ failed: 404
 -- no content
 GET http://api.example/empty
 ""
+-- headers
+GET http://api.example/api
+request header Authorization: Bearer token
+request header x-lang: fr
+"data"
+-- only the additional header
+GET http://api.example/api
+request header x-lang: en
+"data"
+-- content type
+invalid: The content type of a request is not in ~headers: see raw_post_data
 -- Eliom server
 GET http://eliom-test:8080/api
 request header X-Eliom-Process-Info
@@ -57,3 +68,55 @@ response header X-Eliom-Set-Process-Cookies
 response header X-Eliom-Location-Full
 response header X-Eliom-Location-Half
 ""
+-- headers, redirection
+GET http://eliom-test:8080/moved
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://eliom-test:8080/api
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- headers, redirection to a host that Url does not understand
+GET http://my_app:8080/moved-unknown
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://other_host/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- headers, redirection to another origin
+GET http://eliom-test:8080/moved-away
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://api.example/api
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- headers, redirection to another port
+GET http://eliom-test:8080/moved-port
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://eliom-test:3000/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"

@@ -227,6 +227,7 @@ val call_service :
   -> ?keep_nl_params:[`All | `None | `Persistent]
   -> ?nl_params:Parameter.nl_params_set
   -> ?keep_get_na_params:bool
+  -> ?headers:(string * string) list
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
   -> ?override_mime_type:string
@@ -236,9 +237,15 @@ val call_service :
 (** (low level) Call a server side service and return the content
     of the resulting HTTP frame as a string.
 
-    It is the empty string if the response has no content (204). The call fails
-    with [Request.Failed_request code] if the status code is not a success
-    (2xx). *)
+    [~headers] are HTTP headers for this request only: {!Additional_headers} are
+    sent to all servers, and [~headers] replace the ones with the same name.
+    They are not sent again if Eliom redirects the request to another origin.
+    The content type is refused ([Invalid_argument]), as it comes with
+    {!Parameter.raw_post_data}.
+
+    The result is the empty string if the response has no content (204). The
+    call fails with [Request.Failed_request code] if the status code is not a
+    success (2xx). *)
 
 (** {2 Misc} *)
 
@@ -508,7 +515,9 @@ val middleClick : Dom_html.mouseEvent Js.t -> bool
 
 type client_form_handler = Dom_html.event Js.t -> bool Lwt.t
 
-(** headers to add to each of Eliom's HTTP requests. *)
+(** Headers to add to each of Eliom's HTTP requests, including the requests to
+    external services. To send a header, such as [Authorization], to one
+    service only, use the parameter [~headers] of {!call_service}. *)
 module Additional_headers : sig
   val add : string -> string -> unit
   val remove : string -> unit

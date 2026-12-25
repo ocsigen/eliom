@@ -4,6 +4,10 @@ const answers = {
   "/created": { status: 201, responseText: "created" },
   "/missing": { status: 404, responseText: "" },
   "/empty": { status: 204, responseText: "" },
+  "/moved": { status: 204, location: "http://eliom-test:8080/api" },
+  "/moved-unknown": { status: 204, location: "http://other_host/api" },
+  "/moved-port": { status: 204, location: "http://eliom-test:3000/api" },
+  "/moved-away": { status: 204, location: "http://api.example/api" },
 };
 
 // Its content can be read at once. Bytes that are not UTF-8 are escaped.
@@ -31,7 +35,7 @@ globalThis.XMLHttpRequest = class {
   }
   getResponseHeader(name) {
     console.log(`response header ${name}`);
-    return null;
+    return (name === "X-Eliom-Location-Full" && this.location) || null;
   }
   send(body) {
     if (body !== null) console.log(`body ${JSON.stringify(body)}`);
@@ -39,6 +43,7 @@ globalThis.XMLHttpRequest = class {
       status: 200,
       responseText: "data",
     };
+    this.location = undefined;
     Object.assign(this, { readyState: 4, ...answer });
     this.onreadystatechange();
   }
