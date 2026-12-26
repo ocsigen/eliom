@@ -123,27 +123,22 @@ let raw_call_service
       post_params
   in
   let cookies_info = Eliom_uri.make_cookies_info (https, service) in
-  let* uri, content =
-    match request with
-    | `Get (uri, _) ->
-        Request.http_get ~with_credentials ?cookies_info uri [] ?progress
-          ?upload_progress ?override_mime_type Request.string_result
-    | `Post (uri, _, post_params) ->
-        Request.http_post ~with_credentials ?cookies_info ?progress
-          ?upload_progress ?override_mime_type uri post_params
-          Request.string_result
-    | `Put (uri, _, post_params) ->
-        Request.http_put ~with_credentials ?cookies_info ?progress
-          ?upload_progress ?override_mime_type uri post_params
-          Request.string_result
-    | `Delete (uri, _, post_params) ->
-        Request.http_delete ~with_credentials ?cookies_info ?progress
-          ?upload_progress ?override_mime_type uri post_params
-          Request.string_result
-  in
-  match content with
-  | None -> Lwt.fail (Request.Failed_request 204)
-  | Some content -> Lwt.return (uri, content)
+  match request with
+  | `Get (uri, _) ->
+      Request.http_get ~with_credentials ?cookies_info uri [] ?progress
+        ?upload_progress ?override_mime_type Request.string_result
+  | `Post (uri, _, post_params) ->
+      Request.http_post ~with_credentials ?cookies_info ?progress
+        ?upload_progress ?override_mime_type uri post_params
+        Request.string_result
+  | `Put (uri, _, post_params) ->
+      Request.http_put ~with_credentials ?cookies_info ?progress
+        ?upload_progress ?override_mime_type uri post_params
+        Request.string_result
+  | `Delete (uri, _, post_params) ->
+      Request.http_delete ~with_credentials ?cookies_info ?progress
+        ?upload_progress ?override_mime_type uri post_params
+        Request.string_result
 
 let call_service
     ?absolute
@@ -166,7 +161,7 @@ let call_service
       ?fragment ?keep_nl_params ?nl_params ?keep_get_na_params ?progress
       ?upload_progress ?override_mime_type get_params post_params
   in
-  Lwt.return content
+  Lwt.return (Option.value content ~default:"")
 
 (* == Leave an application. *)
 

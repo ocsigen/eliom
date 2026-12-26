@@ -1,4 +1,4 @@
-@children_order applications multitier html communication services react cache wrapping
+@children_order applications multitier html communication services react cache wrapping standalone
 @toc_status hidden
 
 {0 Client-server programming}
@@ -23,3 +23,5 @@ says where each piece of code runs.
   cache of data for the client, and applications that work off-line.
 - {{!//clientserver/page-wrapping}Custom wrapping}: how server values are sent
   to the client; useful when working on Eliom itself.
+- {{!//clientserver/page-standalone}Client programs without Eliom server}:
+  using Eliom's client library in a static page.

@@ -1,0 +1,386 @@
+; Client programs in pages that no Eliom server sent, in JavaScript and in
+; WebAssembly: standalone mode, and remote server.
+
+(executables
+ (names default named remote services routing start external)
+ (modes js wasm)
+ (modules show default named remote services routing start external)
+ (preprocess
+  (pps js_of_ocaml-ppx))
+ (libraries eliom.client))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   default.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:default.js}
+    %{dep:default.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff default.expected default.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   default.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:default.js}
+    %{dep:default.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff default.expected default.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   named.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:named.js}
+    %{dep:named.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff named.expected named.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   named.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:named.js}
+    %{dep:named.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff named.expected named.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   remote.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:remote.js}
+    %{dep:remote.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff remote.expected remote.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   remote.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:remote.js}
+    %{dep:remote.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff remote.expected remote.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   services.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    %{dep:services.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff services.expected services.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   services.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    %{dep:services.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff services.expected services.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   routing.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    %{dep:routing.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff routing.expected routing.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   routing.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    %{dep:routing.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff routing.expected routing.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   routing_file.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:file.js}
+    %{dep:routing.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff routing_file.expected routing_file.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   routing_file.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:file.js}
+    %{dep:routing.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff routing_file.expected routing_file.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   start.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:load.js}
+    %{dep:start.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff start.expected start.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   start.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:load.js}
+    %{dep:start.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff start.expected start.wasm.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   external.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:xhr.js}
+    %{dep:external.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff external.expected external.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   external.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:dom.js}
+    --require
+    ./%{dep:xhr.js}
+    %{dep:external.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff external.expected external.wasm.output)))
