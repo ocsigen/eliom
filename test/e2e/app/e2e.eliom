@@ -657,12 +657,16 @@ let () =
     displayed := true;
     client_page "slow")
 
-(* Changes the URL after a while, as when it waits for an answer of the server *)
+(* The test sends this event, as if it was an answer of the server *)
 let () =
+  let answer = Js_of_ocaml.Dom_html.Event.make "answer" in
   App.register ~service:client_later (fun () () ->
     Lwt.async (fun () ->
       let open Lwt.Syntax in
-      let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+      let* _ =
+        Js_of_ocaml_lwt.Lwt_js_events.make_event answer
+          Js_of_ocaml.Dom_html.window
+      in
       Eliom.Client.change_url ~replace:true ~service:client_b ();
       Lwt.return_unit);
     client_page "later")

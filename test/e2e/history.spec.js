@@ -446,19 +446,25 @@ test("back refused by the user, then a replacement", async ({ page }) => {
   await expect(page).toHaveURL(/\/a$/);
 });
 
+// The page "later" waits for it
+const answer = (page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("answer")));
+const path = (page) => page.evaluate(() => location.pathname);
+
 test("a page that changes its URL after a while", async ({ page }) => {
   await open(page, "/client/a");
   await markDocument(page);
   await page.click("#to-later");
   await title(page, "later");
-  await expect(page).toHaveURL(/\/client\/b$/);
+  await answer(page);
+  expect(await path(page)).toBe("/client/b");
   // The user leaves it before
   await page.click("#to-later");
   await expect(page).toHaveURL(/\/later$/);
   await page.click("#to-a");
   await title(page, "a");
-  await page.waitForTimeout(1500);
-  await expect(page).toHaveURL(/\/client\/a$/);
+  await answer(page);
+  expect(await path(page)).toBe("/client/a");
   await page.goBack();
   await title(page, "later");
   await page.goForward();
