@@ -140,6 +140,10 @@ val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
 
 val is_superseded : page -> bool
 
+val is_left : page -> bool
+(** Whether the page is neither displayed nor being generated: the user has gone
+    to another page. *)
+
 val set_entry : replace:bool -> unit
 (** To call when [get_this_page ()] gets a new entry in the browser's history,
     or replaces the current one *)

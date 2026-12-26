@@ -218,6 +218,9 @@ let set_entry ~replace =
 let is_superseded page =
   match page.visit with Some visit -> not (is_current visit) | None -> false
 
+let is_left page =
+  page != !active_page && React.S.value page.page_status <> Generating
+
 let unless_superseded f =
   if is_superseded (get_this_page ()) then Lwt.return_unit else f ()
 

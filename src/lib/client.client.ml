@@ -821,20 +821,28 @@ let change_url
     ?keep_nl_params
     ?nl_params
     params =
-  Logs.debug ~src:section_page (fun fmt -> fmt "Change url");
-  ( match Service.xhr_with_cookies service with
-  | Service.No_xhr when Client_core.changes_protocol https -> ()
-  | Service.Xhr_template t when Some t = Request_info.get_request_template () ->
-      ()
-  | _ ->
-      Option.iter
-        (fun rf -> set_reload_function (fun () () -> rf params ()))
-        (Service.reload_fun service)
-  );
-  change_url_string ~replace
-    (Eliom_uri.make_string_uri ?absolute ?absolute_path ?https ~service
-       ?hostname ?port ?fragment ?keep_nl_params ?nl_params params
+  if is_left (get_this_page ())
+  then
+    Logs.debug ~src:section_page (fun fmt ->
+        fmt "Change url: ignored, the user has left the page"
     )
+  else (
+    Logs.debug ~src:section_page (fun fmt -> fmt "Change url");
+    ( match Service.xhr_with_cookies service with
+    | Service.No_xhr when Client_core.changes_protocol https -> ()
+    | Service.Xhr_template t when Some t = Request_info.get_request_template ()
+      ->
+        ()
+    | _ ->
+        Option.iter
+          (fun rf -> set_reload_function (fun () () -> rf params ()))
+          (Service.reload_fun service)
+    );
+    change_url_string ~replace
+      (Eliom_uri.make_string_uri ?absolute ?absolute_path ?https ~service
+         ?hostname ?port ?fragment ?keep_nl_params ?nl_params params
+      )
+  )
 
 let add_fragment ?fragment uri =
   match fragment with None -> uri | Some fragment -> uri ^ "#" ^ fragment

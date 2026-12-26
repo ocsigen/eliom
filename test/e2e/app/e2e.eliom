@@ -523,7 +523,8 @@ let () =
    its result on the URL of another one (b), a page that takes time, scrolls
    when it is left and sets its URL when it is generated again (slow),
    pages that redirect once they have been displayed: to b (once), and to the
-   slow one (moved), and a page that then fails (failing) *)
+   slow one (moved), a page that then fails (failing), and a page
+   that changes its URL after a while (later) *)
 
 let client_a = get ["client"; "a"]
 let client_b = get ["client"; "b"]
@@ -531,6 +532,7 @@ let client_once = get ["client"; "once"]
 let client_slow = get ["client"; "slow"]
 let client_moved = get ["client"; "moved"]
 let client_failing = get ["client"; "failing"]
+let client_later = get ["client"; "later"]
 
 let client_save =
   Eliom.Service.create_attached_post ~fallback:client_b
@@ -549,6 +551,7 @@ let client_once = ~%client_once
 let client_slow = ~%client_slow
 let client_moved = ~%client_moved
 let client_failing = ~%client_failing
+let client_later = ~%client_later
 let client_save = ~%client_save
 let client_action = ~%client_action
 let left = ref false
@@ -578,6 +581,7 @@ let client_page name =
               ; a ~a:[a_id "to-slow"] ~service:client_slow [txt "slow"] ()
               ; a ~a:[a_id "to-moved"] ~service:client_moved [txt "moved"] ()
               ; a ~a:[a_id "to-failing"] ~service:client_failing [txt "failing"] ()
+              ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
               ; replace "replace" client_b
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
@@ -615,6 +619,7 @@ let () =
   App.register ~service:client_slow (fun () () -> client_page "slow");
   App.register ~service:client_moved (fun () () -> client_page "moved");
   App.register ~service:client_failing (fun () () -> client_page "failing");
+  App.register ~service:client_later (fun () () -> client_page "later");
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
@@ -651,6 +656,16 @@ let () =
     then Eliom.Client.change_url ~replace:true ~service:client_slow ();
     displayed := true;
     client_page "slow")
+
+(* Changes the URL after a while, as when it waits for an answer of the server *)
+let () =
+  App.register ~service:client_later (fun () () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit);
+    client_page "later")
 
 (* The first time only, a page *)
 let () =
