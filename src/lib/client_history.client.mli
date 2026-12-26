@@ -118,8 +118,8 @@ val set_active_page : ?before_active:(unit -> unit) -> page -> unit
     displays another page, the first one does not become active. *)
 
 val get_this_page : unit -> page
-(** The page the running code is generating, or the active page outside
-    of a page generation. *)
+(** The page in whose context the code runs: the one it is generating, or that
+    has started its thread. The active page if there is none. *)
 
 val with_new_page :
      ?old_page:page
@@ -147,6 +147,9 @@ val is_left : page -> bool
 val set_entry : replace:bool -> unit
 (** To call when [get_this_page ()] gets a new entry in the browser's history,
     or replaces the current one *)
+
+val with_page : page -> (unit -> 'a) -> 'a
+(** Runs a function, and the threads that it starts, in the context of a page. *)
 
 val with_active_page : (unit -> 'a) -> 'a
 (** Runs a function in the context of the active page, even during the

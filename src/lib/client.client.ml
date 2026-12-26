@@ -589,11 +589,16 @@ let init () =
         in
         (* Give the browser the chance to actually display the page NOW *)
         let* () = Js_of_ocaml_lwt.Lwt_js.sleep 0.001 in
+        let page = !active_page in
+        (* The functions registered by the modules belong to no page *)
+        let program_callbacks = flush_onload () in
         (* Ordering matters. See [Client.set_content] for explanations *)
         Client_relink.relink_request_nodes Dom_html.document##.documentElement;
         let root = Dom_html.document##.documentElement in
         let nodes = Client_relink.relink_page_but_client_values root in
-        do_request_data js_data.Common.ejs_request_data;
+        with_page page (fun () ->
+            do_request_data js_data.Common.ejs_request_data
+        );
         (* XXX One should check that all values have been unwrapped.
             In fact, client values should be special and all other values
             should be eagerly unwrapped. *)
@@ -607,12 +612,13 @@ let init () =
         in
         Client_core.reset_request_nodes ();
         if not (is_client_app ()) then dom_history_ready := true;
-        let load_callbacks = flush_onload () @ [onload_closure_nodes] in
+        let page_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
         (* Even if a callback fails: the first page of a standalone program
            waits for it *)
         Fun.protect ~finally:Client_core.broadcast_load_end (fun () ->
-            run_callbacks load_callbacks
+            run_callbacks program_callbacks;
+            with_page page (fun () -> run_callbacks page_callbacks)
         );
         Config.debug_time_end "onload";
         Lwt.return_unit
@@ -866,7 +872,10 @@ let set_template_content ~replace ~uri ?fragment =
   and cancel () = Lwt.return_unit in
   function
   | None -> Lwt.return_unit
-  | Some content -> run_onunload_wrapper (really_set content) cancel
+  | Some content ->
+      (* It goes into the page displayed, even for a thread of another one *)
+      with_page !active_page @@ fun () ->
+      run_onunload_wrapper (really_set content) cancel
 
 let replace_page ~do_insert_base new_page =
   Config.debug_time "replace_page";
@@ -1362,7 +1371,9 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   with_progress_cursor
     (let uri, fragment = Url.split_fragment full_uri in
-     if uri <> get_current_uri () || fragment = None
+     (* Of the page displayed, even in a thread of another one *)
+     let current_uri = with_active_page get_current_uri in
+     if uri <> current_uri || fragment = None
      then (
        if is_client_app ()
        then failwith "Change_page_uri_a called on client app";
@@ -1382,11 +1393,12 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
            in
            set_content ~replace:false ~uri ?fragment content
      )
-     else (
-       change_url_string ~replace:true full_uri;
-       scroll_to_fragment fragment;
-       Lwt.return_unit
-     )
+     else
+       with_active_page (fun () ->
+           change_url_string ~replace:true full_uri;
+           scroll_to_fragment fragment;
+           Lwt.return_unit
+       )
     )
 
 (* [route] for a GET request. The URL of the result keeps the fragment. *)

@@ -581,6 +581,33 @@ let client_save = ~%client_save
 let client_action = ~%client_action
 let left = ref false
 
+let wait event =
+  Js_of_ocaml_lwt.Lwt_js_events.make_event
+    (Js_of_ocaml.Dom_html.Event.make event)
+    Js_of_ocaml.Dom_html.window
+
+(* The tests send this event, as if it was an answer of the server *)
+let answer () = wait "answer"
+
+let work () =
+  let log message = Js_of_ocaml.(Console.console##log (Js.string message)) in
+  Lwt.async (fun () ->
+    let open Lwt.Syntax in
+    let* _ = answer () in
+    log "opened";
+    Eliom.Client.Page_status.ondead (fun () -> log "closed");
+    Eliom.Client.change_url ~replace:true ~service:client_b ();
+    Lwt.return_unit)
+
+(* Belongs to no page *)
+let () =
+  Eliom.Client.onload (fun () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* _ = wait "program" in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit))
+
 [%%shared.start]
 
 let client_page name =
@@ -641,7 +668,27 @@ let client_page name =
           ; div ~a:[a_style "height: 3000px"] []
           ; p ~a:[a_id "bottom"] [txt "bottom"] ]))
 
+let later_page () =
+  let _ : unit Eliom.Client_value.t = [%client work ()] in
+  client_page "later"
+
 [%%server.start]
+
+(* A page of the server that asks to be displayed again after a while *)
+let again = get ["again"]
+
+let () =
+  App.register ~service:again (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Lwt.async (fun () ->
+          let open Lwt.Syntax in
+          let* _ = answer () in
+          Eliom.Client.change_page_uri
+            (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:~%again
+               ~fragment:"title" ()))]
+    in
+    page "again" [])
 
 let () =
   App.register ~service:client_a (fun () () -> client_page "a");
@@ -650,7 +697,7 @@ let () =
   App.register ~service:client_slow (fun () () -> client_page "slow");
   App.register ~service:client_moved (fun () () -> client_page "moved");
   App.register ~service:client_failing (fun () () -> client_page "failing");
-  App.register ~service:client_later (fun () () -> client_page "later");
+  App.register ~service:client_later (fun () () -> later_page ());
   App.register ~service:client_keep (fun () () -> client_page "keep");
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
@@ -689,23 +736,7 @@ let () =
     displayed := true;
     client_page "slow")
 
-(* The test sends this event, as if it was an answer of the server *)
-let answer () =
-  Js_of_ocaml_lwt.Lwt_js_events.make_event
-    (Js_of_ocaml.Dom_html.Event.make "answer")
-    Js_of_ocaml.Dom_html.window
-
-let () =
-  let log message = Js_of_ocaml.(Console.console##log (Js.string message)) in
-  App.register ~service:client_later (fun () () ->
-    Lwt.async (fun () ->
-      let open Lwt.Syntax in
-      let* _ = answer () in
-      log "opened";
-      Eliom.Client.Page_status.ondead (fun () -> log "closed");
-      Eliom.Client.change_url ~replace:true ~service:client_b ();
-      Lwt.return_unit);
-    client_page "later")
+let () = App.register ~service:client_later (fun () () -> later_page ())
 
 let () =
   App.register ~service:client_keep (fun () () ->

@@ -319,7 +319,11 @@ module Page_status : sig
   val signal : unit -> t React.S.t
   (** retrieves a react signal for the status of the current page; note that the
       `current page' is not necessarily the page currently being displayed, but
-      rather the page in whose context the current code is executed. *)
+      rather the page in whose context the current code is executed. A thread
+      belongs to the page that has started it, even if it is a loop of
+      [Lwt_js_events]. The handlers of DOM events, the React events and signals
+      of the server, and what the modules start when the program is loaded
+      belong to no page: the current page is then the one displayed. *)
 
   (** convenience functions for retrieving a react event for the current page
       that is triggered whenever it reaches the respective status *)

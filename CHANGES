@@ -48,6 +48,11 @@
   apply to the page displayed (change_url, Page_status), as the event handlers
   of the DOM. Before, they applied to the page that had received the event or
   signal from the server, even if the user had left it.
+* Client: the threads started by the first page belong to it, as those of the
+  next pages. Before, change_url and Page_status applied to the page displayed
+  when a thread called them after the user had left the first page.
+* Client: change_page_uri, and the pages that use templates, start from the page
+  displayed, even if a thread of another page asks for them.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

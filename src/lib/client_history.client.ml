@@ -234,6 +234,7 @@ let visit_to_replace () =
       visit
   | Some _ | None -> new_visit !current_entry
 
+let with_page page f = Lwt.with_value this_page (Some page) f
 let with_active_page f = Lwt.with_value this_page None f
 
 let with_new_page ?old_page ?visit ~replace () f =
@@ -248,7 +249,7 @@ let with_new_page ?old_page ?visit ~replace () f =
     mk_page ?state_id ?url ?previous_page ?visit ~status:Generating ()
   in
   Lwt.finalize
-    (fun () -> Lwt.with_value this_page (Some page) f)
+    (fun () -> with_page page f)
     (fun () ->
       page.visit <- None;
       (* Another page is displayed instead *)
