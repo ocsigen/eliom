@@ -307,7 +307,10 @@ module Page_status = struct
     stop_event ?stop @@ on_event action @@ maybe_just_once ~once
     @@ Events.cached ()
 
-  let ondead ?stop action = stop_event ?stop @@ on_event action (Events.dead ())
+  let ondead ?stop action =
+    if React.S.value (signal ()) = Dead
+    then action ()
+    else stop_event ?stop @@ on_event action (Events.dead ())
 
   let oninactive ?(once = false) ?stop action =
     stop_event ?stop @@ on_event action @@ maybe_just_once ~once

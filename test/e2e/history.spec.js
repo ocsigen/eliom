@@ -496,3 +496,18 @@ for (const dom of ["", ", without keeping its DOM"])
     await title(page, "a");
     expect(await logs(page)).toEqual(["opened", "closed"]);
   });
+
+test("a page closes what it opens after the user has left it", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-later");
+  await title(page, "later");
+  await page.click("#to-a");
+  await title(page, "a");
+  expect(await logs(page)).toEqual([]);
+  await answer(page);
+  expect(await logs(page)).toEqual(["opened", "closed"]);
+});

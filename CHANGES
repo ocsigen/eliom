@@ -38,6 +38,9 @@
   early if its DOM was not kept (set_max_dist_history_doms): the functions given
   to Page_status.oninactive ran too early, and the ones given later to
   Page_status.ondead never ran.
+* Client: Page_status.ondead runs the function right away if the page is already
+  dead, for example in a thread that calls it after the user has left the page.
+  Before, the function never ran.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the
