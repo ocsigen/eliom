@@ -41,6 +41,9 @@
 * Client: Page_status.ondead runs the function right away if the page is already
   dead, for example in a thread that calls it after the user has left the page.
   Before, the function never ran.
+* Client: push_history_dom does nothing if a thread calls it after the user has
+  left its page. Before, coming back to this page displayed the DOM of another
+  one.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

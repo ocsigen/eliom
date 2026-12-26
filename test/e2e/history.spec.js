@@ -511,3 +511,16 @@ test("a page closes what it opens after the user has left it", async ({
   await answer(page);
   expect(await logs(page)).toEqual(["opened", "closed"]);
 });
+
+test("a page keeps its DOM after the user has left it", async ({ page }) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-keep");
+  await title(page, "keep");
+  await page.click("#to-a");
+  await title(page, "a");
+  await answer(page);
+  // Not the DOM of the page displayed
+  await page.goBack();
+  await title(page, "keep");
+});
