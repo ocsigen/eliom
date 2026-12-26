@@ -43,3 +43,9 @@ val string :
   -> unit
 (** [string service f] registers [f] as the handler of [service], with
     {!Eliom.Registration.String}. *)
+
+val register_persistent_expiry : unit -> unit
+(** [register_persistent_expiry ()] registers [/persistent/expiry], whose answer
+    is ["far"] if a persistent cookie of the server expires in more than 50 s,
+    or never, ["near"] if they all expire before, and ["none"] if there is no
+    cookie. *)

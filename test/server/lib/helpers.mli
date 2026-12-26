@@ -15,6 +15,11 @@ val text : Browser.t -> string -> string Lwt.t
 val check : string -> string -> Browser.t -> string -> unit Lwt.t
 (** [check msg expected b url] checks that [text b url] is [expected]. *)
 
+val wait_for : string -> (string -> bool) -> Browser.t -> string -> unit Lwt.t
+(** [wait_for msg ok b url] requests [url] for [b] until [text b url] satisfies
+    [ok], and fails after about 10 s. For what the server does in the
+    background. *)
+
 val case :
      ?speed:Alcotest.speed_level
   -> Server_harness.t
