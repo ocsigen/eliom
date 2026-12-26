@@ -358,8 +358,16 @@ module Page_status : sig
       [Lwt_js_events] loop or [Lwt_js.sleep]). *)
 
   val oncached : ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
+
   val ondead : ?stop:unit React.E.t -> (unit -> unit) -> unit
+  (** [ondead f] calls [f] when the page becomes [Dead], or right away if it
+      already is. So a thread of the page can free what it has created, even
+      if the user has left the page in the meantime. *)
+
   val oninactive : ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
+  (** [oninactive f] calls [f] each time the page stops being displayed, but
+      not right away if the user has already left it: to free what a thread
+      creates, use {!ondead}. *)
 
   val while_active :
     ?now:bool -> ?stop:unit React.E.t -> (unit -> unit Lwt.t) -> unit
