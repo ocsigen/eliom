@@ -44,21 +44,25 @@ let iter_contents y ev f =
 
 type client_form_handler = Client.client_form_handler
 
+(* Without server, [Client.change_page] fails if the service has no handler *)
+let handled_by_client service =
+  Service.has_client_fun service || not (Client.has_server ())
+
 let make_hdlr_get service : client_form_handler =
  fun ev ->
-  match Service.client_fun service with
-  | None -> Lwt.return_false
-  | Some _ ->
-      iter_contents (Service.get_params_type service) ev @@ fun g ->
-      Client.change_page ~service g ()
+  if handled_by_client service
+  then
+    iter_contents (Service.get_params_type service) ev @@ fun g ->
+    Client.change_page ~service g ()
+  else Lwt.return_false
 
 let make_hdlr_post service g : client_form_handler =
  fun ev ->
-  match Service.client_fun service with
-  | None -> Lwt.return_false
-  | Some _ ->
-      iter_contents (Service.post_params_type service) ev @@ fun p ->
-      Client.change_page ~service g p
+  if handled_by_client service
+  then
+    iter_contents (Service.post_params_type service) ev @@ fun p ->
+    Client.change_page ~service g p
+  else Lwt.return_false
 
 [%%server type client_form_handler]
 [%%shared.start]

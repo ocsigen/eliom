@@ -434,7 +434,8 @@ let make_post_uri_components_
             if
               !Common.is_client_app
               &&
-              let s = Request_info.get_original_full_path_string_sp sp
+              let s =
+                String.concat "/" (Request_info.get_original_full_path_sp sp)
               and s' = Common.client_html_file () in
               String.ends_with ~suffix:s' s
             then

@@ -76,6 +76,20 @@ module Url = struct
     | Url.File {Url.fu_path = path; _} ->
         path
 
+  let raw_path_re =
+    Regexp.regexp "^([a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*)?/?([^?#]*)"
+
+  (* Js_of_ocaml decodes the path before splitting it. As on the server, a
+     slash written %2F does not separate two segments, and + is not a space. *)
+  let decoded_path_of_url_string s =
+    let decode_segment s =
+      decode (String.concat "%2B" (String.split_on_char '+' s))
+    in
+    Option.bind (Regexp.string_match raw_path_re s 0) (fun r ->
+        Regexp.matched_group r 2
+    )
+    |> Option.value ~default:"" |> split_path |> List.map decode_segment
+
   let path_of_url_string s =
     match Url.url_of_string s with
     | Some path -> path_of_url path
@@ -164,8 +178,23 @@ let unmarshal_js var = Marshal.from_string (Js.to_bytestring var) 0
 
 type file_info = File.file Js.t
 
-let make_cryptographic_safe_string ?len:_ () =
-  failwith "make_cryptographic_safe_string not implemented client-side"
+(* js_of_ocaml has bindings (Crypto) only since version 6.5 *)
+let get_random_values (a : Typed_array.uint8Array Js.t) : unit =
+  Js.Optdef.case Js.Unsafe.global##.crypto
+    (fun () ->
+      failwith
+        "make_cryptographic_safe_string: the JavaScript object crypto is not \
+         available"
+    )
+    (fun crypto -> ignore (crypto##getRandomValues a))
+
+let make_cryptographic_safe_string ?(len = 27) () =
+  let alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+  in
+  let random = new%js Typed_array.uint8Array len in
+  get_random_values random;
+  String.init len (fun i -> alphabet.[Typed_array.unsafe_get random i land 63])
 
 module Dom_reference = struct
   class type ['a, 'b] map = object

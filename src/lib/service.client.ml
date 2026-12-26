@@ -36,9 +36,12 @@ let client_fun service =
 let has_client_fun service = client_fun service <> None
 
 let set_client_fun ?app ~service f =
-  Option.iter
-    (fun name -> service.send_appl_content <- XSame_appl (name, None))
-    app;
+  (* A standalone program is the only application *)
+  if !Common.has_server
+  then
+    Option.iter
+      (fun name -> service.send_appl_content <- XSame_appl (name, None))
+      app;
   match service.client_fun with
   | Some r -> r := Some f
   | None -> service.client_fun <- Some (ref (Some f))
@@ -63,6 +66,31 @@ let register_delayed_get_or_na_coservice ~sp:_ _ =
 
 let register_delayed_post_coservice ~sp:_ _ _getname =
   failwith "CSRF coservice not implemented client side for now"
+
+exception Not_standalone
+
+let check_standalone () = if !Common.has_server then raise Not_standalone
+
+(* Without Eliom server, there is no site to register the services in. Only
+   the client program answers them: links and forms must never leave it. *)
+let standalone_create ?name ?keep_nl_params ?priority ~meth ~path () =
+  check_standalone ();
+  let service =
+    create ~on_path:ignore ~on_na:ignore ?name ?keep_nl_params ?priority ~meth
+      ~path ()
+  in
+  set_send_appl_content service XAlways;
+  service
+
+let standalone_create_attached_get
+    ?name ?keep_nl_params ~fallback ~get_params () =
+  check_standalone ();
+  create_attached_get ?name ?keep_nl_params ~fallback ~get_params ()
+
+let standalone_create_attached_post
+    ?name ?keep_nl_params ~fallback ~post_params () =
+  check_standalone ();
+  create_attached_post ?name ?keep_nl_params ~fallback ~post_params ()
 
 module Cohttp = struct
   module Header = struct

@@ -19,98 +19,23 @@
 
 include Service_base
 
-let plain_service
-    (type m gp gn pp pn gp')
-    ?(https = false)
-    ~path
-    ?keep_nl_params
-    ?priority
-    ~(meth : (m, gp, gn, pp, pn, _, gp') meth)
-    () =
-  let get_params, post_params = params_of_meth meth
-  and meth = which_meth_internal meth in
-  let redirect_suffix = Parameter.contains_suffix get_params in
-  let path =
-    ( match redirect_suffix with
-      | None -> path
-      | Some _ -> path @ [Common.eliom_suffix_internal_name]
-      )
-    |> Url.remove_slash_at_beginning |> Url.change_empty_list
-    |> Url.remove_internal_slash
-  in
-  ( if Common.get_sp_option () = None
-    then
-      match Common.global_register_allowed () with
-      | Some current_site_data ->
-          Common.add_unregistered (current_site_data ()) path
-      | None -> raise (Common.Site_information_not_available "service")
-  );
-  let reload_fun = Rf_client_fun in
-  main_service ~https ~prefix:"" ~path ~kind:`Service ~meth ?redirect_suffix
-    ?keep_nl_params ?priority ~get_params ~post_params ~reload_fun ()
+(* Services created during the initialisation of a site must be registered
+   then. *)
+let on_path path =
+  if Common.get_sp_option () = None
+  then
+    match Common.global_register_allowed () with
+    | Some current_site_data ->
+        Common.add_unregistered (current_site_data ()) path
+    | None -> raise (Common.Site_information_not_available "service")
 
-let create_attached
-    ?name
-    ?(csrf_safe = false)
-    ?csrf_scope
-    ?csrf_secure
-    ?max_use
-    ?timeout
-    ?(https = false)
-    ?keep_nl_params
-    ~fallback
-    ~get_params
-    ~post_params
-    ~meth
-    () =
-  let is_post = is_post' meth in
-  let csrf_scope = default_csrf_scope csrf_scope
-  and get_params_type, post_params_type =
-    if is_post
-    then
-      get_params, Parameter.add_pref_params Common.co_param_prefix post_params
-    else
-      Parameter.add_pref_params Common.co_param_prefix get_params, post_params
-  and k = attached_info fallback in
-  { pre_applied_parameters = fallback.pre_applied_parameters
-  ; get_params_type
-  ; post_params_type
-  ; send_appl_content = fallback.send_appl_content
-  ; service_mark = service_mark ()
-  ; max_use
-  ; timeout
-  ; meth
-  ; kind = `AttachedCoservice
-  ; info =
-      (let att_name =
-         if csrf_safe
-         then
-           Common.SAtt_csrf_safe
-             { Common.csrf_id = uniqueid ()
-             ; csrf_scope :> Common.user_scope
-             ; csrf_secure
-             }
-         else
-           match name with
-           | None -> Common.SAtt_anon (new_state ())
-           | Some name -> Common.SAtt_named name
-       in
-       Attached
-         { k with
-           get_name = (if is_post then k.get_name else att_name)
-         ; post_name = (if not is_post then k.post_name else att_name)
-         }
-      )
-  ; https = https || fallback.https
-  ; keep_nl_params =
-      (match keep_nl_params with None -> fallback.keep_nl_params | Some k -> k)
-  ; client_fun = no_client_fun ()
-  ; reload_fun = Rf_client_fun
-  }
+let on_na na_name =
+  match Common.get_sp_option (), Common.global_register_allowed () with
+  | None, Some current_site_data ->
+      Common.add_unregistered_na (current_site_data ()) na_name
+  | _ -> ()
 
-let create_attached_get = create_attached ~meth:Get' ~post_params:Parameter.unit
-
-let create_attached_post
+let create
     ?name
     ?csrf_safe
     ?csrf_scope
@@ -119,97 +44,12 @@ let create_attached_post
     ?timeout
     ?https
     ?keep_nl_params
-    ~fallback
-    ~post_params
-    () =
-  let get_params = get_params_type fallback in
-  create_attached ~meth:Post' ?name ?csrf_safe ?csrf_scope ?csrf_secure ?max_use
-    ?timeout ?https ?keep_nl_params ~fallback ~post_params ~get_params ()
-
-let create_attached_get_unsafe = create_attached_get
-let create_attached_post_unsafe = create_attached_post
-
-let coservice'
-    (type m gp gn pp pn)
-    ?name
-    ?(csrf_safe = false)
-    ?csrf_scope
-    ?csrf_secure
-    ?max_use
-    ?timeout
-    ?(https = false)
-    ?(keep_nl_params = `Persistent)
-    ~(meth : (m, gp, gn, pp, pn, _, unit) meth)
-    () =
-  let get_params, post_params = params_of_meth meth in
-  let meth = which_meth_internal meth and is_post = is_post meth in
-  let csrf_scope = default_csrf_scope csrf_scope in
-  let na_name =
-    if csrf_safe
-    then
-      if is_post
-      then
-        Common.SNa_post_csrf_safe
-          { Common.csrf_id = uniqueid ()
-          ; csrf_scope :> Common.user_scope
-          ; csrf_secure
-          }
-      else
-        Common.SNa_get_csrf_safe
-          { Common.csrf_id = uniqueid ()
-          ; csrf_scope :> Common.user_scope
-          ; csrf_secure
-          }
-    else
-      match name, is_post with
-      | None, true -> Common.SNa_post' (new_state ())
-      | None, false -> Common.SNa_get' (new_state ())
-      | Some name, true -> Common.SNa_post_ name
-      | Some name, false -> Common.SNa_get_ name
-  in
-  (* Coservices created during the initialisation of a site must be
-     registered then, like services with a path. *)
-  ( match Common.get_sp_option (), Common.global_register_allowed () with
-  | None, Some current_site_data ->
-      Common.add_unregistered_na (current_site_data ()) na_name
-  | _ -> ()
-  );
-  { max_use
-  ; timeout
-  ; pre_applied_parameters = Lib.String.Table.empty, []
-  ; get_params_type =
-      Parameter.add_pref_params Common.na_co_param_prefix get_params
-  ; post_params_type = post_params
-  ; meth
-  ; kind = `NonattachedCoservice
-  ; info = Nonattached {na_name; keep_get_na_params = true}
-  ; https
-  ; keep_nl_params
-  ; send_appl_content = XNever
-  ; service_mark = service_mark ()
-  ; client_fun = no_client_fun ()
-  ; reload_fun = Rf_client_fun
-  }
-
-let create
-    ?name
-    ?(csrf_safe = false)
-    ?csrf_scope
-    ?csrf_secure
-    ?max_use
-    ?timeout
-    ?(https = false)
-    ?(keep_nl_params = `Persistent)
     ?priority
-    (type m gp gn pp pn gp' att_ co_ ext_ reg_ rr)
-    ~(meth : (m, gp, gn, pp, pn, _, gp') meth)
-    ~(path : (att_, co_, gp') path_option)
-    () : (gp, pp, m, att_, co_, ext_, reg_, _, gn, pn, rr) t =
-  match path with
-  | Path path -> plain_service ~https ~keep_nl_params ?priority ~path ~meth ()
-  | No_path ->
-      coservice' ?name ~csrf_safe ?csrf_scope ?csrf_secure ?max_use ?timeout
-        ~https ~keep_nl_params ~meth ()
+    ~meth
+    ~path
+    () =
+  create ~on_path ~on_na ?name ?csrf_safe ?csrf_scope ?csrf_secure ?max_use
+    ?timeout ?https ?keep_nl_params ?priority ~meth ~path ()
 
 let create_unsafe = create
 let create_ocaml = create
