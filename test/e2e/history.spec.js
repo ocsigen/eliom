@@ -10,6 +10,20 @@ const title = async (page, text) => {
   expect(await sameDocument(page)).toBe(true);
 };
 
+// Eliom records the position of the page on the scroll event
+const scrollTo = (page, y) =>
+  page.evaluate(
+    (y) =>
+      new Promise((resolve) => {
+        document.addEventListener("scroll", resolve, {
+          capture: true,
+          once: true,
+        });
+        window.scrollTo(0, y);
+      }),
+    y,
+  );
+
 test("a page and the result of its form on the same URL", async ({ page }) => {
   await open(page, "/same");
   await markDocument(page);
@@ -65,7 +79,7 @@ test("a page of the history that now redirects", async ({ page }) => {
   await title(page, "once");
   await page.click("#to-a");
   await title(page, "a");
-  await page.evaluate(() => window.scrollTo(0, 500));
+  await scrollTo(page, 500);
   await page.goBack();
   await title(page, "b");
   await expect(page).toHaveURL(/\/client\/b$/);
@@ -272,10 +286,10 @@ for (const next of ["forward", "link"])
     await markDocument(page);
     await page.click("#to-slow");
     await title(page, "slow");
-    await page.evaluate(() => window.scrollTo(0, 700));
+    await scrollTo(page, 700);
     await click("to-a");
     await title(page, "a");
-    await page.evaluate(() => window.scrollTo(0, 100));
+    await scrollTo(page, 100);
     await page.goBack();
     await expect(page).toHaveURL(/\/slow$/);
     if (next === "forward") await page.goForward();
