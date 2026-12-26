@@ -212,6 +212,10 @@ val change_url :
     It takes a GET (co-)service as parameter and its parameters.
     If the [replace] flag is set, the current page is not saved
     in the history.
+    Call it once the page is displayed, in a function given to {!onload} for
+    example.
+    It does nothing if the user has left the page that calls it: a thread
+    started by a page can still run once another page is displayed.
  *)
 
 val call_service :

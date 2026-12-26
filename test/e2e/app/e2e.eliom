@@ -534,7 +534,8 @@ let () =
      generated again (in a new entry of the history after a click on "push");
    - once: a page the first time, then a redirection to b;
    - moved: the same, to slow;
-   - failing: a page the first time, then an error. *)
+   - failing: a page the first time, then an error;
+   - later: when it receives the event "answer", changes its URL. *)
 
 let client_a = get ["client"; "a"]
 let client_b = get ["client"; "b"]
@@ -542,6 +543,7 @@ let client_once = get ["client"; "once"]
 let client_slow = get ["client"; "slow"]
 let client_moved = get ["client"; "moved"]
 let client_failing = get ["client"; "failing"]
+let client_later = get ["client"; "later"]
 
 let client_save =
   Eliom.Service.create_attached_post ~fallback:client_b
@@ -561,10 +563,26 @@ let client_once = ~%client_once
 let client_slow = ~%client_slow
 let client_moved = ~%client_moved
 let client_failing = ~%client_failing
+let client_later = ~%client_later
 let client_save = ~%client_save
 let client_action = ~%client_action
 let left = ref false
 let push = ref false
+
+let wait event =
+  Js_of_ocaml_lwt.Lwt_js_events.make_event
+    (Js_of_ocaml.Dom_html.Event.make event)
+    Js_of_ocaml.Dom_html.window
+
+(* The tests send this event, as if it were an answer of the server *)
+let answer () = wait "answer"
+
+let work () =
+  Lwt.async (fun () ->
+    let open Lwt.Syntax in
+    let* _ = answer () in
+    Eliom.Client.change_url ~replace:true ~service:client_b ();
+    Lwt.return_unit)
 
 [%%shared.start]
 
@@ -597,6 +615,7 @@ let client_page name =
               ; a ~a:[a_id "to-slow"] ~service:client_slow [txt "slow"] ()
               ; a ~a:[a_id "to-moved"] ~service:client_moved [txt "moved"] ()
               ; a ~a:[a_id "to-failing"] ~service:client_failing [txt "failing"] ()
+              ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
               ; replace "replace" client_b
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
@@ -626,6 +645,10 @@ let client_page name =
           ; div ~a:[a_style "height: 3000px"] []
           ; p ~a:[a_id "bottom"] [txt "bottom"] ]))
 
+let later_page () =
+  let _ : unit Eliom.Client_value.t = [%client work ()] in
+  client_page "later"
+
 [%%server.start]
 
 let () =
@@ -635,6 +658,7 @@ let () =
   App.register ~service:client_slow (fun () () -> client_page "slow");
   App.register ~service:client_moved (fun () () -> client_page "moved");
   App.register ~service:client_failing (fun () () -> client_page "failing");
+  App.register ~service:client_later (fun () () -> later_page ());
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
@@ -671,6 +695,8 @@ let () =
     then Eliom.Client.change_url ~replace:(not !push) ~service:client_slow ();
     displayed := true;
     client_page "slow")
+
+let () = App.register ~service:client_later (fun () () -> later_page ())
 
 (* The first time only, a page *)
 let () =
