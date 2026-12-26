@@ -916,11 +916,9 @@ let set_content_local ?offset ?fragment new_page =
           flush_onload () @ [Client_core.broadcast_load_end]
         in
         unlock ();
-        (* run callbacks upon page activation (or now), but just once *)
-        Page_status.onactive ~once:true (fun () -> run_callbacks load_callbacks
-        );
         scroll_to_fragment ?offset fragment;
         advance_page ();
+        run_callbacks load_callbacks;
         Config.debug_time_end "set_content_local";
         Lwt.return_unit
       in

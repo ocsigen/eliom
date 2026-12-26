@@ -102,12 +102,16 @@ let string_of_page p =
     (Option.value p.previous_page ~default:0)
     (Option.is_some p.dom)
 
+(* An error in a handler must prevent neither the other ones from running nor the
+   page change *)
+let protect f = try f () with exn -> !Lwt.async_exception_hook exn
+
 let set_page_status p st =
   Logs.debug ~src:section_page (fun fmt ->
       fmt "Set page status %d/%d: %s" p.page_unique_id p.page_id.state_index
         (Page_status_t.to_string st)
   );
-  p.set_page_status st
+  protect (fun () -> p.set_page_status st)
 
 let retire_page p =
   set_page_status p @@ match p.dom with Some _ -> Cached | None -> Dead
@@ -200,6 +204,7 @@ module Page_status = struct
   end
 
   let maybe_just_once ~once e = if once then React.E.once e else e
+  let on_event action = React.E.map (fun () -> protect action)
 
   let stop_event ?(stop = React.E.never) e =
     Dom_reference.retain_generic (get_this_page ()) ~keep:e;
@@ -207,26 +212,25 @@ module Page_status = struct
       ~keep:(React.E.map (fun () -> React.E.stop ~strong:true e) stop)
 
   let onactive ?(now = true) ?(once = false) ?stop action =
-    let on_event () =
-      stop_event ?stop @@ React.E.map action @@ maybe_just_once ~once
+    let on_active () =
+      stop_event ?stop @@ on_event action @@ maybe_just_once ~once
       @@ Events.active ()
     in
     if now && React.S.value (signal ()) = Active
     then (
       action ();
-      if not once then on_event ()
+      if not once then on_active ()
     )
-    else on_event ()
+    else on_active ()
 
   let oncached ?(once = false) ?stop action =
-    stop_event ?stop @@ React.E.map action @@ maybe_just_once ~once
+    stop_event ?stop @@ on_event action @@ maybe_just_once ~once
     @@ Events.cached ()
 
-  let ondead ?stop action =
-    stop_event ?stop @@ React.E.map action (Events.dead ())
+  let ondead ?stop action = stop_event ?stop @@ on_event action (Events.dead ())
 
   let oninactive ?(once = false) ?stop action =
-    stop_event ?stop @@ React.E.map action @@ maybe_just_once ~once
+    stop_event ?stop @@ on_event action @@ maybe_just_once ~once
     @@ Events.inactive ()
 
   let while_active ?now ?(stop = React.E.never) action =
