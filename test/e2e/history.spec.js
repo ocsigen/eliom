@@ -557,20 +557,25 @@ test("a page is left only once, even if its DOM is then removed", async ({
   expect(await logs(page)).toEqual(["opened", "left", "closed"]);
 });
 
-test("a page closes what it opens after the user has left it", async ({
-  page,
-}) => {
-  await recordLogs(page);
-  await open(page, "/client/a");
-  await markDocument(page);
-  await page.click("#to-later");
-  await title(page, "later");
-  await page.click("#to-a");
-  await title(page, "a");
-  expect(await logs(page)).toEqual(["left"]);
-  await answer(page);
-  expect(await logs(page)).toEqual(["left", "opened", "closed"]);
-});
+for (const [name, start] of [
+  ["a page", "/client/a"],
+  ["the first page", "/client/later"],
+])
+  test(`${name} closes what it opens after the user has left it`, async ({
+    page,
+  }) => {
+    await recordLogs(page);
+    await open(page, start);
+    await markDocument(page);
+    if (start !== "/client/later") await page.click("#to-later");
+    await title(page, "later");
+    await page.click("#to-a");
+    await title(page, "a");
+    expect(await logs(page)).toEqual(["left"]);
+    await answer(page);
+    expect(await logs(page)).toEqual(["left", "opened", "closed"]);
+    expect(await path(page)).toBe("/client/a");
+  });
 
 test("a page that keeps its DOM too late", async ({ page }) => {
   await open(page, "/client/b");
@@ -583,6 +588,17 @@ test("a page that keeps its DOM too late", async ({ page }) => {
   // The page "keep" again, and not the DOM of "a"
   await page.goBack();
   await title(page, "keep");
+});
+
+test("a thread of the program changes the URL of any page", async ({
+  page,
+}) => {
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-later");
+  await title(page, "later");
+  await page.evaluate(() => window.dispatchEvent(new Event("program")));
+  expect(await path(page)).toBe("/client/b");
 });
 
 test("a page asks for itself after the user has left it", async ({ page }) => {

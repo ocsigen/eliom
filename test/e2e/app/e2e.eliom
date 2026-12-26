@@ -618,6 +618,15 @@ let work () =
     Eliom.Client.change_url ~replace:true ~service:client_b ();
     Lwt.return_unit)
 
+(* This thread of the program belongs to no page *)
+let () =
+  Eliom.Client.onload (fun () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* _ = wait "program" in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit))
+
 [%%shared.start]
 
 let client_page name =

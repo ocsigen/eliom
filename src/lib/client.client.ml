@@ -598,11 +598,16 @@ let init () =
         in
         (* Give the browser the chance to actually display the page NOW *)
         let* () = Js_of_ocaml_lwt.Lwt_js.sleep 0.001 in
+        let page = !active_page in
+        (* The functions registered by the modules belong to no page *)
+        let program_callbacks = flush_onload () in
         (* Ordering matters. See [Client.set_content] for explanations *)
         Client_relink.relink_request_nodes Dom_html.document##.documentElement;
         let root = Dom_html.document##.documentElement in
         let nodes = Client_relink.relink_page_but_client_values root in
-        do_request_data js_data.Common.ejs_request_data;
+        with_page page (fun () ->
+            do_request_data js_data.Common.ejs_request_data
+        );
         (* XXX One should check that all values have been unwrapped.
             In fact, client values should be special and all other values
             should be eagerly unwrapped. *)
@@ -616,12 +621,13 @@ let init () =
         in
         Client_core.reset_request_nodes ();
         if not (is_client_app ()) then dom_history_ready := true;
-        let load_callbacks = flush_onload () @ [onload_closure_nodes] in
+        let page_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
         (* Even if a callback fails: Comet and the first page of a standalone
            program wait for it *)
         Fun.protect ~finally:Client_core.broadcast_load_end (fun () ->
-            run_callbacks load_callbacks
+            run_callbacks program_callbacks;
+            with_page page (fun () -> run_callbacks page_callbacks)
         );
         Config.debug_time_end "onload";
         Lwt.return_unit
