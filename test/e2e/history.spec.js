@@ -470,3 +470,29 @@ test("a page that changes its URL after a while", async ({ page }) => {
   await page.goForward();
   await title(page, "a");
 });
+
+// What the page "later" opens and closes
+const recordLogs = (page) =>
+  page.addInitScript(() => {
+    window.logs = [];
+    console.log = (message) => window.logs.push(message);
+  });
+const logs = (page) =>
+  page.evaluate(() =>
+    window.logs.filter((message) => /^(opened|closed)$/.test(message)),
+  );
+
+for (const dom of ["", ", without keeping its DOM"])
+  test(`a page closes what it opens${dom}`, async ({ page }) => {
+    await recordLogs(page);
+    await open(page, "/client/a");
+    await markDocument(page);
+    await page.click("#to-later");
+    await title(page, "later");
+    if (dom) await page.click("#no-dom");
+    await answer(page);
+    expect(await logs(page)).toEqual(["opened"]);
+    await page.click("#to-a");
+    await title(page, "a");
+    expect(await logs(page)).toEqual(["opened", "closed"]);
+  });

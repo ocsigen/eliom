@@ -524,7 +524,7 @@ let () =
    when it is left and sets its URL when it is generated again (slow),
    pages that redirect once they have been displayed: to b (once), and to the
    slow one (moved), a page that then fails (failing), and a page
-   that changes its URL after a while (later) *)
+   that opens something and changes its URL after a while (later) *)
 
 let client_a = get ["client"; "a"]
 let client_b = get ["client"; "b"]
@@ -590,6 +590,11 @@ let client_page name =
                     fun () ->
                       Lwt.async (fun () ->
                         Eliom.Client.change_page ~service:~%client_action () ())]
+              ; button "no-dom"
+                  [%client
+                    fun () ->
+                      Eliom.Client.set_max_dist_history_doms (Some 0);
+                      Eliom.Client.push_history_dom ()]
               ; button "ask"
                   [%client
                     fun () -> Eliom.Client.onbeforeunload (fun () -> Some "Leave?")]
@@ -660,6 +665,7 @@ let () =
 (* The test sends this event, as if it was an answer of the server *)
 let () =
   let answer = Js_of_ocaml.Dom_html.Event.make "answer" in
+  let log message = Js_of_ocaml.(Console.console##log (Js.string message)) in
   App.register ~service:client_later (fun () () ->
     Lwt.async (fun () ->
       let open Lwt.Syntax in
@@ -667,6 +673,8 @@ let () =
         Js_of_ocaml_lwt.Lwt_js_events.make_event answer
           Js_of_ocaml.Dom_html.window
       in
+      log "opened";
+      Eliom.Client.Page_status.ondead (fun () -> log "closed");
       Eliom.Client.change_url ~replace:true ~service:client_b ();
       Lwt.return_unit);
     client_page "later")

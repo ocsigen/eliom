@@ -130,10 +130,6 @@ let set_page_status p st =
 let retire_page p =
   set_page_status p @@ match p.dom with Some _ -> Cached | None -> Dead
 
-let discard p =
-  p.dom <- None;
-  set_page_status p Dead
-
 let session_id = random_int ()
 
 let next_state_id =
@@ -171,6 +167,11 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
   }
 
 let active_page = ref @@ mk_page ~status:Active ()
+
+let discard p =
+  p.dom <- None;
+  (* The page displayed is active until [retire_page] *)
+  if p != !active_page then set_page_status p Dead
 
 let set_active_page ?(before_active = ignore) p =
   Logs.debug ~src:section_page (fun fmt ->
