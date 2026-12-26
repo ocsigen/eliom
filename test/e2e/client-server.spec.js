@@ -61,6 +61,19 @@ test("signal of the server in two browsers", async ({ browser }) => {
   });
 });
 
+// The page that receives the signal is not displayed any more
+test("signal of the server that changes the URL", async ({ browser }) => {
+  await inTwoBrowsers(browser, async (a, b) => {
+    await b.click("#to-listening");
+    await expect(b.locator("#title")).toHaveText("listening");
+    await b.click("#to-main");
+    await expect(b.locator("#title")).toHaveText("main");
+    await collectGarbage(b);
+    await run(a, "increment", "sent");
+    await expect(b).toHaveURL(/\/two$/);
+  });
+});
+
 test("event sent up to the server", async ({ page }) => {
   await open(page, "/client-server");
   await run(page, "up", "sent");
@@ -68,12 +81,10 @@ test("event sent up to the server", async ({ page }) => {
   await expect(page.locator("#last-up")).toHaveText("sent up");
 });
 
-// An action answers without content (204): Client.call_service, which returns
-// the content of the answer, fails with Failed_request 204, which the callers
-// that expect an action catch, as Bus.write does.
+// An action answers without content (204)
 test("action of the server", async ({ page }) => {
   await open(page, "/client-server");
-  await run(page, "action", "Eliom.Request.Failed_request(204)");
+  await run(page, "action", "done");
 });
 
 test("state of the tabs and of the session", async ({ context }) => {

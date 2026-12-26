@@ -52,3 +52,63 @@ module Cohttp : sig
     type t
   end
 end
+
+(* See Standalone *)
+
+exception Not_standalone
+
+val check_standalone : unit -> unit
+(* Raises [Not_standalone] if the program has an Eliom server. *)
+
+(* The functions of Standalone.Service *)
+
+val standalone_create :
+     ?name:string
+  -> ?keep_nl_params:[`All | `Persistent | `None]
+  -> ?priority:int
+  -> meth:('m, 'gp, 'gn, 'pp, 'pn, 'tipo, 'gp_) meth
+  -> path:('att, 'co, 'gp_) path_option
+  -> unit
+  -> ('gp, 'pp, 'm, 'att, 'co, non_ext, reg, 'tipo, 'gn, 'pn, non_ocaml) t
+
+val standalone_create_attached_get :
+     ?name:string
+  -> ?keep_nl_params:[`All | `Persistent | `None]
+  -> fallback:
+       ( unit
+       , unit
+       , get
+       , att
+       , non_co
+       , non_ext
+       , _
+       , [`WithoutSuffix]
+       , unit
+       , unit
+       , non_ocaml
+       )
+       t
+  -> get_params:('gp, [`WithoutSuffix], 'gn) Parameter.params_type
+  -> unit
+  -> ( 'gp
+     , unit
+     , get
+     , att
+     , co
+     , non_ext
+     , reg
+     , [`WithoutSuffix]
+     , 'gn
+     , unit
+     , non_ocaml
+     )
+     t
+
+val standalone_create_attached_post :
+     ?name:string
+  -> ?keep_nl_params:[`All | `Persistent | `None]
+  -> fallback:
+       ('gp, unit, get, att, non_co, non_ext, _, 'suff, 'gn, unit, non_ocaml) t
+  -> post_params:('pp, [`WithoutSuffix], 'pn) Parameter.params_type
+  -> unit
+  -> ('gp, 'pp, post, att, co, non_ext, reg, 'suff, 'gn, 'pn, non_ocaml) t

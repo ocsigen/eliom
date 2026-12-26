@@ -39,6 +39,9 @@ val session_id : int
 (** A random number identifying the current session of the browser
     tab. *)
 
+val next_state_id : unit -> state_id
+(** A new state id in the current session *)
+
 val history_state : state_id -> string -> Js.js_string Js.t Js.Opt.t
 (** [history_state id uri] is the [history.state] value of the page with
     state [id] at [uri]. *)
@@ -79,9 +82,22 @@ module Page_status : sig
     ?now:bool -> ?stop:unit React.E.t -> (unit -> unit Lwt.t) -> unit
 end
 
+type visit
+(** The generation of a page for an entry that the browser's history already
+    contains: after a popstate event, or to replace a page. A redirection
+    continues the same visit. *)
+
+val visit_entry : state_id -> visit
+(** To call when the browser goes to another entry (popstate event), with the
+    state id of its page *)
+
+val is_current : visit -> bool
+(** [false] if the browser went to another entry since then, or if a later page
+    is displayed in this entry: the page must not be displayed. *)
+
 type page =
   { page_unique_id : int
-  ; mutable page_id : state_id
+  ; page_id : state_id
   ; mutable url : string
   ; page_status : Page_status.t React.S.t
   ; mutable previous_page : int option
@@ -89,32 +105,64 @@ type page =
   ; mutable dom : Dom_html.bodyElement Js.t option
         (** The DOM of the page, when it is cached *)
   ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
+  ; mutable visit : visit option  (** While the page is being generated *)
   }
 
 val active_page : page ref
 (** The page being displayed. *)
 
-val set_active_page : page -> unit
-(** Makes a page the active one, and retires the previous one. *)
+val set_active_page : ?before_active:(unit -> unit) -> page -> unit
+(** Makes a page the active one, and retires the previous one.
+    [before_active] runs in between: after the handlers of the previous page
+    for its end of activity, and before the ones of the new page. If it
+    displays another page, the first one does not become active. *)
 
 val get_this_page : unit -> page
-(** The page the running code is generating, or the active page outside
-    of a page generation. *)
+(** The page in whose context the code runs: the one it is generating, or that
+    has started its thread. The active page if there is none. *)
 
 val with_new_page :
-     ?state_id:state_id
-  -> ?old_page:page
+     ?old_page:page
+  -> ?visit:visit
   -> replace:bool
   -> unit
-  -> (unit -> 'a)
-  -> 'a
+  -> (unit -> 'a Lwt.t)
+  -> 'a Lwt.t
 (** [with_new_page ~replace () f] runs [f] in the context of a new page,
-    which [get_this_page] returns. With [~replace:true], the new page
-    takes the state id of the active page. *)
+    which [get_this_page] returns. If [f] does not display it, the page is then
+    [Dead]. [visit] is for a page generated after a popstate event, or
+    for another try of the same replacement. By default, [~replace:true] is for
+    [visit_to_replace ()]. *)
 
-val advance_page : unit -> unit
+val visit_to_replace : unit -> visit
+(** The visit of a page that replaces the current one *)
+
+val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
+(** Runs a function that displays [get_this_page ()], unless its visit is not
+    the current one anymore. *)
+
+val is_superseded : page -> bool
+
+val is_left : page -> bool
+(** Whether the page is neither displayed nor being generated: the user has gone
+    to another page. *)
+
+val set_entry : replace:bool -> unit
+(** To call when [get_this_page ()] gets a new entry in the browser's history,
+    or replaces the current one *)
+
+val with_page : page -> (unit -> 'a) -> 'a
+(** Runs a function, and the threads that it starts, in the context of a page. *)
+
+val with_active_page : (unit -> 'a) -> 'a
+(** Runs a function in the context of the active page, even during the
+    generation of another one. The threads that it starts are bound to no page:
+    each time, they apply to the page then active. *)
+
+val advance_page : ?before_active:(unit -> unit) -> unit -> unit
 (** Makes the page being generated the active one, and adds it to the
-    history if it is not already there. *)
+    history, or replaces the page with the same state index. See
+    [set_active_page] for [before_active]. *)
 
 (** {2 History} *)
 

@@ -48,6 +48,7 @@ module Down = struct
     (fun ~exn () -> !r ~exn ()), fun f -> r := f
 
   let internal_unwrap (channel, _unwrapper) =
+    Client_history.with_active_page @@ fun () ->
     (* We want to catch more exceptions here than the usual exceptions caught
        in Comet. For example Channel_full. *)
     (* We transform the stream into a stream with exception: *)
@@ -70,14 +71,8 @@ end
 module Up = struct
   type 'a t = 'a -> unit Lwt.t
 
-  (* The service is an action, whose answer has no content (204), as for
-     Bus.write *)
   let internal_unwrap (service, _unwrapper) x =
-    Lwt.catch
-      (fun () -> Lwt.map ignore (Client.call_service ~service () x))
-      (function
-        | Request.Failed_request 204 -> Lwt.return_unit | exc -> Lwt.fail exc
-        )
+    Lwt.map ignore (Client.call_service ~service () x)
 
   let () = Unwrap.register_unwrapper Common.react_up_unwrap_id internal_unwrap
 end
@@ -87,6 +82,7 @@ module S = struct
     type 'a t = 'a React.S.t
 
     let internal_unwrap (channel, value, _unwrapper) =
+      Client_history.with_active_page @@ fun () ->
       let e = E.of_stream channel in
       S.hold ~eq:(fun _ _ -> false) value e
 

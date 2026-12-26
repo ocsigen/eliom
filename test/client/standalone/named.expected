@@ -1,0 +1,23 @@
+client app: true
+server: false
+application: demo
+host: eliom-test
+port: 8080
+ssl: false
+site: /app
+page: /page
+cookies: __eliom_appl_name
+current path: /page
+parameters:
+-- init_client_app
+client app: true
+server: true
+application: remote_app
+host: remote.example
+port: 8443
+ssl: true
+site: /site
+page: /site/
+cookies: __eliom_appl_name
+current path: /site/
+parameters:

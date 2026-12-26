@@ -77,7 +77,9 @@ module A = struct
     let dlist_add ?sp:_ _tables _srv = ()
   end
 
-  let handle_directory _ = Lwt.return Service.No_contents
+  (* Another table can have a service for this path. Otherwise, see
+     [is_directory]. *)
+  let handle_directory _ = Lwt.fail Common.Eliom_404
 end
 
 include Route_base.Make (A)
@@ -110,12 +112,30 @@ let rec remove_site_dir p p' =
   | [], t -> Some t
   | _ -> None
 
-let call_service ({i_get_params; i_post_params; i_subpath; _} as info) =
-  let info =
-    match remove_site_dir (Request_info.get_site_dir ()) i_subpath with
-    | Some i_subpath -> {info with i_subpath}
-    | None -> info
+let path_in_site path =
+  Option.value ~default:path
+    (remove_site_dir (Request_info.get_site_dir ()) path)
+
+let is_directory path =
+  let rec aux dircontent path =
+    match dircontent, path with
+    | _, [] -> true
+    | Common.Empty, _ -> false
+    | Common.Table t, name :: path -> (
+      match Lib.String.Table.find_opt name t with
+      | Some {contents = Common.Dir dircontent} -> aux !dircontent path
+      | Some {contents = Common.File _} | None -> false
+    )
   in
+  match path_in_site path with
+  | [] -> false
+  | path ->
+      List.exists
+        (fun {Common.st_content; _} -> aux !st_content path)
+        (A.Container.get global_tables)
+
+let call_service ({i_get_params; i_post_params; i_subpath; _} as info) =
+  let info = {info with i_subpath = path_in_site i_subpath} in
   match na_key_of_params ~get:true i_get_params with
   | Some k -> call_naservice k global_tables
   | None -> (
