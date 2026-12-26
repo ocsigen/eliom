@@ -477,7 +477,8 @@ val push_history_dom : unit -> unit
     that the next time when we encounter the page while navigating through the
     history, the DOM will be recovered from the cache instead of recharging or
     regenerating the page. Also the original scroll position is restored.
-    Call it once the page is displayed: it stores the current document.
+    Call it once the page is displayed, in a function given to {!onload} for
+    example. It does nothing if its page is not the one displayed.
 
     You can define a limit on the number of stored DOMs using
     [set_max_dist_history_doms].

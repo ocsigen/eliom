@@ -766,9 +766,14 @@ let set_max_dist_history_doms limit =
   History.garbage_collect_doms ()
 
 let push_history_dom () =
-  if !dom_history_ready
+  let page = get_this_page () in
+  if page != !active_page
+  then
+    Logs.debug ~src:section_page (fun fmt ->
+        fmt "Push history dom: ignored, the page is not displayed"
+    )
+  else if !dom_history_ready
   then (
-    let page = get_this_page () in
     let dom =
       if !only_replace_body
       then Dom_html.document##.body
