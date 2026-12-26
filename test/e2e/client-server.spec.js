@@ -61,6 +61,19 @@ test("signal of the server in two browsers", async ({ browser }) => {
   });
 });
 
+// The page that receives the signal is not displayed any more
+test("signal of the server that changes the URL", async ({ browser }) => {
+  await inTwoBrowsers(browser, async (a, b) => {
+    await b.click("#to-listening");
+    await expect(b.locator("#title")).toHaveText("listening");
+    await b.click("#to-main");
+    await expect(b.locator("#title")).toHaveText("main");
+    await collectGarbage(b);
+    await run(a, "increment", "sent");
+    await expect(b).toHaveURL(/\/two$/);
+  });
+});
+
 test("event sent up to the server", async ({ page }) => {
   await open(page, "/client-server");
   await run(page, "up", "sent");

@@ -284,6 +284,27 @@ let () =
     (fun () () -> Lwt.return_unit)
 
 let client_server = get ["client-server"]
+let listening = get ["listening"]
+
+(* Its code runs at each change of the counter, even after the user has left it *)
+let () =
+  App.register ~service:listening (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        let open Js_of_ocaml in
+        let event =
+          React.E.map
+            (fun _ -> Eliom.Client.change_url ~replace:true ~service:~%two ())
+            (React.S.changes ~%counter_down)
+        in
+        (* The listener keeps the event alive *)
+        ignore
+          (Dom_html.addEventListener Dom_html.window
+             (Dom_html.Event.make "stop")
+             (Dom_html.handler (fun _ -> React.E.stop event; Js._true))
+             Js._false)]
+    in
+    page "listening" [])
 
 let () =
   App.register ~service:client_server (fun () () ->
@@ -340,7 +361,8 @@ let () =
                 (~%count ())] ) ]
     in
     page "client-server"
-      (p ~a:[a_id "last-up"] [txt !last_up]
+      (p [a ~a:[a_id "to-listening"] ~service:listening [txt "listening"] ()]
+      :: p ~a:[a_id "last-up"] [txt !last_up]
       :: p
            [ txt "counter: "
            ; span

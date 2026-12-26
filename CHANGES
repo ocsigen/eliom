@@ -44,6 +44,10 @@
 * Client: push_history_dom does nothing if a thread calls it after the user has
   left its page. Before, coming back to this page displayed the DOM of another
   one.
+* Client: the functions called by the React events and signals of the server
+  apply to the page displayed (change_url, Page_status), as the event handlers
+  of the DOM. Before, they applied to the page that had received the event or
+  signal from the server, even if the user had left it.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

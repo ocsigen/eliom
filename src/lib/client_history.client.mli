@@ -150,7 +150,8 @@ val set_entry : replace:bool -> unit
 
 val with_active_page : (unit -> 'a) -> 'a
 (** Runs a function in the context of the active page, even during the
-    generation of another one. *)
+    generation of another one. The threads that it starts are bound to no page:
+    each time, they apply to the page then active. *)
 
 val advance_page : ?before_active:(unit -> unit) -> unit -> unit
 (** Makes the page being generated the active one, and adds it to the

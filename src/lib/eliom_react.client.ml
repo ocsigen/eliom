@@ -48,6 +48,7 @@ module Down = struct
     (fun ~exn () -> !r ~exn ()), fun f -> r := f
 
   let internal_unwrap (channel, _unwrapper) =
+    Client_history.with_active_page @@ fun () ->
     (* We want to catch more exceptions here than the usual exceptions caught
        in Comet. For example Channel_full. *)
     (* We transform the stream into a stream with exception: *)
@@ -81,6 +82,7 @@ module S = struct
     type 'a t = 'a React.S.t
 
     let internal_unwrap (channel, value, _unwrapper) =
+      Client_history.with_active_page @@ fun () ->
       let e = E.of_stream channel in
       S.hold ~eq:(fun _ _ -> false) value e
 
