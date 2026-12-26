@@ -6,3 +6,19 @@ document.documentElement = {
 document.addEventListener = (name, handler) => {
   if (name === "DOMContentLoaded") setTimeout(() => handler({ preventDefault() {} }));
 };
+globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+let lastState;
+for (const name of ["pushState", "replaceState"]) {
+  const change = history[name];
+  history[name] = (state, title, url) => {
+    lastState = state;
+    change(state, title, url);
+  };
+}
+// Goes back to an entry that the program created before it was loaded again:
+// its state has the id of another session.
+globalThis.goBack = (url) => {
+  const [tag, [idTag, session, index]] = JSON.parse(lastState);
+  const state = JSON.stringify([tag, [idTag, session + 1, index], url]);
+  onpopstate({ state, preventDefault() {} });
+};

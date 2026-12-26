@@ -1387,37 +1387,61 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
      )
     )
 
-(* Display the page of the client-side service of this URL *)
-let route_uri ?replace full_uri =
-  let display () =
-    let path, args = path_and_args_of_uri full_uri in
-    change_page_unknown ?replace path args []
-  in
+(* [route] for a GET request *)
+let route_get uri =
+  let i_subpath, i_get_params = path_and_args_of_uri uri in
+  route
+    { Route.i_sess_info = Request_info.get_sess_info ()
+    ; i_subpath
+    ; i_meth = `Get
+    ; i_get_params
+    ; i_post_params = []
+    }
+
+(* The page of the client-side service of this URL *)
+let route_uri full_uri =
   match Url.url_of_string full_uri with
-  | Some (Url.Http _ | Url.Https _) -> display ()
-  | Some (Url.File _) when is_client_app () -> display ()
+  | Some (Url.Http _ | Url.Https _) -> route_get full_uri
+  | Some (Url.File _) when is_client_app () -> route_get full_uri
   | _ -> Lwt.fail Common.Eliom_404
 
-let standalone_start ~default =
-  Service.check_standalone ();
-  (* The end of the load runs the pending [onload] functions. It must not run
-     the ones of the handler, whose page is not displayed yet. *)
-  let* () = Client_core.wait_load_end () in
+(* The default page of a standalone program *)
+let default_page = ref None
+
+(* [find uri], or the default page if there is no service for this URL *)
+let or_default_page find uri =
   Lwt.catch
-    (fun () ->
-      route_uri ~replace:true (Js.to_string Dom_html.window##.location##.href)
-    )
+    (fun () -> find uri)
     (function
       | Common.Eliom_404 | Common.Eliom_Wrong_parameter
-      | Common.Eliom_Typing_Error _ ->
-          change_page ~replace:true ~service:default () ()
+      | Common.Eliom_Typing_Error _ -> (
+        match !default_page with
+        | Some page -> Lwt.return (uri, page)
+        | None -> Lwt.fail_with (Printf.sprintf "No service for the page %s" uri)
+      )
       | exn -> Lwt.reraise exn
       )
 
-let change_page_uri ?replace full_uri =
+let standalone_start ~default =
+  Service.check_standalone ();
+  default_page := Some (Service.Redirect default);
+  (* The end of the load runs the pending [onload] functions. It must not run
+     the ones of the handler, whose page is not displayed yet. *)
+  let* () = Client_core.wait_load_end () in
+  with_new_page ~replace:true () @@ fun () ->
+  let* uri, result =
+    or_default_page route_uri (Js.to_string Dom_html.window##.location##.href)
+  in
+  handle_result ~replace:true ~uri (Lwt.return result)
+
+let change_page_uri ?(replace = false) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   Lwt.catch
-    (fun () -> route_uri ?replace full_uri)
+    (fun () ->
+      with_new_page ~replace () @@ fun () ->
+      let* uri, result = route_uri full_uri in
+      handle_result ~replace ~uri (Lwt.return result)
+    )
     (fun exn ->
       if is_client_app ()
       then
@@ -1608,28 +1632,7 @@ let revisit ~visit full_uri state_id =
         with_new_page ~visit ~replace:false () @@ fun () ->
         set_current_uri uri;
         History.replace (get_this_page ());
-        let i_subpath, i_get_params = path_and_args_of_uri uri in
-        let* _, result =
-          Lwt.catch
-            (fun () ->
-              route
-                { Route.i_sess_info = Request_info.get_sess_info ()
-                ; i_subpath
-                ; i_meth = `Get
-                ; i_get_params
-                ; i_post_params = []
-                }
-            )
-            (function
-              | Common.Eliom_404 | Common.Eliom_Wrong_parameter ->
-                  failwith
-                    (Printf.sprintf
-                       "revisit: could not generate page client-side (%s)"
-                       full_uri
-                    )
-              | exn -> Lwt.reraise exn
-              )
-        in
+        let* _, result = or_default_page route_get uri in
         let* () =
           handle_result ~replace:true ~uri:full_uri (Lwt.return result)
         in

@@ -11,12 +11,17 @@ let item =
     ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
     ()
 
+let slow = Service.create ~path:(Eliom.Service.Path ["slow"]) ~meth:unit_get ()
+let slow_result, wake_slow = Lwt.wait ()
 let print_error exn = Printf.printf "error: %s\n%!" (Printexc.to_string exn)
 
 let () =
   Lwt.async_exception_hook := print_error;
   Eliom.Registration.Unit.register ~service:main (fun () () ->
       print_endline "main page"; Lwt.return_unit
+  );
+  Eliom.Registration.Unit.register ~service:slow (fun () () ->
+      print_endline "slow page"; slow_result
   );
   Eliom.Registration.Unit.register ~service:item (fun id () ->
       Printf.printf "item %d\n%!" id;
@@ -29,6 +34,10 @@ let start ~default url =
   Lwt.catch
     (fun () -> Eliom.Standalone.start ~default)
     (fun exn -> print_error exn; Lwt.return_unit)
+
+let go_back url : unit =
+  Printf.printf "back to %s\n%!" url;
+  Js_of_ocaml.(Js.Unsafe.global##goBack (Js.string url))
 
 let () =
   (* An error there does not prevent the display of the page *)
@@ -65,6 +74,17 @@ let () =
       print_endline "action"; Lwt.return_unit
   );
   Eliom.Client.change_url ~service:item 0;
-  Lwt.catch
-    (fun () -> Eliom.Client.change_page ~service:action () ())
-    (fun exn -> print_error exn; Lwt.return_unit)
+  let* () =
+    Lwt.catch
+      (fun () -> Eliom.Client.change_page ~service:action () ())
+      (fun exn -> print_error exn; Lwt.return_unit)
+  in
+  (* The user goes to another page before the error *)
+  let slow_start = start ~default:main "http://eliom-test:8080/slow" in
+  Eliom.Client.change_url ~service:item 4;
+  Lwt.wakeup_exn wake_slow Eliom.Common.Eliom_404;
+  let* () = slow_start in
+  (* The page of the URL, or the default one *)
+  go_back "http://eliom-test:8080/item?id=5";
+  go_back "http://eliom-test:8080/nowhere";
+  Lwt.return_unit

@@ -25,7 +25,8 @@
    templates.
 ** An entry whose page the client cannot generate again, such as the result of
    a POST form, displays the page of its URL. Before, it displayed the previous
-   page, or failed.
+   page, or failed. If no service matches the URL, a standalone program displays
+   its default page.
 ** The pages sent by the server after a link, a form or change_page_uri are new
    pages: each one has its own scroll position, status and cached DOM
    (push_history_dom), and Page_status.oninactive runs on the previous one.
