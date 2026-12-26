@@ -51,12 +51,13 @@ let set_cookie ?path ?exp ?secure name =
 
 let () =
   Client_test.register ~service:page (fun () () ->
-      let now = Unix.gettimeofday () in
       set_cookie "plain";
       set_cookie ~secure:true "secure";
       set_cookie ~path:["other"] "other_path";
-      set_cookie ~exp:(now -. 10.) "expired";
-      set_cookie ~exp:(now +. 3600.) "expires_later";
+      (* Fixed dates, not relative to now: dune keeps the generated page, and
+         the tests may load it much later. *)
+      set_cookie ~exp:0. "expired";
+      set_cookie ~exp:4102444800. (* 2100-01-01 *) "expires_later";
       let urls =
         List.map (fun (_, url) -> Js_literal.string url) (Urls.cases services)
       in
