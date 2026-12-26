@@ -1325,13 +1325,15 @@ and change_page_unknown
   in
   handle_result ~replace ~uri (Lwt.return result)
 
-(* Load the page at [path] with GET parameters [args], or the [fallback]
-   service if that fails *)
+(* Load the page at [path] with GET parameters [args]. If that fails, the server
+   can answer the [fallback] service, except in a client app. *)
 and reload_path ~replace ~fallback path args =
   Lwt.catch
     (fun () -> change_page_unknown ~replace path args [])
-    (fun _ ->
-      change_page ~replace ~ignore_client_fun:true ~service:fallback () ()
+    (fun exn ->
+      if is_client_app ()
+      then Lwt.reraise exn
+      else change_page ~replace ~ignore_client_fun:true ~service:fallback () ()
     )
 
 and reload ~replace ~uri ~fallback =

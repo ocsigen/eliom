@@ -22,6 +22,8 @@
   the directory, or goes to the server. Before, nothing happened.
 * Client: with the back button, a client app generates a page from its URL if
   it cannot do it otherwise, instead of failing.
+* Client: in a client app, the error of the page displayed after an action is
+  not replaced by "no client-side service" anymore.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,

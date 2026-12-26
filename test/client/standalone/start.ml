@@ -54,4 +54,17 @@ let () =
   let unregistered =
     Service.create ~path:(Eliom.Service.Path ["unregistered"]) ~meth:unit_get ()
   in
-  start ~default:unregistered "http://eliom-test:8080/nowhere"
+  let* () = start ~default:unregistered "http://eliom-test:8080/nowhere" in
+  (* The page displayed after an action fails *)
+  let action =
+    Service.create ~path:Eliom.Service.No_path
+      ~meth:(Eliom.Service.Post (Eliom.Parameter.unit, Eliom.Parameter.unit))
+      ()
+  in
+  Eliom.Registration.Action.register ~app:"app" ~service:action (fun () () ->
+      print_endline "action"; Lwt.return_unit
+  );
+  Eliom.Client.change_url ~service:item 0;
+  Lwt.catch
+    (fun () -> Eliom.Client.change_page ~service:action () ())
+    (fun exn -> print_error exn; Lwt.return_unit)
