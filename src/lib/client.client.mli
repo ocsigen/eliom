@@ -330,9 +330,10 @@ module Page_status : sig
 
   val onactive :
     ?now:bool -> ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
-  (** [onactive] is convenience function that attaches a handler to
-      [Events.active], which behaves exactly like [fun f -> React.E.map f
-      Events.active].
+  (** [onactive f] calls [f] each time the page becomes active. As for the
+      other functions of this module, an error in [f] is given to
+      [Lwt.async_exception_hook]: the other handlers run, and the page
+      changes.
       If [now] is [true] (default) and the page is currently active the function
       is also invoked right away. This is useful to ensure that the function
       is invoked also on server-generated pages which are active right from
