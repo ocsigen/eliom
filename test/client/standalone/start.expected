@@ -24,3 +24,6 @@ pushState: item?id=0
 action
 item 0
 error: Failure("no item 0")
+http://eliom-test:8080/slow
+slow page
+pushState: item?id=4

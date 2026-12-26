@@ -750,9 +750,6 @@ let set_current_uri, get_current_uri =
 (* == Function [change_url_string] changes the URL, without doing a request,
    through the History API. *)
 
-let current_reload_function = ref None
-let set_reload_function f = current_reload_function := Some f
-
 let set_max_dist_history_doms limit =
   History.max_num_doms := limit;
   History.garbage_collect_doms ()
@@ -775,12 +772,10 @@ let is_in_cache state_id =
   | Some {page_id; dom = Some _; _} -> page_id = state_id
   | _ -> false
 
-let stash_reload_function f =
+let set_reload_function f =
   let page = get_this_page () in
-  let state_id = page.page_id in
-  let id = state_id.state_index in
   Logs.debug ~src:section_page (fun fmt ->
-      fmt "Update reload function for page %d" id
+      fmt "Update reload function for page %d" page.page_id.state_index
   );
   page.reload_function <- Some f
 
@@ -801,7 +796,6 @@ let change_url_string ~replace uri =
     history_state_set := true;
     set_current_uri full_uri;
     if not replace then update_state ();
-    Option.iter stash_reload_function !current_reload_function;
     set_entry ~replace;
     let state = history_state page.page_id full_uri in
     let history = Dom_html.window##.history in
@@ -827,17 +821,14 @@ let change_url
     ?nl_params
     params =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change url");
-  (current_reload_function :=
-     match Service.xhr_with_cookies service with
-     | Service.No_xhr when Client_core.changes_protocol https -> None
-     | Service.Xhr_template t when Some t = Request_info.get_request_template ()
-       ->
-         None
-     | _ -> (
-       match Service.reload_fun service with
-       | Some rf -> Some (fun () () -> rf params ())
-       | None -> None
-     )
+  ( match Service.xhr_with_cookies service with
+  | Service.No_xhr when Client_core.changes_protocol https -> ()
+  | Service.Xhr_template t when Some t = Request_info.get_request_template () ->
+      ()
+  | _ ->
+      Option.iter
+        (fun rf -> set_reload_function (fun () () -> rf params ()))
+        (Service.reload_fun service)
   );
   change_url_string ~replace
     (Eliom_uri.make_string_uri ?absolute ?absolute_path ?https ~service
@@ -846,7 +837,7 @@ let change_url
 
 let set_template_content ~replace ~uri ?fragment =
   let really_set content () =
-    current_reload_function := None;
+    (get_this_page ()).reload_function <- None;
     ( match fragment with
     | None -> change_url_string ~replace uri
     | Some fragment -> change_url_string ~replace (uri ^ "#" ^ fragment)
@@ -966,7 +957,6 @@ let set_content ~replace ~uri ?offset ?fragment content =
       Client_core.with_load_mutex (fun unlock ->
           unless_superseded @@ fun () ->
           let really_set () =
-            current_reload_function := None;
             set_uri ~replace ?fragment uri;
             (* Convert the DOM nodes from XML elements to HTML elements. *)
             let fake_page =
@@ -1247,12 +1237,6 @@ and change_page :
             );
             (* The service has a client side implementation.
               We do not make the request *)
-            (* I record the function to be used for void coservices: *)
-            Option.iter
-              (fun rf ->
-                current_reload_function := Some (fun () -> rf get_params)
-              )
-              (Service.reload_fun service);
             let uri, l, l' =
               match
                 Client_call.create_request_ ~absolute:true ?absolute_path ?https
@@ -1270,6 +1254,11 @@ and change_page :
             @@ fun () ->
             let* () = run_onchangepage_for_new_page uri in
             with_new_page ~replace () @@ fun () ->
+            (* To generate the page again when the user comes back. Without it
+               (result of a POST form), the page of the URL is displayed. *)
+            Option.iter
+              (fun rf -> set_reload_function (fun () -> rf get_params))
+              (Service.reload_fun service);
             handle_result ~replace ~uri (f get_params post_params)
         | None when is_client_app () ->
             Logs.debug ~src:section_page (fun fmt ->
@@ -1299,7 +1288,6 @@ and change_page :
                 );
             (* No client-side implementation *)
             with_new_page ~replace () @@ fun () ->
-            current_reload_function := None;
             let cookies_info = Eliom_uri.make_cookies_info (https, service) in
             let* uri, content =
               match
@@ -1395,37 +1383,61 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
      )
     )
 
-(* Display the page of the client-side service of this URL *)
-let route_uri ?replace full_uri =
-  let display () =
-    let path, args = path_and_args_of_uri full_uri in
-    change_page_unknown ?replace path args []
-  in
+(* [route] for a GET request *)
+let route_get uri =
+  let i_subpath, i_get_params = path_and_args_of_uri uri in
+  route
+    { Route.i_sess_info = Request_info.get_sess_info ()
+    ; i_subpath
+    ; i_meth = `Get
+    ; i_get_params
+    ; i_post_params = []
+    }
+
+(* The page of the client-side service of this URL *)
+let route_uri full_uri =
   match Url.url_of_string full_uri with
-  | Some (Url.Http _ | Url.Https _) -> display ()
-  | Some (Url.File _) when is_client_app () -> display ()
+  | Some (Url.Http _ | Url.Https _) -> route_get full_uri
+  | Some (Url.File _) when is_client_app () -> route_get full_uri
   | _ -> Lwt.fail Common.Eliom_404
 
-let standalone_start ~default =
-  Service.check_standalone ();
-  (* Otherwise, the end of the load of the document would run the [onload]
-     functions of the handler, before its page is displayed. *)
-  let* () = Client_core.wait_load_end () in
+(* The default page of a standalone program *)
+let default_page = ref None
+
+(* [route uri], or the default page if there is no service for this URL *)
+let or_default_page route uri =
   Lwt.catch
-    (fun () ->
-      route_uri ~replace:true (Js.to_string Dom_html.window##.location##.href)
-    )
+    (fun () -> route uri)
     (function
       | Common.Eliom_404 | Common.Eliom_Wrong_parameter
-      | Common.Eliom_Typing_Error _ ->
-          change_page ~replace:true ~service:default () ()
+      | Common.Eliom_Typing_Error _ -> (
+        match !default_page with
+        | Some page -> Lwt.return (uri, page)
+        | None -> Lwt.fail_with (Printf.sprintf "No service for the page %s" uri)
+      )
       | exn -> Lwt.reraise exn
       )
 
-let change_page_uri ?replace full_uri =
+let standalone_start ~default =
+  Service.check_standalone ();
+  default_page := Some (Service.Redirect default);
+  (* Otherwise, the end of the load of the document would run the [onload]
+     functions of the handler, before its page is displayed. *)
+  let* () = Client_core.wait_load_end () in
+  with_new_page ~replace:true () @@ fun () ->
+  let* uri, result =
+    or_default_page route_uri (Js.to_string Dom_html.window##.location##.href)
+  in
+  handle_result ~replace:true ~uri (Lwt.return result)
+
+let change_page_uri ?(replace = false) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   Lwt.catch
-    (fun () -> route_uri ?replace full_uri)
+    (fun () ->
+      with_new_page ~replace () @@ fun () ->
+      let* uri, result = route_uri full_uri in
+      handle_result ~replace ~uri (Lwt.return result)
+    )
     (fun exn ->
       if is_client_app ()
       then
@@ -1582,13 +1594,12 @@ let revisit ~visit full_uri state_id =
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page again"
         );
-        current_reload_function := reload_function;
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
         if_current @@ fun () ->
         with_new_page ?old_page ~visit ~replace:false () @@ fun () ->
         set_current_uri uri;
         History.replace (get_this_page ());
-        stash_reload_function f;
+        set_reload_function f;
         let* result = f () () in
         (* [f] can change the URL *)
         let uri = get_current_uri () in
@@ -1615,31 +1626,9 @@ let revisit ~visit full_uri state_id =
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
         if_current @@ fun () ->
         with_new_page ~visit ~replace:false () @@ fun () ->
-        current_reload_function := None;
         set_current_uri uri;
         History.replace (get_this_page ());
-        let i_subpath, i_get_params = path_and_args_of_uri uri in
-        let* _, result =
-          Lwt.catch
-            (fun () ->
-              route
-                { Route.i_sess_info = Request_info.get_sess_info ()
-                ; i_subpath
-                ; i_meth = `Get
-                ; i_get_params
-                ; i_post_params = []
-                }
-            )
-            (function
-              | Common.Eliom_404 | Common.Eliom_Wrong_parameter ->
-                  failwith
-                    (Printf.sprintf
-                       "revisit: could not generate page client-side (%s)"
-                       full_uri
-                    )
-              | exn -> Lwt.reraise exn
-              )
-        in
+        let* _, result = or_default_page route_get uri in
         let* () =
           handle_result ~replace:true ~uri:full_uri (Lwt.return result)
         in

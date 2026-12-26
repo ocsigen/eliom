@@ -21,6 +21,10 @@
 ** Entries with the same URL (a page and the result of its form, for
    example) display their own page (before, nothing happened), except with
    templates.
+** An entry whose page the client cannot generate again, such as the result of
+   a POST form, displays the page of its URL. Before, it displayed the previous
+   page, or failed. If no service matches the URL, a standalone program displays
+   its default page, and other client apps still fail.
 ** The pages sent by the server after a link, a form or change_page_uri are new
    pages: each one has its own scroll position, status and cached DOM
    (push_history_dom), and Page_status.oninactive runs on the previous one.
@@ -39,8 +43,6 @@
   Eliom.Request_info.get_original_full_path_string.
 * Client: the URL of a directory without slash at the end displays the page of
   the directory, or goes to the server. Before, nothing happened.
-* Client: with the back button, a client app generates a page from its URL if
-  it cannot do it otherwise, instead of failing.
 * Client: in a client app, the error of the page displayed after an action is
   not replaced by "no client-side service" anymore.
 * Distillery: without -template, use the template app. The default was

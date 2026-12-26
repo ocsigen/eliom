@@ -50,9 +50,10 @@ val start :
   -> unit Lwt.t
 (** [start ~default] displays the first page of the program: the one of the
     service whose URL is the URL of the page, or the one of [default], with its
-    URL, if there is no such service. Call it once, after the registration of
-    the services ([default] included). The handler is called once the document
-    is parsed, after the functions that the program gave to {!Client.onload}.
+    URL, if there is no such service. The page of [default] is also displayed
+    when the user goes back to such a URL. Call it once, after the registration
+    of the services ([default] included). The handler is called once the
+    document is parsed, after the functions that the program gave to {!Client.onload}.
 
     The promise is resolved once the page is displayed. It fails if the handler
     fails.
