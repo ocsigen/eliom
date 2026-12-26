@@ -18,7 +18,11 @@
  *)
 
 open Js_of_ocaml
-include Parameter_sigs.S with type raw_post_data = unit
+include Parameter_sigs.S with type raw_post_data = (string * string) option
+
+val raw_post_data_opt : ('a, _, _) params_type -> 'a -> raw_post_data option
+(** The value of a parameter of type {!raw_post_data}, [None] for the other
+    types. *)
 
 val user_type :
      of_string:(string -> 'a)

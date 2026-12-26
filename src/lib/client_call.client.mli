@@ -24,6 +24,15 @@
 
 open Js_of_ocaml
 
+type request =
+  [ `Get of string * (string * Mod_parameters.param) list
+  | `Post of string * (string * Mod_parameters.param) list * Request.contents
+  | `Put of string * (string * Mod_parameters.param) list * Request.contents
+  | `Delete of string * (string * Mod_parameters.param) list * Request.contents
+  ]
+(** The URI, the GET parameters and the body of a request, tagged with its
+    HTTP method *)
+
 val create_request_ :
      ?absolute:bool
   -> ?absolute_path:bool
@@ -50,22 +59,20 @@ val create_request_ :
   -> ?keep_get_na_params:bool
   -> 'a
   -> 'b
-  -> [ `Get of string * (string * Mod_parameters.param) list
-     | `Post of
-       string
-       * (string * Mod_parameters.param) list
-       * (string * Mod_parameters.param) list
-     | `Put of
-       string
-       * (string * Mod_parameters.param) list
-       * (string * Mod_parameters.param) list
-     | `Delete of
-       string
-       * (string * Mod_parameters.param) list
-       * (string * Mod_parameters.param) list ]
-(** The URI and the parameters of a request to a service, tagged with
-    its HTTP method. For a [`Get], the parameters are the GET ones;
-    otherwise they are the GET and the POST ones. *)
+  -> request
+
+val send_request :
+     ?with_credentials:bool
+  -> ?expecting_process_page:bool
+  -> ?cookies_info:bool * string list
+  -> ?headers:(string * string) list
+  -> ?progress:(int -> int -> unit)
+  -> ?upload_progress:(int -> int -> unit)
+  -> ?override_mime_type:string
+  -> request
+  -> 'a Request.result
+  -> (string * 'a option) Lwt.t
+(** Sends a request. See {!Request.send}. *)
 
 val raw_call_service :
      ?absolute:bool
@@ -91,14 +98,15 @@ val raw_call_service :
   -> ?keep_nl_params:[`All | `None | `Persistent]
   -> ?nl_params:Parameter.nl_params_set
   -> ?keep_get_na_params:bool
+  -> ?headers:(string * string) list
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
   -> ?override_mime_type:string
   -> 'a
   -> 'b
-  -> (string * string) Lwt.t
-(** Calls a service and returns the URI of the response and its content.
-    Fails with [Request.Failed_request 204] if there is no content. *)
+  -> (string * string option) Lwt.t
+(** Calls a service and returns the URI of the response and its content, or
+    [None] if there is no content (204). *)
 
 val call_service :
      ?absolute:bool
@@ -124,6 +132,7 @@ val call_service :
   -> ?keep_nl_params:[`All | `None | `Persistent]
   -> ?nl_params:Parameter.nl_params_set
   -> ?keep_get_na_params:bool
+  -> ?headers:(string * string) list
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
   -> ?override_mime_type:string

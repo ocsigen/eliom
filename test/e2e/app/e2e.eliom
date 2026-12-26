@@ -106,36 +106,9 @@ let () =
 (* Forms, submitted through XHR or natively (~xhr:false). Each one is sent
    to an echo page that shows what the server received. *)
 
+[%%shared.start]
+
 module P = Eliom.Parameter
-
-let fields = P.(string "t" ** set string "b" ** set string "n")
-let image_fields = P.(string "t" ** opt (coordinates "img"))
-
-let echo_get =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo"])
-    ~meth:(Eliom.Service.Get fields) ()
-
-let echo_image_get =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo_image"])
-    ~meth:(Eliom.Service.Get image_fields) ()
-
-let echo_post =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo_post"])
-    ~meth:(Eliom.Service.Post (P.unit, fields))
-    ()
-
-let echo_image_post =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["echo_image_post"])
-    ~meth:(Eliom.Service.Post (P.unit, image_fields))
-    ()
-
-(* The target of a button with formaction, distinct from the action of the
-   forms *)
-let elsewhere =
-  Eliom.Service.create ~path:(Eliom.Service.Path ["elsewhere"])
-    ~meth:(Eliom.Service.Get fields) ()
-
-let echo received = page "echo" [pre ~a:[a_id "received"] [txt received]]
 
 let show (t, (buttons, names)) =
   Printf.sprintf "t=%s b=[%s] n=[%s]" t
@@ -148,6 +121,48 @@ let show_image (t, img) =
     | None -> "none"
     | Some {P.abscissa; ordinate} -> Printf.sprintf "%d,%d" abscissa ordinate)
 
+[%%server.start]
+
+let fields = P.(string "t" ** set string "b" ** set string "n")
+let image_fields = P.(string "t" ** opt (coordinates "img"))
+
+let echo_get_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Get fields) ()
+
+let echo_image_get_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Get image_fields) ()
+
+let echo_post_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Post (P.unit, fields))
+    ()
+
+let echo_image_post_service name =
+  Eliom.Service.create ~path:(Eliom.Service.Path [name])
+    ~meth:(Eliom.Service.Post (P.unit, image_fields))
+    ()
+
+let echo_get = echo_get_service "echo"
+let echo_image_get = echo_image_get_service "echo_image"
+let echo_post = echo_post_service "echo_post"
+let echo_image_post = echo_image_post_service "echo_image_post"
+
+(* The same ones, which the client program implements *)
+let client_echo_get = echo_get_service "client_echo"
+let client_echo_image_get = echo_image_get_service "client_echo_image"
+let client_echo_post = echo_post_service "client_echo_post"
+let client_echo_image_post = echo_image_post_service "client_echo_image_post"
+
+(* The target of a button with formaction, distinct from the action of the
+   forms *)
+let elsewhere =
+  Eliom.Service.create ~path:(Eliom.Service.Path ["elsewhere"])
+    ~meth:(Eliom.Service.Get fields) ()
+
+let echo received = page "echo" [pre ~a:[a_id "received"] [txt received]]
+
 let () =
   App.register ~service:echo_get (fun fields () -> echo (show fields));
   App.register ~service:echo_image_get (fun fields () ->
@@ -156,6 +171,16 @@ let () =
   App.register ~service:echo_image_post (fun () fields ->
     echo (show_image fields));
   App.register ~service:elsewhere (fun fields () -> echo (show fields))
+
+(* Not used by the tests, as the client program answers *)
+let () =
+  let echo _ = echo "sent to the server" in
+  App.register ~service:client_echo_get (fun fields () -> echo fields);
+  App.register ~service:client_echo_image_get (fun fields () -> echo fields);
+  App.register ~service:client_echo_post (fun () fields -> echo fields);
+  App.register ~service:client_echo_image_post (fun () fields -> echo fields)
+
+[%%shared.start]
 
 (* A text field, a named button that does not submit (decoy), the submit
    buttons A, B, C (an input) and D (whose label is a span), a named input of
@@ -201,31 +226,70 @@ let image_form_fields (t, img) =
       ~a:[a_id "img"; a_style "width: 20px; height: 20px"]
       ~name:img ~src:pixel () ]
 
-let forms_page ~xhr meth =
-  match meth with
-  | `Get ->
-      page "forms"
-        [ Form.get_form ~xhr ~a:[a_id "main-form"] ~service:echo_get main_fields
-        ; Form.get_form ~xhr
-            ~a:[a_id "image-form"]
-            ~service:echo_image_get image_form_fields ]
-  | `Post ->
-      page "forms"
-        [ Form.post_form ~xhr
-            ~a:[a_id "main-form"]
-            ~service:echo_post main_fields ()
-        ; Form.post_form ~xhr
-            ~a:[a_id "image-form"]
-            ~service:echo_image_post image_form_fields () ]
+let get_forms ~xhr service image_service =
+  [ Form.get_form ~xhr ~a:[a_id "main-form"] ~service main_fields
+    ; Form.get_form ~xhr
+        ~a:[a_id "image-form"]
+        ~service:image_service image_form_fields ]
+
+let post_forms ~xhr service image_service =
+  [ Form.post_form ~xhr ~a:[a_id "main-form"] ~service main_fields ()
+    ; Form.post_form ~xhr
+        ~a:[a_id "image-form"]
+        ~service:image_service image_form_fields () ]
+
+[%%server.start]
 
 let () =
-  List.iter
-    (fun (path, xhr, meth) ->
-       App.register ~service:(get path) (fun () () -> forms_page ~xhr meth))
-    [ ["forms"; "get"], true, `Get
-    ; ["forms"; "post"], true, `Post
-    ; ["native"; "get"], false, `Get
-    ; ["native"; "post"], false, `Post ]
+  let register path forms =
+    App.register ~service:(get path) (fun () () -> page "forms" (forms ()))
+  in
+  register ["forms"; "get"] (fun () ->
+    get_forms ~xhr:true echo_get echo_image_get);
+  register ["forms"; "post"] (fun () ->
+    post_forms ~xhr:true echo_post echo_image_post);
+  register ["native"; "get"] (fun () ->
+    get_forms ~xhr:false echo_get echo_image_get);
+  register ["native"; "post"] (fun () ->
+    post_forms ~xhr:false echo_post echo_image_post)
+
+(* The client program implements these pages too. The server gives the first
+   one, whose link displays the one of the client, with the forms. *)
+let client_get_forms = get ["client-forms"; "get"]
+let client_post_forms = get ["client-forms"; "post"]
+
+let () =
+  let register service =
+    App.register ~service (fun () () ->
+      page "forms" [p [a ~a:[a_id "generate"] ~service [txt "generate"] ()]])
+  in
+  register client_get_forms; register client_post_forms
+
+[%%client.start]
+
+let client_echo_get = ~%client_echo_get
+let client_echo_image_get = ~%client_echo_image_get
+let client_echo_post = ~%client_echo_post
+let client_echo_image_post = ~%client_echo_image_post
+
+let () =
+  let page content =
+    Lwt.return (html (head (title (txt "client")) []) (body content))
+  in
+  let echo received = page [pre ~a:[a_id "received"] [txt received]] in
+  App.register ~service:~%client_get_forms (fun () () ->
+    page (get_forms ~xhr:true client_echo_get client_echo_image_get));
+  App.register ~service:~%client_post_forms (fun () () ->
+    page (post_forms ~xhr:true client_echo_post client_echo_image_post));
+  App.register ~service:client_echo_get (fun fields () -> echo (show fields));
+  App.register ~service:client_echo_image_get (fun fields () ->
+    echo (show_image fields));
+  App.register ~service:client_echo_post (fun () fields ->
+    echo (show fields));
+  App.register ~service:client_echo_image_post (fun () fields ->
+    echo (show_image fields))
+
+[%%server.start]
 
 (* Client and server: server functions, a bus, React events and signals of the
    server, and state of the client process (tab) and of the session *)
@@ -283,6 +347,38 @@ let () =
   Eliom.Registration.Action.register ~options:`NoReload ~service:server_action
     (fun () () -> Lwt.return_unit)
 
+(* Services with raw data in the body of the request, called by the client *)
+let put_item =
+  Eliom.Service.create ~path:(Eliom.Service.Path ["item"])
+    ~meth:(Eliom.Service.Put (Eliom.Parameter.int "id"))
+    ()
+
+let delete_item =
+  Eliom.Service.create ~path:(Eliom.Service.Path ["item"])
+    ~meth:(Eliom.Service.Delete (Eliom.Parameter.int "id"))
+    ()
+
+let show_item meth id (content_type, body) =
+  let content_type =
+    match content_type with
+    | Some ((typ, subtype), _) -> typ ^ "/" ^ subtype
+    | None -> "no type"
+  in
+  Lwt.map
+    (fun body ->
+       ( Printf.sprintf "%s %d, %s: %s" meth id content_type body
+       , "text/plain" ))
+    (Cohttp_lwt.Body.to_string body)
+
+let () =
+  Eliom.Registration.String.register ~service:put_item (show_item "PUT");
+  Eliom.Registration.String.register ~service:delete_item (show_item "DELETE")
+
+(* Another server, whose name Js_of_ocaml does not parse. The test answers. *)
+let other_host =
+  Eliom.Service.extern ~prefix:"http://other_host" ~path:["api"]
+    ~meth:(Eliom.Service.Get Eliom.Parameter.unit) ()
+
 let client_server = get ["client-server"]
 
 let () =
@@ -331,6 +427,18 @@ let () =
               Lwt.map
                 (fun _ -> "done")
                 (Eliom.Client.call_service ~service:~%server_action () ())] )
+      ; ( "put"
+        , [%client
+            fun () ->
+              Eliom.Client.call_service ~service:~%put_item 1
+                (Some ("application/json", {|{"name":"café"}|}))] )
+      ; ( "delete"
+        , [%client
+            fun () ->
+              Eliom.Client.call_service ~service:~%delete_item 2 None] )
+      ; ( "other-host"
+        , [%client
+            fun () -> Eliom.Client.call_service ~service:~%other_host () ()] )
       ; ( "count"
         , [%client
             fun () ->
@@ -422,3 +530,267 @@ let () =
       ; client_injected
       ; client_d
       ; client_react ])
+
+(* History. Two entries with the same URL: a page and the result of a form *)
+
+let same = get ["same"]
+
+let same_post =
+  Eliom.Service.create_attached_post ~fallback:same
+    ~post_params:(P.string "text") ()
+
+let same_page content =
+  let _ : unit Eliom.Client_value.t =
+    [%client
+      Eliom.Client.onload (fun () ->
+        Eliom.Client.Page_status.oninactive (fun () ->
+          fill "left" ("left " ^ ~%content)))]
+  in
+  page content
+    [ Form.post_form ~service:same_post
+        (fun text ->
+          [ Form.input
+              ~a:[a_id "submit"]
+              ~input_type:`Submit ~name:text ~value:"result" Form.string ])
+        ()
+    ; Eliom.Content.Html.D.p ~a:[a_id "left"] [] ]
+
+let () =
+  App.register ~service:same (fun () () -> same_page "form");
+  App.register ~service:same_post (fun () text -> same_page text)
+
+(* Pages that the end of the activity of the previous page, or their own load,
+   could disturb *)
+
+let steps = get ["steps"]
+let broken = get ["broken"]
+let kept = get ["kept"]
+let styled = get ["styled"]
+let last = get ["last"]
+let leaving = get ["leaving"]
+
+let () =
+  App.register ~service:steps (fun () () ->
+    (* As a drawer or a popup, which restore the position of their page *)
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Eliom.Client.onload (fun () ->
+          Eliom.Client.Page_status.oninactive (fun () ->
+            Js_of_ocaml.Dom_html.window##scrollTo
+              (Js_of_ocaml.Js.float 0.)
+              (Js_of_ocaml.Js.float 0.)))]
+    in
+    page "steps"
+      [ p
+          [ a ~a:[a_id "to-broken"] ~service:broken [txt "broken"] ()
+          ; a ~a:[a_id "to-kept"] ~service:kept [txt "kept"] ()
+          ; a ~a:[a_id "to-styled"] ~service:styled [txt "styled"] ()
+          ; a ~a:[a_id "to-last"] ~service:last [txt "last"] ()
+          ; a ~a:[a_id "to-leaving"] ~service:leaving [txt "leaving"] ()
+          ; a
+              ~a:[a_id "to-bottom"]
+              ~service:kept ~fragment:"bottom" [txt "bottom"] () ] ]);
+  App.register ~service:broken (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Eliom.Client.onload (fun () ->
+          Eliom.Client.Page_status.oninactive (fun () ->
+            failwith "on purpose, when leaving");
+          failwith "on purpose")]
+    in
+    page "broken" []);
+  App.register ~service:kept (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client Eliom.Client.onload Eliom.Client.push_history_dom]
+    in
+    page "kept"
+      [ p [a ~a:[a_id "to-styled"] ~service:styled [txt "styled"] ()]
+      ; div ~a:[a_style "height: 3000px"] []
+      ; p ~a:[a_id "bottom"] [txt "bottom"] ]);
+  App.register ~service:last (fun () () ->
+    (* As a discussion, which displays its last message *)
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Eliom.Client.Page_status.onactive (fun () ->
+          Js_of_ocaml.Dom_html.window##scrollTo
+            (Js_of_ocaml.Js.float 0.)
+            (Js_of_ocaml.Js.float 700.))]
+    in
+    page "last" [div ~a:[a_style "height: 3000px"] []]);
+  App.register ~service:styled (fun () () ->
+    Lwt.return
+      (html
+         (head
+            (title (txt "styled"))
+            [ css_link
+                ~uri:(Eliom.Content.Xml.uri_of_string "/slow.css")
+                () ])
+         (body [h1 ~a:[a_id "title"] [txt "styled"]; links ()])))
+
+(* Services generated by the client program: a page (a), whose form displays
+   its result on the URL of another one (b), a page that takes time, scrolls
+   when it is left and sets its URL when it is generated again (slow),
+   pages that redirect once they have been displayed: to b (once), and to the
+   slow one (moved), a page that then fails (failing), and a page
+   that changes its URL after a while (later) *)
+
+let client_a = get ["client"; "a"]
+let client_b = get ["client"; "b"]
+let client_once = get ["client"; "once"]
+let client_slow = get ["client"; "slow"]
+let client_moved = get ["client"; "moved"]
+let client_failing = get ["client"; "failing"]
+let client_later = get ["client"; "later"]
+
+let client_save =
+  Eliom.Service.create_attached_post ~fallback:client_b
+    ~post_params:(Eliom.Parameter.string "text") ()
+
+let client_action =
+  Eliom.Service.create ~path:Eliom.Service.No_path
+    ~meth:(Eliom.Service.Post (P.unit, P.unit))
+    ()
+
+[%%client.start]
+
+let client_a = ~%client_a
+let client_b = ~%client_b
+let client_once = ~%client_once
+let client_slow = ~%client_slow
+let client_moved = ~%client_moved
+let client_failing = ~%client_failing
+let client_later = ~%client_later
+let client_save = ~%client_save
+let client_action = ~%client_action
+let left = ref false
+
+[%%shared.start]
+
+let client_page name =
+  let button id (f : (unit -> unit) Eliom.Client_value.t) =
+    button ~a:[a_id id; a_onclick [%client fun _ -> ~%f ()]] [txt id]
+  in
+  let replace id service =
+    button id
+      [%client
+        fun () ->
+          Lwt.async (fun () ->
+            Eliom.Client.change_page ~replace:true ~service:~%service () ())]
+  in
+  Lwt.return
+    (html
+       (head (title (txt name)) [])
+       (body
+          [ h1 ~a:[a_id "title"] [txt name]
+          ; p
+              [ a ~a:[a_id "to-a"] ~service:client_a [txt "a"] ()
+              ; a ~a:[a_id "to-b"] ~service:client_b [txt "b"] ()
+              ; a ~a:[a_id "to-once"] ~service:client_once [txt "once"] ()
+              ; a ~a:[a_id "to-slow"] ~service:client_slow [txt "slow"] ()
+              ; a ~a:[a_id "to-moved"] ~service:client_moved [txt "moved"] ()
+              ; a ~a:[a_id "to-failing"] ~service:client_failing [txt "failing"] ()
+              ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
+              ; replace "replace" client_b
+              ; replace "replace-slow" client_slow
+              ; replace "replace-failing" client_failing
+              ; button "action"
+                  [%client
+                    fun () ->
+                      Lwt.async (fun () ->
+                        Eliom.Client.change_page ~service:~%client_action () ())]
+              ; button "ask"
+                  [%client
+                    fun () -> Eliom.Client.onbeforeunload (fun () -> Some "Leave?")]
+              ; button "fragment"
+                  [%client
+                    fun () ->
+                      Lwt.async (fun () ->
+                        Eliom.Client.change_page_uri
+                          (Eliom.Eliom_uri.make_string_uri ~absolute:true
+                             ~service:~%client_b ~fragment:"bottom" ()))] ]
+          ; Form.post_form ~service:client_save
+              (fun text ->
+                [ Form.input ~input_type:`Text ~name:text ~value:"saved" Form.string
+                ; Form.input
+                    ~a:[a_id "submit"]
+                    ~input_type:`Submit ~value:"save" Form.string ])
+              ()
+          ; div ~a:[a_style "height: 3000px"] []
+          ; p ~a:[a_id "bottom"] [txt "bottom"] ]))
+
+[%%server.start]
+
+let () =
+  App.register ~service:client_a (fun () () -> client_page "a");
+  App.register ~service:client_b (fun () () -> client_page "b");
+  App.register ~service:client_once (fun () () -> client_page "once");
+  App.register ~service:client_slow (fun () () -> client_page "slow");
+  App.register ~service:client_moved (fun () () -> client_page "moved");
+  App.register ~service:client_failing (fun () () -> client_page "failing");
+  App.register ~service:client_later (fun () () -> client_page "later");
+  App.register ~service:client_save (fun () text -> client_page text);
+  App.register ~service:leaving (fun () () ->
+    (* The first time only, it displays another page *)
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Eliom.Client.onload (fun () ->
+          if not !left
+          then (
+            left := true;
+            Lwt.async (fun () ->
+              Eliom.Client.change_page ~service:~%client_a () ())))]
+    in
+    page "leaving" []);
+  Eliom.Registration.Action.register ~service:client_action (fun () () ->
+    Lwt.return_unit)
+
+[%%client.start]
+
+let () =
+  App.register ~service:client_a (fun () () -> client_page "a");
+  App.register ~service:client_b (fun () () -> client_page "b");
+  App.register ~service:client_save (fun () text -> client_page text)
+
+let () =
+  let displayed = ref false in
+  App.register ~service:client_slow (fun () () ->
+    let open Lwt.Syntax in
+    let* () = Js_of_ocaml_lwt.Lwt_js.sleep 0.5 in
+    Eliom.Client.Page_status.oninactive (fun () ->
+      Js_of_ocaml.Dom_html.window##scrollTo
+        (Js_of_ocaml.Js.float 0.)
+        (Js_of_ocaml.Js.float 0.));
+    if !displayed
+    then Eliom.Client.change_url ~replace:true ~service:client_slow ();
+    displayed := true;
+    client_page "slow")
+
+(* Changes the URL after a while, as when it waits for an answer of the server *)
+let () =
+  App.register ~service:client_later (fun () () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* () = Js_of_ocaml_lwt.Lwt_js.sleep 1. in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit);
+    client_page "later")
+
+(* The first time only, a page *)
+let () =
+  let register name service next =
+    let displayed = ref false in
+    Eliom.Registration.Any.register ~service (fun () () ->
+      if !displayed
+      then next ()
+      else (
+        displayed := true;
+        let open Lwt.Syntax in
+        let* page = client_page name in
+        App.send page))
+  and redirect target () =
+    Eliom.Registration.appl_self_redirect Eliom.Registration.Redirection.send
+      (Eliom.Registration.Redirection target)
+  in
+  register "once" client_once (redirect client_b);
+  register "moved" client_moved (redirect client_slow);
+  register "failing" client_failing (fun () -> failwith "on purpose")

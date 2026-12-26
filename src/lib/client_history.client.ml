@@ -84,15 +84,29 @@ module Page_status_t = struct
     | Dead -> "Dead"
 end
 
+type visit = {state_id : state_id; mutable number : int}
+
+let new_visit_number =
+  let last = ref 0 in
+  fun () -> incr last; !last
+
+let new_visit state_id = {state_id; number = new_visit_number ()}
+
+(* The visits with a smaller number are superseded *)
+let first_current_visit = ref 0
+let supersede_before visit = first_current_visit := visit.number
+let is_current visit = visit.number >= !first_current_visit
+
 type page =
   { page_unique_id : int
-  ; mutable page_id : state_id
+  ; page_id : state_id
   ; mutable url : string
   ; page_status : Page_status_t.t React.S.t
   ; mutable previous_page : int option
   ; set_page_status : ?step:React.step -> Page_status_t.t -> unit
   ; mutable dom : Dom_html.bodyElement Js.t option
   ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
+  ; mutable visit : visit option
   }
 
 let string_of_page p =
@@ -102,15 +116,23 @@ let string_of_page p =
     (Option.value p.previous_page ~default:0)
     (Option.is_some p.dom)
 
+(* An error in a handler must prevent neither the other ones from running nor the
+   page change *)
+let protect f = try f () with exn -> !Lwt.async_exception_hook exn
+
 let set_page_status p st =
   Logs.debug ~src:section_page (fun fmt ->
       fmt "Set page status %d/%d: %s" p.page_unique_id p.page_id.state_index
         (Page_status_t.to_string st)
   );
-  p.set_page_status st
+  protect (fun () -> p.set_page_status st)
 
 let retire_page p =
   set_page_status p @@ match p.dom with Some _ -> Cached | None -> Dead
+
+let discard p =
+  p.dom <- None;
+  set_page_status p Dead
 
 let session_id = random_int ()
 
@@ -122,7 +144,8 @@ let next_state_id =
 
 let last_page_id = ref (-1)
 
-let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ~status () =
+let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
+    =
   incr last_page_id;
   Logs.debug ~src:section_page (fun fmt ->
       fmt "Create page %d/%d" !last_page_id state_id.state_index
@@ -144,17 +167,21 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ~status () =
   ; set_page_status
   ; dom = None
   ; reload_function = None
+  ; visit
   }
 
 let active_page = ref @@ mk_page ~status:Active ()
 
-let set_active_page p =
+let set_active_page ?(before_active = ignore) p =
   Logs.debug ~src:section_page (fun fmt ->
       fmt "Set active page %d/%d" p.page_unique_id p.page_id.state_index
   );
   retire_page !active_page;
   active_page := p;
-  set_page_status !active_page Active
+  (* [before_active] can fail, or display another page *)
+  Fun.protect before_active ~finally:(fun () ->
+      if !active_page == p then set_page_status p Active
+  )
 
 (* This key serves as a hook to access the page the currently running code is
    generating. *)
@@ -167,15 +194,67 @@ let get_this_page () =
       Logs.debug ~src:section_page (fun fmt -> fmt "No page in context");
       !active_page
 
-let with_new_page ?state_id ?old_page ~replace () f =
-  let state_id = if replace then Some !active_page.page_id else state_id in
+(* The state id of the current entry of the browser's history. It is not the one
+   of the active page while the page of another entry is being generated. *)
+let current_entry = ref !active_page.page_id
+
+let visit_entry state_id =
+  current_entry := state_id;
+  let visit = new_visit state_id in
+  supersede_before visit; visit
+
+let set_entry ~replace =
+  let page = get_this_page () in
+  if replace
+  then Option.iter supersede_before page.visit
+  else (
+    if page.page_id <> !current_entry
+    then page.previous_page <- Some !current_entry.state_index;
+    first_current_visit := new_visit_number ();
+    Option.iter (fun visit -> visit.number <- !first_current_visit) page.visit
+  );
+  current_entry := page.page_id
+
+let is_superseded page =
+  match page.visit with Some visit -> not (is_current visit) | None -> false
+
+let is_left page =
+  page != !active_page && React.S.value page.page_status <> Generating
+
+let unless_superseded f =
+  if is_superseded (get_this_page ()) then Lwt.return_unit else f ()
+
+(* The visit of a page that replaces the current one *)
+let visit_to_replace () =
+  let page = get_this_page () in
+  match page.visit with
+  | Some visit when React.S.value page.page_status = Generating ->
+      (* A redirection, for example *)
+      visit
+  | Some _ | None -> new_visit !current_entry
+
+let with_active_page f = Lwt.with_value this_page None f
+
+let with_new_page ?old_page ?visit ~replace () f =
+  let visit = if replace then Some (visit_to_replace ()) else visit in
+  let state_id = Option.map (fun visit -> visit.state_id) visit in
   let url, previous_page =
     match old_page with
     | Some o -> Some o.url, o.previous_page
     | None -> None, None
   in
-  let page = mk_page ?state_id ?url ?previous_page ~status:Generating () in
-  Lwt.with_value this_page (Some page) f
+  let page =
+    mk_page ?state_id ?url ?previous_page ?visit ~status:Generating ()
+  in
+  Lwt.finalize
+    (fun () -> Lwt.with_value this_page (Some page) f)
+    (fun () ->
+      page.visit <- None;
+      (* Another page is displayed instead *)
+      if React.S.value page.page_status = Generating
+      then set_page_status page Dead;
+      Lwt.return_unit
+    )
 
 module Page_status = struct
   include Page_status_t
@@ -196,10 +275,15 @@ module Page_status = struct
     let dead () =
       changes () |> React.E.fmap @@ function Dead -> Some () | _ -> None
 
-    let inactive () = React.E.select [cached (); dead ()]
+    let inactive () =
+      React.S.diff (fun status previous -> previous, status) (signal ())
+      |> React.E.fmap @@ function
+         | Active, (Cached | Dead) -> Some ()
+         | _ -> None
   end
 
   let maybe_just_once ~once e = if once then React.E.once e else e
+  let on_event action = React.E.map (fun () -> protect action)
 
   let stop_event ?(stop = React.E.never) e =
     Dom_reference.retain_generic (get_this_page ()) ~keep:e;
@@ -207,26 +291,25 @@ module Page_status = struct
       ~keep:(React.E.map (fun () -> React.E.stop ~strong:true e) stop)
 
   let onactive ?(now = true) ?(once = false) ?stop action =
-    let on_event () =
-      stop_event ?stop @@ React.E.map action @@ maybe_just_once ~once
+    let on_active () =
+      stop_event ?stop @@ on_event action @@ maybe_just_once ~once
       @@ Events.active ()
     in
     if now && React.S.value (signal ()) = Active
     then (
       action ();
-      if not once then on_event ()
+      if not once then on_active ()
     )
-    else on_event ()
+    else on_active ()
 
   let oncached ?(once = false) ?stop action =
-    stop_event ?stop @@ React.E.map action @@ maybe_just_once ~once
+    stop_event ?stop @@ on_event action @@ maybe_just_once ~once
     @@ Events.cached ()
 
-  let ondead ?stop action =
-    stop_event ?stop @@ React.E.map action (Events.dead ())
+  let ondead ?stop action = stop_event ?stop @@ on_event action (Events.dead ())
 
   let oninactive ?(once = false) ?stop action =
-    stop_event ?stop @@ React.E.map action @@ maybe_just_once ~once
+    stop_event ?stop @@ on_event action @@ maybe_just_once ~once
     @@ Events.inactive ()
 
   let while_active ?now ?(stop = React.E.never) action =
@@ -271,13 +354,12 @@ module History = struct
           let rev_past, future = split_rev_past_future pp in
           List.rev (n :: rev_past), future
     in
-    List.iter (fun p -> set_page_status p Dead) future;
-    set new_history
+    List.iter discard future; set new_history
 
   let replace n =
     let maybe_replace p =
-      if p.page_id.state_index = n.page_id.state_index
-      then (set_page_status p Dead; n)
+      if p != n && p.page_id.state_index = n.page_id.state_index
+      then (discard p; n)
       else p
     in
     set @@ List.map maybe_replace @@ get ()
@@ -319,25 +401,26 @@ module History = struct
           | None -> ()
           | Some _ ->
               num_doms := !num_doms + 1;
-              if !num_doms > max_num_doms
-              then (
-                p.dom <- None;
-                set_page_status p Dead
-              )
+              if !num_doms > max_num_doms then discard p
         in
         List.iter maybe_delete_dom pages_ordered_by_distance_from_present
 end
 
-let advance_page () =
+let advance_page ?(before_active = ignore) () =
   let new_page = get_this_page () in
-  if new_page != !active_page
-  then (
-    new_page.previous_page <- Some !active_page.page_id.state_index;
+  if new_page == !active_page
+  then before_active ()
+  else (
     ( match History.find_by_state_index new_page.page_id.state_index with
-    | Some _ -> ()
-    | None -> History.advance new_page
+    | Some old_page ->
+        new_page.previous_page <- old_page.previous_page;
+        History.replace new_page
+    | None ->
+        if Option.is_none new_page.previous_page
+        then new_page.previous_page <- Some !active_page.page_id.state_index;
+        History.advance new_page
     );
-    set_active_page new_page
+    set_active_page ~before_active new_page
   )
 
 let state_key {session_id; state_index} =

@@ -312,6 +312,10 @@ let make_actual_path path =
 
 let is_client_app = ref false
 
+(* False when there is no Eliom server at all: standalone mode of client
+   programs *)
+let has_server = ref true
+
 (* Special version for non localized parameters *)
 let prefixlength = String.length nl_param_prefix
 let prefixlengthminusone = prefixlength - 1

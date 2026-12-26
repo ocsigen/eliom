@@ -24,6 +24,13 @@ open Js_of_ocaml
 
 (* == Low-level: call service. *)
 
+type request =
+  [ `Get of string * (string * Mod_parameters.param) list
+  | `Post of string * (string * Mod_parameters.param) list * Request.contents
+  | `Put of string * (string * Mod_parameters.param) list * Request.contents
+  | `Delete of string * (string * Mod_parameters.param) list * Request.contents
+  ]
+
 let create_request__
     ?absolute
     ?absolute_path
@@ -38,15 +45,33 @@ let create_request__
     ?keep_get_na_params
     get_params
     post_params =
-  let path, get_params, fragment, post_params =
-    Eliom_uri.make_post_uri_components__ ?absolute ?absolute_path ?https
-      ~service ?hostname ?port ?fragment ?keep_nl_params ?nl_params
-      ?keep_get_na_params get_params post_params
+  let path, get_params, fragment, contents =
+    match
+      Parameter.raw_post_data_opt (Service.post_params_type service) post_params
+    with
+    | None ->
+        let path, get_params, fragment, post_params =
+          Eliom_uri.make_post_uri_components__ ?absolute ?absolute_path ?https
+            ~service ?hostname ?port ?fragment ?keep_nl_params ?nl_params
+            ?keep_get_na_params get_params post_params
+        in
+        path, get_params, fragment, `Form post_params
+    | Some data -> (
+      match
+        Eliom_uri.make_post_uri_components_ ?absolute ?absolute_path ?https
+          ~service ?hostname ?port ?fragment ?keep_nl_params ?nl_params
+          ?keep_get_na_params get_params ()
+      with
+      | path, get_params, fragment, [] -> path, get_params, fragment, `Raw data
+      | _, _, _, _ :: _ ->
+          (* The name of the service would be in the body *)
+          invalid_arg "Raw POST data needs a service with a path"
+    )
   in
   let uri =
     Eliom_uri.make_string_uri_from_components (path, get_params, fragment)
   in
-  uri, get_params, post_params
+  uri, get_params, contents
 
 let create_request_
     (type m)
@@ -94,6 +119,27 @@ let create_request_
            get_params post_params
         )
 
+let send_request
+    ?with_credentials
+    ?expecting_process_page
+    ?cookies_info
+    ?headers
+    ?progress
+    ?upload_progress
+    ?override_mime_type
+    request
+    result =
+  let override_method, uri, contents =
+    match request with
+    | `Get (uri, _) -> None, uri, None
+    | `Post (uri, _, contents) -> Some `POST, uri, Some contents
+    | `Put (uri, _, contents) -> Some `PUT, uri, Some contents
+    | `Delete (uri, _, contents) -> Some `DELETE, uri, Some contents
+  in
+  Request.send ?with_credentials ?expecting_process_page ?cookies_info ?contents
+    ?override_method ?headers ?progress ?upload_progress ?override_mime_type uri
+    result
+
 let raw_call_service
     ?absolute
     ?absolute_path
@@ -105,6 +151,7 @@ let raw_call_service
     ?keep_nl_params
     ?nl_params
     ?keep_get_na_params
+    ?headers
     ?progress
     ?upload_progress
     ?override_mime_type
@@ -123,27 +170,8 @@ let raw_call_service
       post_params
   in
   let cookies_info = Eliom_uri.make_cookies_info (https, service) in
-  let* uri, content =
-    match request with
-    | `Get (uri, _) ->
-        Request.http_get ~with_credentials ?cookies_info uri [] ?progress
-          ?upload_progress ?override_mime_type Request.string_result
-    | `Post (uri, _, post_params) ->
-        Request.http_post ~with_credentials ?cookies_info ?progress
-          ?upload_progress ?override_mime_type uri post_params
-          Request.string_result
-    | `Put (uri, _, post_params) ->
-        Request.http_put ~with_credentials ?cookies_info ?progress
-          ?upload_progress ?override_mime_type uri post_params
-          Request.string_result
-    | `Delete (uri, _, post_params) ->
-        Request.http_delete ~with_credentials ?cookies_info ?progress
-          ?upload_progress ?override_mime_type uri post_params
-          Request.string_result
-  in
-  match content with
-  | None -> Lwt.fail (Request.Failed_request 204)
-  | Some content -> Lwt.return (uri, content)
+  send_request ~with_credentials ?cookies_info ?headers ?progress
+    ?upload_progress ?override_mime_type request Request.string_result
 
 let call_service
     ?absolute
@@ -156,6 +184,7 @@ let call_service
     ?keep_nl_params
     ?nl_params
     ?keep_get_na_params
+    ?headers
     ?progress
     ?upload_progress
     ?override_mime_type
@@ -163,10 +192,10 @@ let call_service
     post_params =
   let* _, content =
     raw_call_service ?absolute ?absolute_path ?https ~service ?hostname ?port
-      ?fragment ?keep_nl_params ?nl_params ?keep_get_na_params ?progress
-      ?upload_progress ?override_mime_type get_params post_params
+      ?fragment ?keep_nl_params ?nl_params ?keep_get_na_params ?headers
+      ?progress ?upload_progress ?override_mime_type get_params post_params
   in
-  Lwt.return content
+  Lwt.return (Option.value content ~default:"")
 
 (* == Leave an application. *)
 
@@ -191,12 +220,15 @@ let exit_to
       post_params
   with
   | `Get (uri, _) -> Request.redirect_get ?window_name ?window_features uri
-  | `Post (uri, _, post_params) ->
+  | `Post (uri, _, `Form post_params) ->
       Request.redirect_post ?window_name uri post_params
-  | `Put (uri, _, post_params) ->
+  | `Put (uri, _, `Form post_params) ->
       Request.redirect_put ?window_name uri post_params
-  | `Delete (uri, _, post_params) ->
+  | `Delete (uri, _, `Form post_params) ->
       Request.redirect_delete ?window_name uri post_params
+  | `Post (_, _, `Raw _) | `Put (_, _, `Raw _) | `Delete (_, _, `Raw _) ->
+      Lib.raise_error ~section:Request.section
+        "cannot leave the application with raw POST data"
 
 let window_open
     ~window_name

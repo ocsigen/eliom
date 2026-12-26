@@ -59,6 +59,11 @@ module Url : sig
   val make_encoded_parameters : (string * string) list -> string
   val split_path : string -> string list
   val get_ssl : string -> bool option
+
+  val browser_url : string -> Js_of_ocaml.Dom_html.location Js_of_ocaml.Js.t
+  (** The parts of a URL, parsed by the browser. {!url_of_string} refuses some
+      URLs (underscore in the host, user name, no scheme...). *)
+
   val resolve : string -> string
   val add_get_args : string -> (string * string) list -> string
   val string_of_url_path : encode:bool -> string list -> string
@@ -67,6 +72,11 @@ module Url : sig
   val path_of_url_string : string -> string list
   (** Extracts path from a URL string. Works on a best-effort basis
       for relative URLs *)
+
+  val decoded_path_of_url_string : string -> string list
+  (** The path of an absolute or relative URL, without leading [""]. Its
+      segments are decoded as on the server: the value of a segment can contain
+      a slash. *)
 end
 
 (** Extension of {!Ocsigen_lib_base.String_base}. *)
@@ -94,8 +104,8 @@ val unmarshal_js : Js.js_string Js.t -> 'a
 val encode_header_value : typ:'a Deriving_Json.t -> 'a -> string
 
 val make_cryptographic_safe_string : ?len:int -> unit -> string
-(** Return a base-64 encoded cryptographic safe string of the given length.
-    Not implemented client-side. *)
+(** Return a cryptographic safe string of the given length (default: 27, that
+    is, 162 random bits), made of letters, digits, [-] and [_]. *)
 
 module Dom_reference : sig
   type key

@@ -1,0 +1,26 @@
+main
+  -> main
+item
+  -> item 1
+wiki
+  -> wiki a b, é, e?f#g, 50%+1
+slash in a segment
+  -> tag c/d
+  pathless service: http://file.invalid/home/me/app/tag/c%2Fd?__na_eliom_text=x&__eliom_na__name=pathless
+pathless
+  -> pathless x&y
+named attached
+  -> named x&y
+unnamed attached
+  -> unnamed x&y
+directory
+  -> dir
+directory without slash
+  -> dir
+suffix service without slash
+  -> wiki 
+unknown
+  -> no service
+host with an underscore
+  -> item 3
+pushState: same URL
