@@ -131,7 +131,12 @@ end = struct
              | Some i, Some pos ->
                  Printf.sprintf "%s (%s at %s)" name i (Lib.pos_to_string pos)
            in
-           raise_error "Did not find injection %s" name
+           raise_error "Did not find injection %s%s" name
+             ( if !Common.has_server
+               then ""
+               else
+                 " (standalone mode: the page was not sent by an Eliom server)"
+             )
          )
       )
 

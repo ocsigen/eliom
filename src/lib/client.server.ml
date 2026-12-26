@@ -20,6 +20,7 @@
  *)
 
 let is_client_app () = false
+let has_server () = true
 
 type ('a, 'b) server_function =
   ('a, 'b) Client_base.server_function_service * Wrap.unwrapper
