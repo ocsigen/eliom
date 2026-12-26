@@ -305,6 +305,13 @@ val onchangepage : (changepage_event -> unit Lwt.t) -> unit
     Just like onpreload, handlers registered with onchangepage only
     apply to the next page change. *)
 
+val outside_page : (unit -> 'a) -> 'a
+(** [outside_page f] runs [f], and the threads that it starts, outside of any
+    page: {!change_url}, {!push_history_dom} and {!Page_status} then apply to
+    the page displayed. Use it for a loop of the whole program that a client
+    value of a page starts, because it reads a channel or a bus of the server
+    for example. *)
+
 module Page_status : sig
   (** a page can be in one of the following states:
       - [Generating]: page is currently being generated and not yet instated as
@@ -323,7 +330,8 @@ module Page_status : sig
       belongs to the page that has started it, even if it is a loop of
       [Lwt_js_events]. The handlers of DOM events, the React events and signals
       of the server, and what the modules start when the program is loaded
-      belong to no page: the current page is then the one displayed. *)
+      belong to no page: the current page is then the one displayed. See
+      also {!outside_page}. *)
 
   (** convenience functions for retrieving a react event for the current page
       that is triggered whenever it reaches the respective status *)

@@ -1779,4 +1779,7 @@ type client_form_handler = Client_core.client_form_handler
 
 module Additional_headers = Request.Additional_headers
 module Page_status = Client_history.Page_status
+
+let outside_page = Client_history.with_active_page
+
 module History = Client_history.History

@@ -50,7 +50,9 @@
   signal from the server, even if the user had left it.
 * Client: the threads started by the first page belong to it, as those of the
   next pages. Before, change_url and Page_status applied to the page displayed
-  when a thread called them after the user had left the first page.
+  when a thread called them after the user had left the first page. If a client
+  value of the first page starts a loop of the whole program that calls them,
+  use Eliom.Client.outside_page (new).
 * Client: change_page_uri, and the pages that use templates, start from the page
   displayed, even if a thread of another page asks for them.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated

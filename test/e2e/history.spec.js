@@ -541,6 +541,15 @@ test("a thread of the program changes the URL of any page", async ({
   expect(await path(page)).toBe("/client/b");
 });
 
+test("a page starts a thread outside of any page", async ({ page }) => {
+  await open(page, "/client/later");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.evaluate(() => window.dispatchEvent(new Event("outside")));
+  expect(await path(page)).toBe("/client/b");
+});
+
 test("a page asks for itself after the user has left it", async ({ page }) => {
   await open(page, "/again");
   await markDocument(page);
