@@ -19,6 +19,19 @@
   from running, nor the page change.
 * Client: Page_status.oninactive runs only when a page stops being displayed,
   and not again when its DOM is removed from the cache.
+* Client: fix the history (back and forward buttons):
+** Entries with the same URL (a page and the result of its form, for
+   example) display their own page (before, nothing happened), except with
+   templates.
+** The pages sent by the server after a link, a form or change_page_uri are new
+   pages: each one has its own scroll position, status and cached DOM
+   (push_history_dom), and Page_status.oninactive runs on the previous one.
+** Another navigation, a redirection or change_page ~replace:true while a page
+   is loading no longer mixes up the entries.
+** A page that will never be displayed (the user has gone elsewhere, for
+   example) becomes Dead.
+** For a page sent by the server, Page_status.oninactive runs on the previous
+   page before the onload functions of the new one, and not after.
 * Client: Comet does not stop anymore after an error in an onload function,
   or when the user refuses to leave the page (onbeforeunload).
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.

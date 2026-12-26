@@ -761,7 +761,7 @@ let set_max_dist_history_doms limit =
 let push_history_dom () =
   if !dom_history_ready
   then (
-    let page = !active_page in
+    let page = get_this_page () in
     let dom =
       if !only_replace_body
       then Dom_html.document##.body
@@ -773,7 +773,7 @@ let push_history_dom () =
 
 let is_in_cache state_id =
   match History.find_by_state_index state_id.state_index with
-  | Some {dom = Some _; _} -> true
+  | Some {page_id; dom = Some _; _} -> page_id = state_id
   | _ -> false
 
 let stash_reload_function f =
@@ -789,26 +789,26 @@ let stash_reload_function f =
 let history_state_set = ref false
 
 let change_url_string ~replace uri =
-  history_state_set := true;
   Logs.debug ~src:section_page (fun fmt -> fmt "Change url string: %s" uri);
   let has_url = page_has_service_url () in
   let full_uri = if has_url then Url.resolve uri else uri
   and url = if has_url then Js.Opt.return (Js.string uri) else Js.null in
-  set_current_uri full_uri;
-  let this_page = get_this_page () in
-  if replace
-  then (
-    Option.iter stash_reload_function !current_reload_function;
-    Dom_html.window##.history##replaceState
-      (history_state this_page.page_id full_uri)
-      (Js.string "") url
-  )
+  let page = get_this_page () in
+  if is_superseded page
+  then
+    (* The current entry of the browser is the one of another page *)
+    page.url <- fst (Url.split_fragment full_uri)
   else (
-    update_state ();
+    history_state_set := true;
+    set_current_uri full_uri;
+    if not replace then update_state ();
     Option.iter stash_reload_function !current_reload_function;
-    Dom_html.window##.history##pushState
-      (history_state this_page.page_id full_uri)
-      (Js.string "") url
+    set_entry ~replace;
+    let state = history_state page.page_id full_uri in
+    let history = Dom_html.window##.history in
+    if replace
+    then history##replaceState state (Js.string "") url
+    else history##pushState state (Js.string "") url
   )
 
 (* == Function [change_url] changes the URL, without doing a request.
@@ -896,6 +896,7 @@ let replace_page ~do_insert_base new_page =
 let set_content_local ?offset ?fragment new_page =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content local");
   Client_core.with_load_mutex (fun unlock ->
+      unless_superseded @@ fun () ->
       let recover () =
         unlock ();
         Client_core.broadcast_load_end ();
@@ -918,8 +919,11 @@ let set_content_local ?offset ?fragment new_page =
           flush_onload () @ [Client_core.broadcast_load_end]
         in
         unlock ();
-        scroll_to_fragment ?offset fragment;
-        advance_page ();
+        (* The handlers of the previous page can scroll too, to restore its
+           position: scroll after them. *)
+        advance_page
+          ~before_active:(fun () -> scroll_to_fragment ?offset fragment)
+          ();
         run_callbacks load_callbacks;
         Config.debug_time_end "set_content_local";
         Lwt.return_unit
@@ -943,6 +947,7 @@ let set_content_local ?offset ?fragment new_page =
 (* Run the onchangepage handlers before leaving the current page for a new
    page at [target_uri] *)
 let run_onchangepage_for_new_page target_uri =
+  outside_page @@ fun () ->
   run_lwt_callbacks
     { in_cache = is_in_cache !active_page.page_id
     ; origin_uri = get_current_uri ()
@@ -961,6 +966,7 @@ let set_content ~replace ~uri ?offset ?fragment content =
   | None -> Lwt.return_unit
   | Some content ->
       Client_core.with_load_mutex (fun unlock ->
+          unless_superseded @@ fun () ->
           let really_set () =
             current_reload_function := None;
             set_uri ~replace ?fragment uri;
@@ -1006,35 +1012,41 @@ let set_content ~replace ~uri ?offset ?fragment content =
             @@ fun () ->
             (* Really change page contents *)
             replace_page ~do_insert_base:false fake_page;
-            (* Initialize and provide client values. May need to access to
-           new DOM. Necessary for relinking closure nodes *)
-            do_request_data js_data.Common.ejs_request_data;
-            (* Replace closure ids in document with event handlers
-           (from client values) *)
-            let () =
-              Client_relink.relink_attribs
-                Dom_html.document##.documentElement
-                js_data.Common.ejs_client_attrib_table
-                nodes.Mod_dom.attrib_nodes
-            in
-            let onload_closure_nodes =
-              Client_relink.relink_closure_nodes
-                Dom_html.document##.documentElement
-                js_data.Common.ejs_event_handler_table
-                nodes.Mod_dom.closure_nodes
-            in
-            (* The request node table must be empty when nodes received via
+            let load () =
+              let onload_closure_nodes =
+                (* Initialize and provide client values. May need to access to
+                 new DOM. Necessary for relinking closure nodes *)
+                do_request_data js_data.Common.ejs_request_data;
+                (* Replace closure ids in document with event handlers (from
+                 client values) *)
+                Client_relink.relink_attribs
+                  Dom_html.document##.documentElement
+                  js_data.Common.ejs_client_attrib_table
+                  nodes.Mod_dom.attrib_nodes;
+                Client_relink.relink_closure_nodes
+                  Dom_html.document##.documentElement
+                  js_data.Common.ejs_event_handler_table
+                  nodes.Mod_dom.closure_nodes
+              in
+              (* The request node table must be empty when nodes received via
            call_ocaml_service are unwrapped. *)
-            Client_core.reset_request_nodes ();
-            dom_history_ready := true;
-            let load_callbacks =
-              flush_onload ()
-              @ [onload_closure_nodes; Client_core.broadcast_load_end]
+              Client_core.reset_request_nodes ();
+              dom_history_ready := true;
+              let load_callbacks =
+                flush_onload ()
+                @ [onload_closure_nodes; Client_core.broadcast_load_end]
+              in
+              unlock ();
+              run_callbacks load_callbacks
             in
-            unlock ();
-            run_callbacks load_callbacks;
-            scroll_to_fragment ?offset fragment;
-            advance_page ();
+            (* The load callbacks can display another page *)
+            let scroll () =
+              if get_this_page () == !active_page
+              then scroll_to_fragment ?offset fragment
+            in
+            advance_page
+              ~before_active:(fun () -> Fun.protect load ~finally:scroll)
+              ();
             Config.debug_time_end "set_content";
             Lwt.return_unit
           and recover () =
@@ -1129,6 +1141,7 @@ let rec handle_result ~replace ~uri result =
   Logs.debug ~src:section_page (fun fmt ->
       fmt "handle_result: result is %s" (string_of_result result)
   );
+  unless_superseded @@ fun () ->
   match result with
   | Service.No_contents -> Lwt.return_unit
   | Dom d ->
@@ -1372,6 +1385,7 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
            in
            set_template_content ~replace:false ~uri ?fragment content
        | _ ->
+           with_new_page ~replace:false () @@ fun () ->
            let* uri, content =
              Request.http_get ~expecting_process_page:true ?cookies_info uri
                get_params Request.xml_result
@@ -1446,6 +1460,7 @@ let change_page_get_form ?cookies_info ?tmpl ?submitter form full_uri =
          in
          set_template_content ~replace:false ~uri ?fragment content
      | _ ->
+         with_new_page ~replace:false () @@ fun () ->
          let* uri, content =
            Request.send_get_form ~expecting_process_page:true ?cookies_info
              ?submitter form uri Request.xml_result
@@ -1466,6 +1481,7 @@ let change_page_post_form ?cookies_info ?tmpl ?submitter form full_uri =
          in
          set_template_content ~replace:false ~uri ?fragment content
      | _ ->
+         with_new_page ~replace:false () @@ fun () ->
          let* uri, content =
            Request.send_post_form ~expecting_process_page:true ?cookies_info
              ?submitter form uri Request.xml_result
@@ -1515,7 +1531,8 @@ let restore_history_dom id =
       set_active_page page
   | _ -> Logs.err ~src:section (fun fmt -> fmt "cannot find DOM in history")
 
-let revisit full_uri state_id =
+let revisit ~visit full_uri state_id =
+  let if_current f = if is_current visit then f () else Lwt.return_unit in
   let template, offset =
     match get_state state_id with
     | {template; position} -> template, Some position
@@ -1533,18 +1550,20 @@ let revisit full_uri state_id =
     }
   in
   let uri, fragment = Url.split_fragment full_uri in
+  let restore_position () =
+    if is_current visit then scroll_to_fragment ?offset fragment
+  in
   let restore_from_cache () =
     Logs.debug ~src:section_page (fun fmt ->
         fmt "revisit: the page is in the cache"
     );
-    let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
     restore_history_dom target_id;
     set_current_uri uri;
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-    scroll_to_fragment ?offset fragment;
+    restore_position ();
     (* Wait for the dom to be repainted before scrolling *)
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-    scroll_to_fragment ?offset fragment;
+    restore_position ();
     (* When we use iPhone, we need to wait for one more
        [request_animation_frame] before scrolling. The function
        [scroll_to_fragment] is called twice. In other words, we want to call
@@ -1554,9 +1573,10 @@ let revisit full_uri state_id =
     Lwt.return_unit
   in
   let generate () =
-    let session_changed = state_id.session_id <> session_id in
     let old_page =
-      if session_changed then None else History.find_by_state_index target_id
+      match History.find_by_state_index target_id with
+      | Some page when page.page_id = state_id -> Some page
+      | _ -> None
     in
     let reload_function =
       Option.bind old_page (fun page -> page.reload_function)
@@ -1568,19 +1588,16 @@ let revisit full_uri state_id =
         );
         current_reload_function := reload_function;
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
-        with_new_page ~state_id ?old_page ~replace:false () @@ fun () ->
+        if_current @@ fun () ->
+        with_new_page ?old_page ~visit ~replace:false () @@ fun () ->
         set_current_uri uri;
         History.replace (get_this_page ());
-        let* () =
-          let* result = f () () in
-          match result with
-          | Service.Dom d -> set_content_local d
-          | r ->
-              handle_result ~uri:(get_current_uri ()) ~replace:true
-                (Lwt.return r)
-        in
-        scroll_to_fragment ?offset fragment;
-        Lwt.return_unit
+        stash_reload_function f;
+        let* result = f () () in
+        (* [f] can change the URL *)
+        let uri = get_current_uri () in
+        let* () = handle_result ~replace:true ~uri (Lwt.return result) in
+        restore_position (); Lwt.return_unit
     | None, (Some t as template)
       when template = Request_info.get_request_template () ->
         Logs.debug ~src:section_page (fun fmt ->
@@ -1592,19 +1609,16 @@ let revisit full_uri state_id =
             [Request.nl_template_string, t]
             Request.string_result
         in
+        if_current @@ fun () ->
         let* () = set_template_content content ~replace:true ~uri in
-        scroll_to_fragment ?offset fragment;
-        Lwt.return_unit
+        restore_position (); Lwt.return_unit
     | None, _ when is_client_app () ->
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page from its URL"
         );
-        set_current_uri uri;
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
-        with_new_page
-          ?state_id:(if session_changed then None else Some state_id)
-          ~replace:false ()
-        @@ fun () ->
+        if_current @@ fun () ->
+        with_new_page ~visit ~replace:false () @@ fun () ->
         current_reload_function := None;
         set_current_uri uri;
         History.replace (get_this_page ());
@@ -1633,44 +1647,62 @@ let revisit full_uri state_id =
         let* () =
           handle_result ~replace:true ~uri:full_uri (Lwt.return result)
         in
-        scroll_to_fragment ?offset fragment;
-        Lwt.return_unit
+        restore_position (); Lwt.return_unit
     | None, _ ->
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: ask the server for the page"
         );
+        with_new_page ~visit ~replace:false () @@ fun () ->
         set_current_uri uri;
-        with_new_page
-          ?state_id:(if session_changed then None else Some state_id)
-          ~replace:false ()
-        @@ fun () ->
         let* uri, content =
           Request.http_get ~expecting_process_page:true uri []
             Request.xml_result
         in
+        if_current @@ fun () ->
         set_content ~uri ~replace:true ?offset ?fragment content
   in
   Lwt.async @@ fun () ->
   with_progress_cursor
-    ( if uri = get_current_uri ()
+    ( if
+        state_id = !active_page.page_id
+        && uri = get_current_uri ()
+        && not (Lwt_mutex.is_locked Client_core.load_mutex)
       then (
+        (* Already displayed. Another entry with the same URL has its own
+           page. *)
         Logs.debug ~src:section_page (fun fmt ->
-            fmt "revisit: uri = get_current_uri"
+            fmt "revisit: the page is the active one"
         );
-        !active_page.page_id <- state_id;
-        scroll_to_fragment ?offset fragment;
+        (* The generation of another page may have changed the request info *)
+        set_current_uri uri;
+        restore_position ();
         Lwt.return_unit
       )
       else if is_in_cache state_id
-      then restore_from_cache ()
+      then
+        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        (* A page being loaded would replace the restored one, or remove it from
+           the cache *)
+        let* () = Lwt_mutex.with_lock Client_core.load_mutex Lwt.return in
+        if_current @@ fun () ->
+        if is_in_cache state_id then restore_from_cache () else generate ()
       else generate ()
     )
 
 let revisit_wrapper full_uri state_id =
   Logs.debug ~src:section_page (fun fmt -> fmt "revisit_wrapper");
+  (* In another session, the same index can be the one of another page *)
+  let new_state_id =
+    if state_id.session_id = session_id then state_id else next_state_id ()
+  in
+  (* The browser is on this entry, even if the user refuses to leave the page *)
+  let visit = visit_entry new_state_id in
   (* CHECKME: is it OK that set_state happens after the unload
          callbacks are executed? *)
-  let f () = update_state (); revisit full_uri state_id and cancel () = () in
+  let f () =
+    update_state ();
+    revisit ~visit full_uri state_id
+  and cancel () = () in
   run_onunload_wrapper f cancel
 
 let () =

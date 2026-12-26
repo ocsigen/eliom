@@ -278,8 +278,9 @@ let _ = ignore (Lwt_mutex.lock load_mutex)
 
 (** [with_load_mutex f] takes [load_mutex] and runs [f unlock]. [f] calls
    [unlock] once the page is in place, before running the load callbacks.
-   If [f] fails before that, the mutex is released anyway. *)
+   Otherwise, the mutex is released at the end of [f]. *)
 let with_load_mutex f =
+  let* () = Lwt_mutex.lock load_mutex in
   let locked = ref true in
   let unlock () =
     if !locked
@@ -288,12 +289,7 @@ let with_load_mutex f =
       Lwt_mutex.unlock load_mutex
     )
   in
-  Lwt.catch
-    (fun () ->
-      let* () = Lwt_mutex.lock load_mutex in
-      f unlock
-    )
-    (fun exn -> unlock (); Lwt.fail exn)
+  Lwt.finalize (fun () -> f unlock) (fun () -> unlock (); Lwt.return_unit)
 
 let in_onload, broadcast_load_end, wait_load_end, set_loading_phase =
   let loading_phase = ref true in
