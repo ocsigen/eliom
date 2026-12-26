@@ -20,3 +20,7 @@ app://localhost/index.html
 main page
 http://eliom-test:8080/nowhere
 error: Failure("No handler is registered for the service http://eliom-test:8080/unregistered")
+pushState: item?id=0
+action
+item 0
+error: Failure("no item 0")
