@@ -373,6 +373,21 @@ let test_decode_errors () =
   check_typing_error "error in a list" ["l.x[1]"] (fun () ->
       decode (list "l" (int "x")) ["l.x[0]", "1"; "l.x[1]", "z"]
   );
+  let not_an_int name = name, Failure "int_of_string" in
+  Alcotest.check_raises "all the errors of a set, in order"
+    (Common.Eliom_Typing_Error [not_an_int "c.y"; not_an_int "c.x"])
+    (fun () ->
+      ignore
+        (decode (set coordinates "c")
+           [ "c.x", "1"
+           ; "c.y", "a"
+           ; "c.x", "b"
+           ; "c.y", "2"
+           ; "c.x", "3"
+           ; "c.y", "4"
+           ]
+        )
+    );
   check_typing_error "rejected by the type checker" ["<type_check>"] (fun () ->
       decode
         (type_checker (fun i -> if i < 0 then failwith "negative") (int "i"))

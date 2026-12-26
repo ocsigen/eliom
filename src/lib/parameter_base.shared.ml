@@ -832,38 +832,35 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
    fun t params files name pref suff ->
     let pref = pref ^ name ^ suff ^ "." in
     let indexes = lazy (list_indexes params files ~pref) in
-    let add elements = function
-      | Res_ (l, lp, fl) -> Res_ (elements @ l, lp, fl)
-      | err -> err
-    in
     let element i lp fl = aux t lp fl pref (make_list_suffix i) in
-    let rec loop_list i lp fl =
+    let rec loop_list i acc lp fl =
+      let stop () = Res_ (List.rev acc, lp, fl) in
       if
         match t with TFile _ -> end_of_list fl pref | _ -> end_of_list lp pref
-      then Res_ ([], lp, fl)
+      then stop ()
       else
         match element i lp fl with
         | Res_ (absent, lp2, fl2) when same_state (lp, fl) (lp2, fl2) -> (
           match
             Int_set.find_first_opt (fun j -> j > i) (Lazy.force indexes)
           with
-          | None -> Res_ ([], lp, fl)
+          | None -> stop ()
           | Some j -> (
             match element j lp fl with
             | Res_ (_, lp2, fl2) when same_state (lp, fl) (lp2, fl2) ->
                 (* A parameter that no element takes ends the list *)
-                Res_ ([], lp, fl)
+                stop ()
             | res ->
                 take_absent (j - i);
-                add (List.init (j - i) (fun _ -> absent)) (next j res)
+                next j (List.init (j - i) (fun _ -> absent) @ acc) res
           )
         )
-        | res -> next i res
-    and next i = function
-      | Res_ (v, lp, fl) -> add [v] (loop_list (i + 1) lp fl)
+        | res -> next i acc res
+    and next i acc = function
+      | Res_ (v, lp, fl) -> loop_list (i + 1) (v :: acc) lp fl
       | Errors_ _ as err -> err
     in
-    loop_list 0 params files
+    loop_list 0 [] params files
   and aux : type a c.
          (a, 'b, c) params_type
       -> string Remaining.t
@@ -917,28 +914,23 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
       | Errors_ (err, ll, ff) -> Errors_ (err, ll, ff)
     )
     | TSet t ->
-        let rec aux_set params files =
-          try
-            match aux t params files pref suff with
-            | Res_ (_, ll, ff) when same_state (params, files) (ll, ff) ->
-                (* An absent element, such as an option: stop *)
-                Res_ ([], params, files)
-            | Res_ (vv, ll, ff) -> (
-              match aux_set ll ff with
-              | Res_ (vv2, ll2, ff2) -> Res_ (vv :: vv2, ll2, ff2)
-              | err -> err
-            )
-            | Errors_ (_errs, ll, ff) when same_state (params, files) (ll, ff)
-              ->
-                Res_ ([], params, files)
-            | Errors_ (errs, ll, ff) -> (
-              match aux_set ll ff with
-              | Res_ (_, ll2, ff2) -> Errors_ (errs, ll2, ff2)
-              | Errors_ (errs2, ll2, ff2) -> Errors_ (errs @ errs2, ll2, ff2)
-            )
-          with Not_found -> Res_ ([], params, files)
+        let rec aux_set acc errs params files =
+          let stop () =
+            match errs with
+            | [] -> Res_ (List.rev acc, params, files)
+            | _ :: _ -> Errors_ (List.rev errs, params, files)
+          in
+          match aux t params files pref suff with
+          | exception Not_found -> stop ()
+          | (Res_ (_, ll, ff) | Errors_ (_, ll, ff))
+            when same_state (params, files) (ll, ff) ->
+              (* An absent element, such as an option *)
+              stop ()
+          | Res_ (v, ll, ff) -> aux_set (v :: acc) errs ll ff
+          | Errors_ (errs2, ll, ff) ->
+              aux_set acc (List.rev_append errs2 errs) ll ff
         in
-        aux_set params files
+        aux_set [] [] params files
     | TSum (t1, t2) -> (
       (* We try to decode both cases, if both succeed,
                we choose the one that consumes parameters
