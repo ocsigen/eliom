@@ -65,14 +65,26 @@ let reconstruct_atom ~f m name =
 
 let ( let* ) = Option.bind
 
+(* Do not keep an empty or wrong value of an option for the next one *)
+let remove_value : type a c.
+    Form.form_elt M.t -> (a, _, c) params_type -> Form.form_elt M.t =
+ fun m y ->
+  let remove m name = Option.fold ~none:m ~some:snd (M.remove m name) in
+  match y with
+  | TAtom (name, _) | TUserType (name, _) -> remove m name
+  | TCoord name -> remove (remove m (name ^ ".x")) (name ^ ".y")
+  | _ -> m
+
 let rec reconstruct_set : type a c.
        a list * Form.form_elt M.t
     -> (a, _, c) params_type
     -> a list * Form.form_elt M.t =
  fun ((acc, m) as p) y ->
   match reconstruct_params_form m y with
-  | Some (v, m) -> reconstruct_set (v :: acc, m) y
-  | None -> p
+  | Some (v, m2) when m2 != m -> reconstruct_set (v :: acc, m2) y
+  | _ ->
+      (* An absent element, such as an option, would be found forever *)
+      p
 
 and reconstruct_params_form : type a c.
        Form.form_elt M.t
@@ -101,7 +113,7 @@ and reconstruct_params_form : type a c.
   | TOption (y, _) -> (
     match reconstruct_params_form m y with
     | Some (x, m) -> Some (Some x, m)
-    | None -> Some (None, m)
+    | None -> Some (None, remove_value m y)
   )
   | TSet (TAtom (_, TBool) as y) ->
       let* x, m = reconstruct_params_form m y in

@@ -87,3 +87,19 @@ let () =
           (Js.Unsafe.get Js.Unsafe.global (Js.string "services"))
        )
     )
+
+(* The parameters of a form sent to a client-side service *)
+let () =
+  let form = List.map (fun (name, value) -> name, `String (Js.string value)) in
+  let print params =
+    Eliom.Parameter.(
+      reconstruct_params_form (form params) (set (fun n -> opt (int n)) "i")
+    )
+    |> Option.get |> List.sort compare
+    |> List.map (function None -> "none" | Some i -> string_of_int i)
+    |> String.concat " "
+    |> Printf.printf "set of options: [%s]\n"
+  in
+  print [];
+  print ["i", "4"; "i", "22"];
+  print ["i", "4"; "i", ""; "i", "5"]
