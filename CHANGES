@@ -17,6 +17,19 @@
   is no content (204), instead of failing with Failed_request 204.
 * Client: an error in a handler of Page_status does not prevent the other ones
   from running, nor the page change.
+* Client: fix the history (back and forward buttons):
+** Entries with the same URL (a page and the result of its form, for
+   example) display their own page (before, nothing happened), except with
+   templates.
+** The pages sent by the server after a link, a form or change_page_uri are new
+   pages: each one has its own scroll position, status and cached DOM
+   (push_history_dom), and Page_status.oninactive runs on the previous one.
+** Another navigation, a redirection or change_page ~replace:true, while a page
+   is being loaded, do not mix up the entries.
+** A page that will never be displayed, because the user has gone elsewhere, for
+   example, becomes Dead.
+* Client: Page_status.oninactive runs only when a page stops being displayed,
+  and not again when its DOM is removed from the cache.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: client-side services created with create_attached_get and without
   name are found from their URL.
