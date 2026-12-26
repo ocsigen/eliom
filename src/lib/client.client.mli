@@ -45,20 +45,49 @@ val init_client_app :
     JS variables called [__eliom_server] and [__eliom_app_name]
     at the beginning of your html
     file, containing the full URL of your server and Eliom app name.
+    This is the recommended way: without [__eliom_server], the program starts
+    in standalone mode (see {!has_server}) before your code runs, and this
+    function then replaces the server and the current page. Call it during the
+    initialization of your program, before it computes any URL.
 
     [site_dir] (if given) specifies the path that the application runs
     under. It should correspond to the <site> tag of your server
     configuration. Calls to server functions use this path. *)
 
 val is_client_app : unit -> bool
-(** Returns whether the application is sent by a server or started on
-    client side. If called on server side, always returns [false].
-    Otherwise, it tests the presence of JS variables added automatically by
-    Eliom when the page is sent by a server.
-    Example:
-    {[ if not (Client.is_client_app ())
- then Client.init_client_app ... ]}
-*)
+(** Returns whether the client program was started on client side, rather
+    than sent with a page by an Eliom server: a mobile app, or a program
+    without Eliom server (see {!has_server}). If called on server side, always
+    returns [false]. Otherwise, it tests the absence of the JS variables that
+    Eliom adds to the pages it sends. *)
+
+val has_server : unit -> bool
+(** Returns whether the application has an Eliom server. It returns [false]
+    in standalone mode: when the page was not sent by an Eliom server, and
+    neither {!init_client_app} nor the JS variable [__eliom_server] gives a
+    remote server. In that mode:
+    - the host, port and protocol come from the URL of the page;
+    - the application name comes from the JS variable [__eliom_app_name], or
+      is ["eliom"];
+    - the site directory comes from the JS variable [__eliom_path], or is the
+      root; the paths of services are relative to it;
+    - Eliom nodes can be converted to DOM nodes at once, without waiting for
+      the load event;
+    - {!onload} and {!wait_load_end} do not wait for the images of the page,
+      only for its HTML.
+
+    Define these variables with [var]: [let] and [const] do not make them
+    visible to Eliom.
+
+    Eliom computes absolute URLs from the URL of the page. If the page has no
+    [http] or [https] URL, they are only usable inside the program, and the
+    URL in the address bar never changes: this is the case of a page opened
+    from the file system ([file://] URL), or by a wrapper with its own
+    protocol ([capacitor://localhost], for example). In a [file://] page,
+    relative URLs start from the root of the file system, unless
+    [__eliom_path] is set.
+
+    Always [true] on server side. *)
 
 (** {2 Calling services} *)
 
@@ -183,6 +212,8 @@ val change_url :
     It takes a GET (co-)service as parameter and its parameters.
     If the [replace] flag is set, the current page is not saved
     in the history.
+    It does nothing if the user has left the page that calls it: a thread
+    started by a page can still run once another page is displayed.
  *)
 
 val call_service :
@@ -203,7 +234,11 @@ val call_service :
   -> 'b
   -> string Lwt.t
 (** (low level) Call a server side service and return the content
-    of the resulting HTTP frame as a string. *)
+    of the resulting HTTP frame as a string.
+
+    It is the empty string if the response has no content (204). The call fails
+    with [Request.Failed_request code] if the status code is not a success
+    (2xx). *)
 
 (** {2 Misc} *)
 
@@ -276,7 +311,9 @@ module Page_status : sig
                       the active page
       - [Active]: page is currently being displayed
       - [Cached]: page is in the browser history with its DOM stashed in the cache
-      - [Dead]: page is in the browser history without its DOM being cached *)
+      - [Dead]: page is in the browser history without its DOM being cached, or
+                it will never be displayed (because the user has gone to
+                another page, for example) *)
   type t = Generating | Active | Cached | Dead
 
   val signal : unit -> t React.S.t
@@ -302,8 +339,8 @@ module Page_status : sig
       Events.active].
       If [now] is [true] (default) and the page is currently active the function
       is also invoked right away. This is useful to ensure that the function
-      is invoked also on server-generated pages which are active right from
-      the start and thus have no transition to the active state.
+      is invoked also on the first page, which is active right from the start
+      and thus has no transition to the active state.
       If [once] is [true] ([false] by default) the action is executed only once.
       By [stop] one can supply an event that will deinstall the handler when
       triggered.
@@ -318,7 +355,14 @@ module Page_status : sig
       [Lwt_js_events] loop or [Lwt_js.sleep]). *)
 
   val oncached : ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
+
   val ondead : ?stop:unit React.E.t -> (unit -> unit) -> unit
+  (** [ondead] attaches a handler to [Events.dead].
+      If the page is already dead the function is invoked right away. So a
+      thread started while the page is generated can use it to free what it
+      creates after a while, even if the user has left the page in the
+      meantime. *)
+
   val oninactive : ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
 
   val while_active :
@@ -429,6 +473,7 @@ val push_history_dom : unit -> unit
     that the next time when we encounter the page while navigating through the
     history, the DOM will be recovered from the cache instead of recharging or
     regenerating the page. Also the original scroll position is restored.
+    Call it once the page is displayed: it stores the current document.
 
     You can define a limit on the number of stored DOMs using
     [set_max_dist_history_doms].
@@ -475,3 +520,21 @@ module Additional_headers : sig
   val add : string -> string -> unit
   val remove : string -> unit
 end
+
+(* [Standalone.start] *)
+val standalone_start :
+     default:
+       ( unit
+       , unit
+       , Service.get
+       , _
+       , _
+       , Service.non_ext
+       , _
+       , [`WithoutSuffix]
+       , unit
+       , unit
+       , Service.non_ocaml
+       )
+       Service.t
+  -> unit Lwt.t
