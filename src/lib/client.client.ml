@@ -716,6 +716,7 @@ let call_ocaml_service
 *)
 
 let path_and_args_of_uri uri =
+  let uri = fst (Url.split_fragment uri) in
   let path =
     match Url.decoded_path_of_url_string uri with
     | "." :: path -> path
@@ -835,13 +836,16 @@ let change_url
        ?hostname ?port ?fragment ?keep_nl_params ?nl_params params
     )
 
+let add_fragment ?fragment uri =
+  match fragment with None -> uri | Some fragment -> uri ^ "#" ^ fragment
+
+let set_uri ~replace ?fragment uri =
+  change_url_string ~replace (add_fragment ?fragment uri)
+
 let set_template_content ~replace ~uri ?fragment =
   let really_set content () =
     (get_this_page ()).reload_function <- None;
-    ( match fragment with
-    | None -> change_url_string ~replace uri
-    | Some fragment -> change_url_string ~replace (uri ^ "#" ^ fragment)
-    );
+    set_uri ~replace ?fragment uri;
     Client_core.with_load_mutex (fun unlock ->
         let* (), request_data = unwrap_caml_content content in
         do_request_data request_data;
@@ -855,12 +859,6 @@ let set_template_content ~replace ~uri ?fragment =
   function
   | None -> Lwt.return_unit
   | Some content -> run_onunload_wrapper (really_set content) cancel
-
-let set_uri ~replace ?fragment uri =
-  (* Changing url: *)
-  match fragment with
-  | None -> change_url_string ~replace uri
-  | Some fragment -> change_url_string ~replace (uri ^ "#" ^ fragment)
 
 let replace_page ~do_insert_base new_page =
   Config.debug_time "replace_page";
@@ -1133,7 +1131,7 @@ let rec handle_result ~replace ~uri result =
   | Service.No_contents -> Lwt.return_unit
   | Dom d ->
       change_url_string ~replace uri;
-      set_content_local d
+      set_content_local ?fragment:(snd (Url.split_fragment uri)) d
   | Redirect service -> change_page ~replace ~service () ()
   | Reload_action {hidden; https} -> (
     match hidden, https with
@@ -1383,16 +1381,20 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
      )
     )
 
-(* [route] for a GET request *)
-let route_get uri =
-  let i_subpath, i_get_params = path_and_args_of_uri uri in
-  route
-    { Route.i_sess_info = Request_info.get_sess_info ()
-    ; i_subpath
-    ; i_meth = `Get
-    ; i_get_params
-    ; i_post_params = []
-    }
+(* [route] for a GET request. The URL of the result keeps the fragment. *)
+let route_get full_uri =
+  let i_subpath, i_get_params = path_and_args_of_uri full_uri in
+  let* uri, result =
+    route
+      { Route.i_sess_info = Request_info.get_sess_info ()
+      ; i_subpath
+      ; i_meth = `Get
+      ; i_get_params
+      ; i_post_params = []
+      }
+  in
+  let fragment = snd (Url.split_fragment full_uri) in
+  Lwt.return (add_fragment ?fragment uri, result)
 
 (* The page of the client-side service of this URL *)
 let route_uri full_uri =
@@ -1602,7 +1604,7 @@ let revisit ~visit full_uri state_id =
         set_reload_function f;
         let* result = f () () in
         (* [f] can change the URL *)
-        let uri = get_current_uri () in
+        let uri = add_fragment ?fragment (get_current_uri ()) in
         let* () = handle_result ~replace:true ~uri (Lwt.return result) in
         restore_position (); Lwt.return_unit
     | None, (Some t as template)

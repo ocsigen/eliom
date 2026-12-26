@@ -107,6 +107,15 @@ test("back to a page that replaced another one", async ({ page }) => {
   await title(page, "b");
 });
 
+test("change_page_uri with a fragment", async ({ page }) => {
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#fragment");
+  await title(page, "b");
+  await expect(page).toHaveURL(/\/client\/b#bottom$/);
+  await expect(page.locator("#bottom")).toBeInViewport();
+});
+
 test("back from a page whose load fails", async ({ page }) => {
   await open(page, "/steps");
   await markDocument(page);
