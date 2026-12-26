@@ -23,3 +23,6 @@ attached coservice: ./?__co_eliom_n=8&__eliom__=co
 external service: http://example.org/e?s=e
 preapplied: a/b?s=pre&n=1
 encoded string: a+b%2Bc%2F%C3%A9%25
+set of options: []
+set of options: [4 22]
+set of options: [none 4 5]
