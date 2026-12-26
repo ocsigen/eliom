@@ -6,6 +6,8 @@
   names of the parameters have restrictions (see Parameter.list).
 * Client: same fix for sets, in the parameters of a form sent to a client-side
   service.
+* Server: decoding thousands of parameters is much faster. The cost was
+  quadratic: one request could keep the server busy for seconds.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,

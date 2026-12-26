@@ -23,7 +23,6 @@ open Lib
 let section = Logs.Src.create "eliom:parameter"
 
 type params = (string * Mod_parameters.param) list
-type params' = (string * string) list
 
 type +'a param_name = string
 (** Type of names in a form *)
@@ -599,24 +598,94 @@ type anon_params_type = int
 let anonymise_params_type (t : ('a, 'b, 'c) params_type) : anon_params_type =
   Hashtbl.hash_param 1000 1000 t
 
-type files = (string * file_info) list
+(* The parameters, or the files, of a request that are still to be decoded.
+   Persistent: decoding can go back to a previous state. *)
+module Remaining : sig
+  type 'a t
+
+  val empty : 'a t
+  val is_empty : 'a t -> bool
+  val of_list : (string * 'a) list -> 'a t
+
+  val to_list : 'a t -> (string * 'a) list
+  (** In the order of the request *)
+
+  val take : string -> 'a t -> 'a * 'a t
+  (** The first value with this name, and the others.
+      @raise Not_found if there is none *)
+
+  val same : 'a t -> 'a t -> bool
+  (** Whether nothing was taken between two states of the same request *)
+
+  val names : prefix:string -> 'a t -> string Seq.t
+  (** The names that start with [prefix], without duplicates *)
+end = struct
+  (* The values of each name (at least one), in the order of the request. The
+     rank of a value is the number of parameters after it in the request. *)
+  type 'a t =
+    {values : ((int * 'a) * (int * 'a) list) String.Table.t; length : int}
+
+  let empty = {values = String.Table.empty; length = 0}
+  let is_empty t = t.length = 0
+
+  let of_list l =
+    let add t (name, v) =
+      let first = t.length, v in
+      let add_first = function
+        | None -> Some (first, [])
+        | Some (next, others) -> Some (first, next :: others)
+      in
+      { values = String.Table.update name add_first t.values
+      ; length = t.length + 1
+      }
+    in
+    List.fold_left add empty (List.rev l)
+
+  let to_list t =
+    let add name (first, others) acc =
+      List.fold_left
+        (fun acc (rank, v) -> (rank, (name, v)) :: acc)
+        acc (first :: others)
+    in
+    String.Table.fold add t.values []
+    |> List.sort (fun (r1, _) (r2, _) -> Stdlib.Int.compare r1 r2)
+    |> List.rev_map snd
+
+  let take name t =
+    let (_, v), others = String.Table.find name t.values in
+    let values =
+      match others with
+      | [] -> String.Table.remove name t.values
+      | next :: others -> String.Table.add name (next, others) t.values
+    in
+    v, {values; length = t.length - 1}
+
+  (* Parameters are only removed: the length is enough *)
+  let same t1 t2 = t1.length = t2.length
+
+  let names ~prefix t =
+    String.Table.to_seq_from prefix t.values
+    |> Seq.map fst
+    |> Seq.take_while (String.starts_with ~prefix)
+end
 
 type +'a res_reconstr_param =
-  | Res_ of 'a * params' * files
-  | Errors_ of ((string * string * exn) list * params' * files)
+  | Res_ of 'a * string Remaining.t * file_info Remaining.t
+  | Errors_ of
+      ((string * string * exn) list * string Remaining.t * file_info Remaining.t)
 
-let end_of_list lp pref =
-  let f (a, _) =
-    try String.(sub a 0 (length pref)) = pref with Invalid_argument _ -> false
-  in
-  not (List.exists f lp)
+let same_state (params1, files1) (params2, files2) =
+  Remaining.same params1 params2 && Remaining.same files1 files2
+
+let end_of_list lp pref = Seq.is_empty (Remaining.names ~prefix:pref lp)
 
 (* An element without parameter (a box not checked) is known only from the index
    of the next one, which the client chooses: their number must be limited. *)
 let max_absent_elements = 10_000
 
-(* The index of the list element that parameter [name] belongs to: the first
-   "[digits]" after [pref] that ends the name or is followed by a dot. *)
+(* The index of the list element that parameter [name], which starts with [pref],
+   belongs to: the first "[digits]" after [pref] that ends the name or is
+   followed by a dot. *)
 let list_index name ~pref =
   let length = String.length name in
   let rec end_of_digits i =
@@ -637,15 +706,15 @@ let list_index name ~pref =
         then int_of_string_opt (String.sub name start (stop - start))
         else find stop
   in
-  if String.starts_with ~prefix:pref name
-  then find (String.length pref)
-  else None
+  find (String.length pref)
 
 module Int_set = Set.Make (Stdlib.Int)
 
 let list_indexes params files ~pref =
-  let indexes l = List.filter_map (fun (name, _) -> list_index name ~pref) l in
-  Int_set.of_list (indexes params @ indexes files)
+  let indexes l =
+    Remaining.names ~prefix:pref l |> Seq.filter_map (list_index ~pref)
+  in
+  Int_set.of_seq (Seq.append (indexes params) (indexes files))
 
 (* The end of a path taken as a whole (all_suffix...): the segments are split
    again on the slashes they contain after decoding, and the ".." segments are
@@ -754,8 +823,8 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
   in
   let rec aux_list : type a c.
          (a, 'b, c) params_type
-      -> params'
-      -> files
+      -> string Remaining.t
+      -> file_info Remaining.t
       -> string
       -> string
       -> string
@@ -774,18 +843,17 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
       then Res_ ([], lp, fl)
       else
         match element i lp fl with
-        | Res_ (absent, lp2, fl2) when lp2 == lp && fl2 == fl -> (
+        | Res_ (absent, lp2, fl2) when same_state (lp, fl) (lp2, fl2) -> (
           match
             Int_set.find_first_opt (fun j -> j > i) (Lazy.force indexes)
           with
           | None -> Res_ ([], lp, fl)
           | Some j -> (
             match element j lp fl with
-            | Res_ (_, lp2, fl2) when lp2 == lp && fl2 == fl ->
-                (* Trying all the indexes would be quadratic *)
+            | Res_ (_, lp2, fl2) when same_state (lp, fl) (lp2, fl2) ->
+                (* A parameter that no element takes ends the list *)
                 Res_ ([], lp, fl)
             | res ->
-                (* At once: looking for each absent element is linear *)
                 take_absent (j - i);
                 add (List.init (j - i) (fun _ -> absent)) (next j res)
           )
@@ -798,8 +866,8 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
     loop_list 0 params files
   and aux : type a c.
          (a, 'b, c) params_type
-      -> params'
-      -> files
+      -> string Remaining.t
+      -> file_info Remaining.t
       -> string
       -> string
       -> a res_reconstr_param =
@@ -852,16 +920,16 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
         let rec aux_set params files =
           try
             match aux t params files pref suff with
-            | Res_ (_, ll, ff) when ll == params && ff == files ->
-                (* An absent element, such as an option: stop. Physical equality,
-                   as a structural one would be quadratic. *)
+            | Res_ (_, ll, ff) when same_state (params, files) (ll, ff) ->
+                (* An absent element, such as an option: stop *)
                 Res_ ([], params, files)
             | Res_ (vv, ll, ff) -> (
               match aux_set ll ff with
               | Res_ (vv2, ll2, ff2) -> Res_ (vv :: vv2, ll2, ff2)
               | err -> err
             )
-            | Errors_ (_errs, ll, ff) when ll == params && ff == files ->
+            | Errors_ (_errs, ll, ff) when same_state (params, files) (ll, ff)
+              ->
                 Res_ ([], params, files)
             | Errors_ (errs, ll, ff) -> (
               match aux_set ll ff with
@@ -878,11 +946,11 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
       try
         match aux t1 params files pref suff with
         | Res_ (v1, l1, files1) ->
-            if l1 = params
+            if Remaining.same l1 params
             then
               try
                 match aux t2 params files pref suff with
-                | Res_ (v2, l2, files2) when l2 <> params ->
+                | Res_ (v2, l2, files2) when not (Remaining.same l2 params) ->
                     Res_ (Inj2 v2, l2, files2)
                 | _ -> Res_ (Inj1 v1, l1, files1)
               with Not_found -> Res_ (Inj1 v1, l1, files1)
@@ -896,35 +964,35 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
     )
     | TAtom (name, TBool) -> (
       try
-        let _, l = List.assoc_remove (pref ^ name ^ suff) params in
+        let _, l = Remaining.take (pref ^ name ^ suff) params in
         Res_ (true, l, files)
       with Not_found -> Res_ (false, params, files)
     )
     | TAtom (name, a) -> (
-        let v, l = List.assoc_remove (pref ^ name ^ suff) params in
+        let v, l = Remaining.take (pref ^ name ^ suff) params in
         try Res_ (atom_of_string a v, l, files)
         with e -> Errors_ ([pref ^ name ^ suff, v, e], l, files)
       )
     | TFile name -> (
       try
-        let v, f = List.assoc_remove (pref ^ name ^ suff) files in
+        let v, f = Remaining.take (pref ^ name ^ suff) files in
         Res_ (v, params, f)
-      with e -> Errors_ ([pref ^ name ^ suff, "", e], [], files)
+      with e -> Errors_ ([pref ^ name ^ suff, "", e], Remaining.empty, files)
     )
     | TCoord name -> (
         let r1 =
-          let v, l = List.assoc_remove (pref ^ name ^ suff ^ ".x") params in
+          let v, l = Remaining.take (pref ^ name ^ suff ^ ".x") params in
           try Res_ (int_of_string v, l, files)
           with e -> Errors_ ([pref ^ name ^ suff ^ ".x", v, e], l, files)
         in
         match r1 with
         | Res_ (x1, l1, f) -> (
-            let v, l = List.assoc_remove (pref ^ name ^ suff ^ ".y") l1 in
+            let v, l = Remaining.take (pref ^ name ^ suff ^ ".y") l1 in
             try Res_ ({abscissa = x1; ordinate = int_of_string v}, l, f)
             with e -> Errors_ ([pref ^ name ^ suff ^ ".y", v, e], l, f)
           )
         | Errors_ (errs, l1, f) -> (
-            let v, l = List.assoc_remove (pref ^ name ^ suff ^ ".y") l1 in
+            let v, l = Remaining.take (pref ^ name ^ suff ^ ".y") l1 in
             try
               ignore (int_of_string v);
               Errors_ (errs, l, f)
@@ -932,7 +1000,7 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
           )
       )
     | TUserType (name, tao) -> (
-        let v, l = List.assoc_remove (pref ^ name ^ suff) params in
+        let v, l = Remaining.take (pref ^ name ^ suff) params in
         try Res_ (Common.To_and_of_shared.of_string tao v, l, files)
         with e -> Errors_ ([pref ^ name ^ suff, v, e], l, files)
       )
@@ -945,14 +1013,14 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
       | a -> a
     )
     | TUnit -> Res_ ((), params, files)
-    | TAny -> Res_ (params, [], files)
+    | TAny -> Res_ (Remaining.to_list params, Remaining.empty, files)
     | TConst _ -> Res_ ((), params, files)
     | TESuffix n ->
-        let v, l = List.assoc_remove n params in
+        let v, l = Remaining.take n params in
         (* cannot have prefix or suffix *)
         Res_ (split_suffix (Url.split_path v), l, files)
     | TESuffixs n ->
-        let v, l = List.assoc_remove n params in
+        let v, l = Remaining.take n params in
         (* cannot have prefix or suffix *)
         Res_
           ( Url.string_of_url_path ~encode:false
@@ -961,7 +1029,7 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
           , files
           )
     | TESuffixu (n, tao) -> (
-        let v, l = List.assoc_remove n params in
+        let v, l = Remaining.take n params in
         (* cannot have prefix or suffix *)
         let v =
           Url.string_of_url_path ~encode:false (split_suffix (Url.split_path v))
@@ -983,7 +1051,7 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
     )
     | TJson (name, Some typ) -> (
         let n = pref ^ name ^ suff in
-        let v, l = List.assoc_remove n params in
+        let v, l = Remaining.take n params in
         try Res_ (of_json ~typ v, l, files)
         with Failure _ as e -> Errors_ ([n, v, e], l, files)
       )
@@ -992,27 +1060,31 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
     | TRaw_post_data -> raise Common.Eliom_Wrong_parameter
   in
   try
-    match aux typ params files "" "" with
+    match
+      aux typ (Remaining.of_list params) (Remaining.of_list files) "" ""
+    with
     | Res_ (v, l, files) ->
-        if (l, files) = ([], [])
+        if Remaining.is_empty l && Remaining.is_empty files
         then v
         else (
-          if l <> []
+          if not (Remaining.is_empty l)
           then
             Logs.debug ~src:section (fun fmt ->
                 fmt "Eliom_Wrong_parameter: params non-empty (ERROR): %s"
-                  (String.concat ", " (List.map (fun (x, k) -> x ^ "=" ^ k) l))
+                  (String.concat ", "
+                     (List.map (fun (x, k) -> x ^ "=" ^ k) (Remaining.to_list l))
+                  )
             );
-          if files <> []
+          if not (Remaining.is_empty files)
           then
             Logs.debug ~src:section (fun fmt ->
                 fmt "Eliom_Wrong_parameter: files non-empty (ERROR): %s"
-                  (String.concat ", " (List.map (fun (x, _) -> x) files))
+                  (String.concat ", " (List.map fst (Remaining.to_list files)))
             );
           raise Common.Eliom_Wrong_parameter
         )
     | Errors_ (errs, l, files) ->
-        if (l, files) = ([], [])
+        if Remaining.is_empty l && Remaining.is_empty files
         then
           raise
             (Common.Eliom_Typing_Error (List.map (fun (v, _, e) -> v, e) errs))
