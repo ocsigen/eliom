@@ -36,6 +36,8 @@
    example) becomes Dead.
 ** For a page sent by the server, Page_status.oninactive runs on the previous
    page before the onload functions of the new one, and not after.
+* Client: change_page_uri keeps the fragment of the URL, and the pages generated
+  by the client are scrolled to the fragment of their URL.
 * Client: links to a fragment work if its name contains accents or spaces. A
   new page without this element is displayed from its top.
 * Client: Comet does not stop anymore after an error in an onload function,

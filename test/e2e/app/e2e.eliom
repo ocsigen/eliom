@@ -608,7 +608,14 @@ let client_page name =
               ; button "push" [%client fun () -> push := true]
               ; button "ask"
                   [%client
-                    fun () -> Eliom.Client.onbeforeunload (fun () -> Some "Leave?")] ]
+                    fun () -> Eliom.Client.onbeforeunload (fun () -> Some "Leave?")]
+              ; button "fragment"
+                  [%client
+                    fun () ->
+                      Lwt.async (fun () ->
+                        Eliom.Client.change_page_uri
+                          (Eliom.Eliom_uri.make_string_uri ~absolute:true
+                             ~service:~%client_b ~fragment:"bottom" ()))] ]
           ; Form.post_form ~service:client_save
               (fun text ->
                 [ Form.input ~input_type:`Text ~name:text ~value:"saved" Form.string
