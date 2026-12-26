@@ -1367,7 +1367,8 @@ and reload_without_na_params ~replace ~uri ~fallback =
   reload_path ~replace ~fallback path args
 
 (* Function used in "onclick" event handler of <a>.  *)
-let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
+let change_page_uri_a
+    ?(replace = false) ?visit ?cookies_info ?tmpl ?(get_params = []) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   with_progress_cursor
     (let uri, fragment = Url.split_fragment full_uri in
@@ -1384,14 +1385,14 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
                ((Request.nl_template_string, t) :: get_params)
                Request.string_result
            in
-           set_template_content ~replace:false ~uri ?fragment content
+           set_template_content ~replace ~uri ?fragment content
        | _ ->
-           with_new_page ~replace:false () @@ fun () ->
+           with_new_page ?visit ~replace () @@ fun () ->
            let* uri, content =
              Request.http_get ~expecting_process_page:true ?cookies_info uri
                get_params Request.xml_result
            in
-           set_content ~replace:false ~uri ?fragment content
+           set_content ~replace ~uri ?fragment content
      )
      else
        with_active_page (fun () ->
@@ -1454,9 +1455,11 @@ let standalone_start ~default =
 
 let change_page_uri ?(replace = false) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
+  (* The same one for both tries: the user can go elsewhere in between *)
+  let visit = if replace then Some (visit_to_replace ()) else None in
   Lwt.catch
     (fun () ->
-      with_new_page ~replace () @@ fun () ->
+      with_new_page ?visit ~replace () @@ fun () ->
       let* uri, result = route_uri full_uri in
       handle_result ~replace ~uri (Lwt.return result)
     )
@@ -1467,12 +1470,19 @@ let change_page_uri ?(replace = false) full_uri =
           (Printf.sprintf "Change page uri: can't find service for %s (%s)"
              full_uri (Printexc.to_string exn)
           )
-      else (
-        Logs.debug ~src:section (fun fmt ->
-            fmt "Change page uri: resort to server"
-        );
-        change_page_uri_a full_uri
-      )
+      else
+        match visit with
+        | Some visit when not (is_current visit) ->
+            Logs.debug ~src:section (fun fmt ->
+                fmt "Change page uri: the user went elsewhere (%s)"
+                  (Printexc.to_string exn)
+            );
+            Lwt.return_unit
+        | _ ->
+            Logs.debug ~src:section (fun fmt ->
+                fmt "Change page uri: resort to server"
+            );
+            change_page_uri_a ~replace ?visit full_uri
     )
 
 (* Functions used in "onsubmit" event handler of <form>.  *)

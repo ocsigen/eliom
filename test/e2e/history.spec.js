@@ -121,6 +121,22 @@ test("back to a page that replaced another one", async ({ page }) => {
   await title(page, "b");
 });
 
+test("back to a page of the server that replaced another one", async ({
+  page,
+}) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#replace-uri");
+  await title(page, "two");
+  await expect(page).toHaveURL(/\/two$/);
+  await page.goBack();
+  await title(page, "b");
+  await page.goForward();
+  await title(page, "two");
+});
+
 test("change_page_uri with a fragment", async ({ page }) => {
   await open(page, "/client/a");
   await markDocument(page);
@@ -558,4 +574,25 @@ test("a page asks for itself after the user has left it", async ({ page }) => {
   await answer(page);
   await title(page, "again");
   await expect(page).toHaveURL(/\/again#title$/);
+});
+
+test("back, before the server generates the replacement", async ({ page }) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#replace-late");
+  await page.goBack();
+  await title(page, "b");
+  let requests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/client/late")) requests++;
+  });
+  await answer(page);
+  await page.waitForTimeout(200);
+  expect(requests).toBe(0);
+  await title(page, "b");
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await page.goForward();
+  await title(page, "a");
 });

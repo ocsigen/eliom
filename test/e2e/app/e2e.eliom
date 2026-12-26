@@ -547,7 +547,8 @@ let () =
    pages that redirect once they have been displayed: to b (once), and to the
    slow one (moved), a page that then fails (failing), and a page
    that opens something and changes its URL after a while (later), or that keeps
-   its DOM after a while (keep) *)
+   its DOM after a while (keep), and a page that fails after a while, so that
+   the server generates it (late) *)
 
 let client_a = get ["client"; "a"]
 let client_b = get ["client"; "b"]
@@ -557,6 +558,7 @@ let client_moved = get ["client"; "moved"]
 let client_failing = get ["client"; "failing"]
 let client_later = get ["client"; "later"]
 let client_keep = get ["client"; "keep"]
+let client_late = get ["client"; "late"]
 
 let client_save =
   Eliom.Service.create_attached_post ~fallback:client_b
@@ -569,6 +571,7 @@ let client_action =
 
 [%%client.start]
 
+let two = ~%two
 let client_a = ~%client_a
 let client_b = ~%client_b
 let client_once = ~%client_once
@@ -577,6 +580,7 @@ let client_moved = ~%client_moved
 let client_failing = ~%client_failing
 let client_later = ~%client_later
 let client_keep = ~%client_keep
+let client_late = ~%client_late
 let client_save = ~%client_save
 let client_action = ~%client_action
 let left = ref false
@@ -627,6 +631,15 @@ let client_page name =
           Lwt.async (fun () ->
             Eliom.Client.change_page ~replace:true ~service:~%service () ())]
   in
+  let replace_uri id service =
+    button id
+      [%client
+        fun () ->
+          Lwt.async (fun () ->
+            Eliom.Client.change_page_uri ~replace:true
+              (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:~%service
+                 ()))]
+  in
   Lwt.return
     (html
        (head (title (txt name)) [])
@@ -642,6 +655,8 @@ let client_page name =
               ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
               ; a ~a:[a_id "to-keep"] ~service:client_keep [txt "keep"] ()
               ; replace "replace" client_b
+              ; replace_uri "replace-uri" two
+              ; replace_uri "replace-late" client_late
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
               ; button "action"
@@ -705,6 +720,7 @@ let () =
   App.register ~service:client_failing (fun () () -> client_page "failing");
   App.register ~service:client_later (fun () () -> later_page ());
   App.register ~service:client_keep (fun () () -> client_page "keep");
+  App.register ~service:client_late (fun () () -> client_page "late");
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
@@ -752,6 +768,13 @@ let () =
       Eliom.Client.push_history_dom ();
       Lwt.return_unit);
     client_page "keep")
+
+(* Fails after a while: the server generates the page *)
+let () =
+  App.register ~service:client_late (fun () () ->
+    let open Lwt.Syntax in
+    let* _ = answer () in
+    failwith "on purpose")
 
 (* The first time only, a page *)
 let () =

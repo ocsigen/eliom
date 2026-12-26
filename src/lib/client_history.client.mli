@@ -130,9 +130,12 @@ val with_new_page :
   -> 'a Lwt.t
 (** [with_new_page ~replace () f] runs [f] in the context of a new page,
     which [get_this_page] returns. If [f] does not display it, the page is then
-    [Dead]. [visit] is for a page generated after a popstate event. With
-    [~replace:true], [visit] is ignored: the new page is for the current entry
-    of the browser's history. *)
+    [Dead]. [visit] is for a page generated after a popstate event, or
+    for another try of the same replacement. By default, [~replace:true] is for
+    [visit_to_replace ()]. *)
+
+val visit_to_replace : unit -> visit
+(** The visit of a page that replaces the current one *)
 
 val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
 (** Runs a function that displays [get_this_page ()], unless its visit is not
