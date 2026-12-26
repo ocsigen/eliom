@@ -8,22 +8,6 @@ open Lwt.Syntax
 
 let sleep = Lwt_unix.sleep
 
-(* [wait_for msg ok b url] waits until the answer of [url] satisfies [ok],
-   for at most 10 s: the expiration dates are computed again in the
-   background. *)
-let wait_for msg ok b url =
-  let rec loop n =
-    let* body = text b url in
-    if ok body
-    then Lwt.return_unit
-    else if n = 0
-    then Alcotest.failf "%s: %s" msg body
-    else
-      let* () = sleep 0.1 in
-      loop (n - 1)
-  in
-  loop 100
-
 (* [case server name f] is a test that runs [f browser admin], where
    [browser ()] is a new browser and [admin], which opens no session, counts
    and collects the states. *)

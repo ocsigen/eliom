@@ -68,6 +68,8 @@ let () =
       text v
     )
 
+let () = register_persistent_expiry ()
+
 (* A coservice of the session, whose URL is the answer of /coservice *)
 
 let fallback = get ["fallback"] P.unit
