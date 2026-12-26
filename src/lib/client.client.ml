@@ -1530,145 +1530,138 @@ let revisit full_uri state_id =
     ; target_id = Some target_id
     }
   in
-  let tmpl = state.template in
+  let uri, fragment = Url.split_fragment full_uri in
+  let restore_from_cache () =
+    Logs.debug ~src:section_page (fun fmt ->
+        fmt "revisit: the page is in the cache"
+    );
+    let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+    restore_history_dom target_id;
+    set_current_uri uri;
+    let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
+    scroll_to_fragment ~offset:state.position fragment;
+    (* Wait for the dom to be repainted before scrolling *)
+    let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
+    scroll_to_fragment ~offset:state.position fragment;
+    (* When we use iPhone, we need to wait for one more
+       [request_animation_frame] before scrolling. The function
+       [scroll_to_fragment] is called twice. In other words, we want to call
+       [scroll_to_fragment] as early as possible so that the scroll position
+       will not jump after the second [request_animation_frame] if the dom has
+       already be painted after the first one. *)
+    Lwt.return_unit
+  in
+  let generate () =
+    let session_changed = state_id.session_id <> session_id in
+    let old_page =
+      if session_changed then None else History.find_by_state_index target_id
+    in
+    let reload_function =
+      Option.bind old_page (fun page -> page.reload_function)
+    in
+    match reload_function, state.template with
+    | Some f, _ ->
+        Logs.debug ~src:section_page (fun fmt ->
+            fmt "revisit: generate the page again"
+        );
+        current_reload_function := reload_function;
+        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        with_new_page ~state_id ?old_page ~replace:false () @@ fun () ->
+        set_current_uri uri;
+        History.replace (get_this_page ());
+        let* () =
+          let* result = f () () in
+          match result with
+          | Service.Dom d -> set_content_local d
+          | r ->
+              handle_result ~uri:(get_current_uri ()) ~replace:true
+                (Lwt.return r)
+        in
+        scroll_to_fragment ~offset:state.position fragment;
+        Lwt.return_unit
+    | None, (Some t as template)
+      when template = Request_info.get_request_template () ->
+        Logs.debug ~src:section_page (fun fmt ->
+            fmt "revisit: ask the server for the content of the template"
+        );
+        set_current_uri uri;
+        let* uri, content =
+          Request.http_get uri
+            [Request.nl_template_string, t]
+            Request.string_result
+        in
+        let* () = set_template_content content ~replace:true ~uri in
+        scroll_to_fragment ~offset:state.position fragment;
+        Lwt.return_unit
+    | None, _ when is_client_app () ->
+        Logs.debug ~src:section_page (fun fmt ->
+            fmt "revisit: generate the page from its URL"
+        );
+        set_current_uri uri;
+        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        with_new_page
+          ?state_id:(if session_changed then None else Some state_id)
+          ~replace:false ()
+        @@ fun () ->
+        current_reload_function := None;
+        set_current_uri uri;
+        History.replace (get_this_page ());
+        let i_subpath, i_get_params = path_and_args_of_uri uri in
+        let* _, result =
+          Lwt.catch
+            (fun () ->
+              route
+                { Route.i_sess_info = Request_info.get_sess_info ()
+                ; i_subpath
+                ; i_meth = `Get
+                ; i_get_params
+                ; i_post_params = []
+                }
+            )
+            (function
+              | Common.Eliom_404 | Common.Eliom_Wrong_parameter ->
+                  failwith
+                    (Printf.sprintf
+                       "revisit: could not generate page client-side (%s)"
+                       full_uri
+                    )
+              | exn -> Lwt.reraise exn
+              )
+        in
+        let* () =
+          handle_result ~replace:true ~uri:full_uri (Lwt.return result)
+        in
+        scroll_to_fragment ~offset:state.position fragment;
+        Lwt.return_unit
+    | None, _ ->
+        Logs.debug ~src:section_page (fun fmt ->
+            fmt "revisit: ask the server for the page"
+        );
+        set_current_uri uri;
+        with_new_page
+          ?state_id:(if session_changed then None else Some state_id)
+          ~replace:false ()
+        @@ fun () ->
+        let* uri, content =
+          Request.http_get ~expecting_process_page:true uri []
+            Request.xml_result
+        in
+        set_content ~uri ~replace:true ~offset:state.position ?fragment content
+  in
   Lwt.async @@ fun () ->
   with_progress_cursor
-  @@
-  let uri, fragment = Url.split_fragment full_uri in
-  if uri = get_current_uri ()
-  then (
-    Logs.debug ~src:section_page (fun fmt ->
-        fmt "revisit: uri = get_current_uri"
-    );
-    !active_page.page_id <- state_id;
-    scroll_to_fragment ~offset:state.position fragment;
-    Lwt.return_unit
-  )
-  else
-    try
-      (* serve cached page from the from history_doms *)
-      Logs.debug ~src:section_page (fun fmt ->
-          fmt "revisit: uri != get_current_uri"
-      );
-      if not (is_in_cache state_id) then raise Not_found;
-      let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
-      restore_history_dom target_id;
-      set_current_uri uri;
-      let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-      scroll_to_fragment ~offset:state.position fragment;
-      (* Wait for the dom to be repainted before scrolling *)
-      let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-      scroll_to_fragment ~offset:state.position fragment;
-      (* When we use iPhone, we need to wait for one more
-                   [request_animation_frame] before scrolling.The
-                   function [scroll_to_fragment] is called twice. In
-                   other words, we want to call [scroll_to_fragment]
-                   as early as possible so that the scroll position
-                   will not jump after the second [request_animation_frame]
-                   if the dom has already be painted after the first one. *)
-      Lwt.return_unit
-    with Not_found -> (
-      let session_changed = state_id.session_id <> session_id in
-      try
-        (* same session *)
-        if session_changed then raise Not_found;
+    ( if uri = get_current_uri ()
+      then (
         Logs.debug ~src:section_page (fun fmt ->
-            fmt "revisit: session has not changed"
+            fmt "revisit: uri = get_current_uri"
         );
-        let old_page = History.find_by_state_index state_id.state_index in
-        let rf = Option.bind old_page @@ fun {reload_function = rf; _} -> rf in
-        match rf with
-        | None -> raise Not_found
-        | Some f ->
-            current_reload_function := rf;
-            let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
-            with_new_page ~state_id ?old_page ~replace:false () @@ fun () ->
-            set_current_uri uri;
-            History.replace (get_this_page ());
-            let* () =
-              let* result = f () () in
-              match result with
-              | Service.Dom d -> set_content_local d
-              | r ->
-                  handle_result ~uri:(get_current_uri ()) ~replace:true
-                    (Lwt.return r)
-            in
-            scroll_to_fragment ~offset:state.position fragment;
-            Lwt.return_unit
-      with Not_found -> (
-        (* different session ID *)
-        set_current_uri uri;
-        match tmpl with
-        | Some t when tmpl = Request_info.get_request_template () ->
-            Logs.debug ~src:section_page (fun fmt ->
-                fmt
-                  "revisit: template is Some and equals to get_request_template"
-            );
-            let* uri, content =
-              Request.http_get uri
-                [Request.nl_template_string, t]
-                Request.string_result
-            in
-            let* () = set_template_content content ~replace:true ~uri in
-            scroll_to_fragment ~offset:state.position fragment;
-            Lwt.return_unit
-        | _ when is_client_app () ->
-            Logs.debug ~src:section_page (fun fmt ->
-                fmt "revisit: generate the page from its URL"
-            );
-            let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
-            with_new_page
-              ?state_id:(if session_changed then None else Some state_id)
-              ~replace:false ()
-            @@ fun () ->
-            current_reload_function := None;
-            set_current_uri uri;
-            History.replace (get_this_page ());
-            let i_subpath, i_get_params = path_and_args_of_uri uri in
-            let* _, result =
-              Lwt.catch
-                (fun () ->
-                  route
-                    { Route.i_sess_info = Request_info.get_sess_info ()
-                    ; i_subpath
-                    ; i_meth = `Get
-                    ; i_get_params
-                    ; i_post_params = []
-                    }
-                )
-                (function
-                  | Common.Eliom_404 | Common.Eliom_Wrong_parameter ->
-                      failwith
-                        (Printf.sprintf
-                           "revisit: could not generate page client-side (%s)"
-                           full_uri
-                        )
-                  | exn -> Lwt.reraise exn
-                  )
-            in
-            let* () =
-              handle_result ~replace:true ~uri:full_uri (Lwt.return result)
-            in
-            scroll_to_fragment ~offset:state.position fragment;
-            Lwt.return_unit
-        | _ ->
-            Logs.debug ~src:section_page (fun fmt ->
-                fmt "revisit: template is anything else"
-            );
-            with_new_page
-              ?state_id:(if session_changed then None else Some state_id)
-              ~replace:false ()
-            @@ fun () ->
-            let* uri, content =
-              Request.http_get ~expecting_process_page:true uri []
-                Request.xml_result
-            in
-            let* () =
-              set_content ~uri ~replace:true ~offset:state.position ?fragment
-                content
-            in
-            Lwt.return_unit
+        !active_page.page_id <- state_id;
+        scroll_to_fragment ~offset:state.position fragment;
+        Lwt.return_unit
       )
+      else if is_in_cache state_id
+      then restore_from_cache ()
+      else generate ()
     )
 
 let revisit_wrapper full_uri state_id =
