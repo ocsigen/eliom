@@ -570,6 +570,9 @@ let client_failing = get ["client"; "failing"]
 let client_later = get ["client"; "later"]
 let client_keep = get ["client"; "keep"]
 
+(* A page of the server that asks to be displayed again after a while *)
+let again = get ["again"]
+
 let client_save =
   Eliom.Service.create_attached_post ~fallback:client_b
     ~post_params:(Eliom.Parameter.string "text") ()
@@ -590,6 +593,7 @@ let client_moved = ~%client_moved
 let client_failing = ~%client_failing
 let client_later = ~%client_later
 let client_keep = ~%client_keep
+let again = ~%again
 let client_save = ~%client_save
 let client_action = ~%client_action
 let left = ref false
@@ -647,6 +651,7 @@ let client_page name =
               ; a ~a:[a_id "to-failing"] ~service:client_failing [txt "failing"] ()
               ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
               ; a ~a:[a_id "to-keep"] ~service:client_keep [txt "keep"] ()
+              ; a ~a:[a_id "to-again"] ~service:again [txt "again"] ()
               ; replace "replace" client_b
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
@@ -689,6 +694,17 @@ let later_page () =
 [%%server.start]
 
 let () =
+  App.register ~service:again (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Lwt.async (fun () ->
+          let open Lwt.Syntax in
+          let* _ = answer () in
+          Eliom.Client.change_page_uri
+            (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:~%again
+               ~fragment:"title" ()))]
+    in
+    page "again" []);
   App.register ~service:client_a (fun () () -> client_page "a");
   App.register ~service:client_b (fun () () -> client_page "b");
   App.register ~service:client_once (fun () () -> client_page "once");

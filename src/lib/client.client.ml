@@ -881,7 +881,10 @@ let set_template_content ~replace ~uri ?fragment =
   and cancel () = Lwt.return_unit in
   function
   | None -> Lwt.return_unit
-  | Some content -> run_onunload_wrapper (really_set content) cancel
+  | Some content ->
+      (* It goes into the page displayed, even for a thread of another one *)
+      with_page !active_page @@ fun () ->
+      run_onunload_wrapper (really_set content) cancel
 
 let replace_page ~do_insert_base new_page =
   Config.debug_time "replace_page";
@@ -1382,7 +1385,9 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   with_progress_cursor
     (let uri, fragment = Url.split_fragment full_uri in
-     if uri <> get_current_uri () || fragment = None
+     (* Of the page displayed, even in a thread of another one *)
+     let current_uri = outside_page get_current_uri in
+     if uri <> current_uri || fragment = None
      then (
        if is_client_app ()
        then failwith "Change_page_uri_a called on client app";
@@ -1402,11 +1407,12 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
            in
            set_content ~replace:false ~uri ?fragment content
      )
-     else (
-       change_url_string ~replace:true full_uri;
-       scroll_to_fragment fragment;
-       Lwt.return_unit
-     )
+     else
+       outside_page (fun () ->
+           change_url_string ~replace:true full_uri;
+           scroll_to_fragment fragment;
+           Lwt.return_unit
+       )
     )
 
 (* [route] for a GET request. The URL of the result keeps the fragment. *)

@@ -584,3 +584,15 @@ test("a page that keeps its DOM too late", async ({ page }) => {
   await page.goBack();
   await title(page, "keep");
 });
+
+test("a page asks for itself after the user has left it", async ({ page }) => {
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-again");
+  await title(page, "again");
+  await page.click("#to-main");
+  await title(page, "main");
+  await answer(page);
+  await title(page, "again");
+  await expect(page).toHaveURL(/\/again#title$/);
+});
