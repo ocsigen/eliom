@@ -48,18 +48,20 @@ let get_ri () =
 
 let get_sess_info () = (get_ri ()).si
 
-let set_session_info ~uri si f =
-  let path = Url.path_of_url_string (if uri = "./" then "" else uri) in
+let set_default_ri path si =
   let ri = Some {path; si} in
   default_ri := ri;
-  Lwt.with_value ri_key ri f
+  ri
+
+let set_session_info ~path si f =
+  Lwt.with_value ri_key (set_default_ri path si) f
 
 let matches_regexp name re = Re.execp re name
 
 let matches_regexps regexps (name, _) =
   List.exists (matches_regexp name) regexps
 
-let update_session_info ~path ~all_get_params ~all_post_params cont =
+let set_params ~all_get_params ~all_post_params si =
   let ignored_get, all_get_params =
     List.partition (matches_regexps !Process.ignored_get_params) all_get_params
   in
@@ -75,31 +77,29 @@ let update_session_info ~path ~all_get_params ~all_post_params cont =
   in
   let all_get_but_na_nl = lazy (Common.remove_na_prefix_params all_get_but_nl)
   and na_get_params = lazy (Common.filter_na_get_params all_get_but_nl) in
-  let {si; _} = get_ri () in
-  let si =
-    { si with
-      Common.si_other_get_params = []
-    ; si_all_get_params = all_get_params
-    ; si_na_get_params = na_get_params
-    ; si_nl_get_params = nl_get_params
-    ; si_nl_post_params = Lib.String.Table.empty
-    ; si_all_post_params = all_post_params
-    ; si_all_get_but_nl = all_get_but_nl
-    ; si_all_get_but_na_nl = all_get_but_na_nl
-    ; si_ignored_get_params = ignored_get
-    ; si_ignored_post_params = ignored_post
-    }
-  in
-  let ri = Some {path; si} in
-  default_ri := ri;
-  Lwt.with_value ri_key ri cont
+  { si with
+    Common.si_other_get_params = []
+  ; si_all_get_params = all_get_params
+  ; si_na_get_params = na_get_params
+  ; si_nl_get_params = nl_get_params
+  ; si_nl_post_params = Lib.String.Table.empty
+  ; si_all_post_params = all_post_params
+  ; si_all_get_but_nl = all_get_but_nl
+  ; si_all_get_but_na_nl = all_get_but_na_nl
+  ; si_ignored_get_params = ignored_get
+  ; si_ignored_post_params = ignored_post
+  }
+
+let update_session_info ~path ~all_get_params ~all_post_params cont =
+  let si = set_params ~all_get_params ~all_post_params (get_sess_info ()) in
+  Lwt.with_value ri_key (set_default_ri path si) cont
 
 let get_original_full_path_sp _sp =
   (* returns current path, not the one when application started *)
   (get_ri ()).path
 
 let get_original_full_path_string () =
-  String.concat "/" (get_original_full_path_sp sp)
+  Url.string_of_url_path ~encode:true (get_original_full_path_sp sp)
 
 let get_original_full_path_string_sp = get_original_full_path_string
 let get_nl_get_params () = (get_sess_info ()).Common.si_nl_get_params
@@ -182,6 +182,13 @@ let default_request_data =
       }
   }
 
+let init_session_info ~path ~all_get_params =
+  let si =
+    set_params ~all_get_params ~all_post_params:None
+      default_request_data.ejs_sess_info
+  in
+  ignore (set_default_ri path si)
+
 let get_request_data () =
   let eliom_request_data = Js.Unsafe.global##.___eliom_request_data_ in
   Js.Optdef.case eliom_request_data
@@ -192,7 +199,7 @@ exception No_raw_post_data_on_client
 
 let raw_post_data _ = Lwt.fail No_raw_post_data_on_client
 
-type raw_post_data = unit
+type raw_post_data = (string * string) option
 
 let get_ignored_get_params () = (get_sess_info ()).si_ignored_get_params
 let get_ignored_post_params () = (get_sess_info ()).si_ignored_post_params

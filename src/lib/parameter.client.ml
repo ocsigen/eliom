@@ -20,7 +20,10 @@
 open Js_of_ocaml
 include Parameter_base
 
-type raw_post_data = unit
+type raw_post_data = Request_info.raw_post_data
+
+let raw_post_data_opt : type a c. (a, _, c) params_type -> a -> raw option =
+ fun typ v -> match typ with TRaw_post_data -> Some v | _ -> None
 
 module M : sig
   type 'a t
@@ -85,8 +88,7 @@ and reconstruct_params_form : type a c.
     | None -> Some (false, m)
   )
   | TAtom (name, y) -> reconstruct_atom ~f:(atom_of_string y) m name
-  | TProd (TList _, _) -> failwith "Lists or sets in suffixes must be last"
-  | TProd (TSet _, _) -> failwith "Lists or sets in suffixes must be last"
+  | TProd (TList _, _) -> failwith "A list must be the last parameter"
   | TProd (y1, y2) ->
       let* x1, m = reconstruct_params_form m y1 in
       let* x2, m = reconstruct_params_form m y2 in

@@ -1,0 +1,122 @@
+-- form
+POST http://api.example/items?id=1
+request header Content-type: application/x-www-form-urlencoded
+body "name=a%20b"
+"data"
+-- raw POST data
+POST http://api.example/items?id=1
+request header Content-type: application/json
+body "{\"name\":\"café\"}"
+"data"
+-- PUT
+PUT http://api.example/items?id=1
+request header Content-type: application/json
+body "{\"name\":\"café\"}"
+"data"
+-- DELETE
+DELETE http://api.example/items?id=1
+request header Content-type: application/json
+body "{\"name\":\"café\"}"
+"data"
+-- DELETE without body
+DELETE http://api.example/items?id=1
+"data"
+-- POST without body
+POST http://api.example/items?id=1
+"data"
+-- binary data, without content type
+PUT http://api.example/items?id=1
+body "bytes ff0041"
+"data"
+-- same host, other port
+GET http://eliom-test:3000/api
+"data"
+-- other host
+GET http://api.example/api
+"data"
+-- created
+GET http://api.example/created
+"created"
+-- missing
+GET http://api.example/missing
+failed: 404
+-- no content
+GET http://api.example/empty
+""
+-- headers
+GET http://api.example/api
+request header Authorization: Bearer token
+request header x-lang: fr
+"data"
+-- only the additional header
+GET http://api.example/api
+request header x-lang: en
+"data"
+-- content type
+invalid: The content type of a request is not in ~headers: see raw_post_data
+-- Eliom server
+GET http://eliom-test:8080/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- Eliom server, no content
+GET http://eliom-test:8080/empty
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+response header X-Eliom-Location-Half
+""
+-- headers, redirection
+GET http://eliom-test:8080/moved
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://eliom-test:8080/api
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- headers, redirection to a host that Url does not understand
+GET http://my_app:8080/moved-unknown
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://other_host/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- headers, redirection to another origin
+GET http://eliom-test:8080/moved-away
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://api.example/api
+response header X-Eliom-Set-Process-Cookies
+"data"
+-- headers, redirection to another port
+GET http://eliom-test:8080/moved-port
+request header X-Eliom-Process-Info
+request header Authorization: Bearer token
+request header x-lang: fr
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+response header X-Eliom-Location-Full
+GET http://eliom-test:3000/api
+request header X-Eliom-Process-Info
+request header X-Eliom-Process-Cookies
+response header X-Eliom-Set-Process-Cookies
+"data"

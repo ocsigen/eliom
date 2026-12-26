@@ -131,7 +131,12 @@ end = struct
              | Some i, Some pos ->
                  Printf.sprintf "%s (%s at %s)" name i (Lib.pos_to_string pos)
            in
-           raise_error "Did not find injection %s" name
+           raise_error "Did not find injection %s%s" name
+             ( if !Common.has_server
+               then ""
+               else
+                 " (standalone mode: the page was not sent by an Eliom server)"
+             )
          )
       )
 
@@ -273,8 +278,9 @@ let _ = ignore (Lwt_mutex.lock load_mutex)
 
 (** [with_load_mutex f] takes [load_mutex] and runs [f unlock]. [f] calls
    [unlock] once the page is in place, before running the load callbacks.
-   If [f] fails before that, the mutex is released anyway. *)
+   Otherwise, the mutex is released at the end of [f]. *)
 let with_load_mutex f =
+  let* () = Lwt_mutex.lock load_mutex in
   let locked = ref true in
   let unlock () =
     if !locked
@@ -283,12 +289,7 @@ let with_load_mutex f =
       Lwt_mutex.unlock load_mutex
     )
   in
-  Lwt.catch
-    (fun () ->
-      let* () = Lwt_mutex.lock load_mutex in
-      f unlock
-    )
-    (fun exn -> unlock (); Lwt.fail exn)
+  Lwt.finalize (fun () -> f unlock) (fun () -> unlock (); Lwt.return_unit)
 
 let in_onload, broadcast_load_end, wait_load_end, set_loading_phase =
   let loading_phase = ref true in
@@ -358,12 +359,7 @@ let raw_form_handler form kind cookies_info tmpl ev client_form_handler =
     | `Form_get -> !change_page_get_form_
     | `Form_post -> !change_page_post_form_
   in
-  (* [ev] is the submit event of [form]. Its submitter is the button that
-     submitted the form, if any. *)
-  let submitter =
-    Js.Opt.to_option
-      (Js.Unsafe.coerce ev : Dom_html.submitEvent Js.t)##.submitter
-  in
+  let submitter = Request.submitter ev in
   (* A submitter can send the form to another URL, or in another way,
      than the form says. Eliom does not know the service behind it, so
      it lets the browser submit the form, except in a client application,

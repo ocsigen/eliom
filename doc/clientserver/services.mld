@@ -26,9 +26,10 @@ and similar functions, and subsequently registered.
 
 The first step (creation) can only happen on the server; allowing the
 opposite would permit "creating" on the client services that are not
-actually provided by the server. To allow client-side service
-manipulation, services can be injected, as demonstrated by the
-following example:
+actually provided by the server. (Only programs without any Eliom server
+{{!//clientserver/page-standalone}create their services on the client}.)
+To allow client-side service manipulation, services can be injected, as
+demonstrated by the following example:
 
 {@ocaml[
 let%server s =
