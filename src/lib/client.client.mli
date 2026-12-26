@@ -45,20 +45,49 @@ val init_client_app :
     JS variables called [__eliom_server] and [__eliom_app_name]
     at the beginning of your html
     file, containing the full URL of your server and Eliom app name.
+    This is the recommended way: without [__eliom_server], the program starts
+    in standalone mode (see {!has_server}) before your code runs, and this
+    function then replaces the server and the current page. Call it during the
+    initialization of your program, before it computes any URL.
 
     [site_dir] (if given) specifies the path that the application runs
     under. It should correspond to the <site> tag of your server
     configuration. Calls to server functions use this path. *)
 
 val is_client_app : unit -> bool
-(** Returns whether the application is sent by a server or started on
-    client side. If called on server side, always returns [false].
-    Otherwise, it tests the presence of JS variables added automatically by
-    Eliom when the page is sent by a server.
-    Example:
-    {[ if not (Client.is_client_app ())
- then Client.init_client_app ... ]}
-*)
+(** Returns whether the client program was started on client side, rather
+    than sent with a page by an Eliom server: a mobile app, or a program
+    without Eliom server (see {!has_server}). If called on server side, always
+    returns [false]. Otherwise, it tests the absence of the JS variables that
+    Eliom adds to the pages it sends. *)
+
+val has_server : unit -> bool
+(** Returns whether the application has an Eliom server. It returns [false]
+    in standalone mode: when the page was not sent by an Eliom server, and
+    neither {!init_client_app} nor the JS variable [__eliom_server] gives a
+    remote server. In that mode:
+    - the host, port and protocol come from the URL of the page;
+    - the application name comes from the JS variable [__eliom_app_name], or
+      is ["eliom"];
+    - the site directory comes from the JS variable [__eliom_path], or is the
+      root; the paths of services are relative to it;
+    - Eliom nodes can be converted to DOM nodes at once, without waiting for
+      the load event;
+    - {!onload} and {!wait_load_end} do not wait for the images of the page,
+      only for its HTML.
+
+    Define these variables with [var]: [let] and [const] do not make them
+    visible to Eliom.
+
+    Eliom computes absolute URLs from the URL of the page. If the page has no
+    [http] or [https] URL, they are only usable inside the program, and the
+    URL in the address bar never changes: this is the case of a page opened
+    from the file system ([file://] URL), or by a wrapper with its own
+    protocol ([capacitor://localhost], for example). In a [file://] page,
+    relative URLs start from the root of the file system, unless
+    [__eliom_path] is set.
+
+    Always [true] on server side. *)
 
 (** {2 Calling services} *)
 
@@ -475,3 +504,21 @@ module Additional_headers : sig
   val add : string -> string -> unit
   val remove : string -> unit
 end
+
+(* [Standalone.start] *)
+val standalone_start :
+     default:
+       ( unit
+       , unit
+       , Service.get
+       , _
+       , _
+       , Service.non_ext
+       , _
+       , [`WithoutSuffix]
+       , unit
+       , unit
+       , Service.non_ocaml
+       )
+       Service.t
+  -> unit Lwt.t

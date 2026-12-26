@@ -1,4 +1,29 @@
 ===== dev =====
+* Client: standalone mode. A client program in a page that no Eliom server
+  sent, and that has no remote server ([__eliom_server]), now starts
+  without Eliom server: no JS variable is needed, and Eliom nodes can be
+  manipulated at once. New function [Eliom.Client.has_server].
+* Client: mobile applications get an error if [__eliom_server] is not an http
+  or https URL, or without [__eliom_app_name]. The tab cookie with the name of
+  the application is also sent to a server given by a second call to
+  [init_client_app].
+* Client: new module Eliom.Standalone, to create services on the client in
+  programs without Eliom server, and display the page of the current URL at
+  startup. Links, forms and the back button work as in other Eliom
+  applications.
+* Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
+* Client: client-side services created with create_attached_get and without
+  name are found from their URL.
+* Client: client-side services decode the path of a URL as the server does (a
+  segment can contain an encoded slash or a +), and encode it in the address
+  bar, in the URLs of services without path and in the result of
+  Eliom.Request_info.get_original_full_path_string.
+* Client: the URL of a directory without slash at the end displays the page of
+  the directory, or goes to the server. Before, nothing happened.
+* Client: with the back button, a client app generates a page from its URL if
+  it cannot do it otherwise, instead of failing.
+* Client: in a client app, the error of the page displayed after an action is
+  not replaced by "no client-side service" anymore.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,
