@@ -59,6 +59,8 @@
   value of the first page starts a loop for the whole program, start it with
   Eliom.Client.outside_page (new) if it calls them, or opens widgets that do
   (popups and drawers of Ocsigen Toolkit, for example).
+* Client: change_page_uri ~replace:true replaces the entry of the history, even
+  if the server generates the page.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the
