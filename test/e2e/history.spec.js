@@ -707,3 +707,20 @@ test("an action without page: the page displayed is not left", async ({
   await title(page, "b");
   expect(await logs(page)).toEqual(["answered", "changed"]);
 });
+
+const outside = { contentType: "text/html", body: "outside" };
+for (const [name, answer] of [
+  ["a page", outside],
+  ["a redirection", { status: 204, headers: { "X-Eliom-Location-Half": "/" } }],
+])
+  test(`back before ${name} outside the application`, async ({ page }) => {
+    const release = await leaveReplacement(page, (route) =>
+      route.fulfill(route.request().isNavigationRequest() ? outside : answer),
+    );
+    release();
+    await page.waitForTimeout(500);
+    await title(page, "b");
+    await expect(page).toHaveURL(/\/client\/b$/);
+    await page.goForward();
+    await title(page, "a");
+  });
