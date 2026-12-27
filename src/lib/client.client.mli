@@ -307,6 +307,18 @@ val onchangepage : (changepage_event -> unit Lwt.t) -> unit
     Just like onpreload, handlers registered with onchangepage only
     apply to the next page change. *)
 
+val outside_page : (unit -> 'a) -> 'a
+(** [outside_page f] runs [f], and the threads that it starts, outside of any
+    page: {!change_url}, {!push_history_dom}, {!Page_status} and the widgets
+    that use them (popups and drawers of Ocsigen Toolkit, for example) then
+    apply to the page displayed. Use it when a page starts a loop for the whole
+    program, on a channel of the server for example:
+    {[
+      [%client
+        Eliom.Client.outside_page (fun () ->
+            Lwt.async (fun () -> Lwt_stream.iter_s notify ~%channel))]
+    ]} *)
+
 module Page_status : sig
   (** a page can be in one of the following states:
       - [Generating]: page is currently being generated and not yet instated as
@@ -325,7 +337,7 @@ module Page_status : sig
       belongs to the page that has started it, [Lwt_js_events] loops included.
       The handlers of DOM events, the React events and signals of the server,
       and what the modules start at load time belong to no page: the current
-      page is then the one displayed. *)
+      page is then the one displayed. See also {!outside_page}. *)
 
   (** convenience functions for retrieving a react event for the current page
       that is triggered whenever it reaches the respective status *)

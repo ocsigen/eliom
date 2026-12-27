@@ -616,7 +616,13 @@ let work () =
     log "opened";
     Eliom.Client.Page_status.ondead (fun () -> log "closed");
     Eliom.Client.change_url ~replace:true ~service:client_b ();
-    Lwt.return_unit)
+    Lwt.return_unit);
+  Eliom.Client.outside_page (fun () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* _ = wait "outside" in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit))
 
 (* This thread of the program belongs to no page *)
 let () =
