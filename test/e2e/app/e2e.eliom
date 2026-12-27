@@ -691,6 +691,12 @@ let client_page name =
                     fun () ->
                       Lwt.async (fun () ->
                         Eliom.Client.change_page ~service:~%client_action () ())]
+              ; button "on-change"
+                  [%client
+                    fun () ->
+                      Eliom.Client.onchangepage (fun _ ->
+                        Js_of_ocaml.(Console.console##log (Js.string "changed"));
+                        Lwt.return_unit)]
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"
