@@ -54,11 +54,12 @@ module Url = struct
       (fun r -> Regexp.matched_group r 1 = Some "https")
       (Regexp.string_match ssl_re s 0)
 
-  let resolve s =
+  let browser_url s : Dom_html.location Js.t =
     let a = Dom_html.createA Dom_html.document in
     a##.href := Js.string s;
-    Js.to_string a##.href
+    Js.Unsafe.coerce a
 
+  let resolve s = Js.to_string (browser_url s)##.href
   let has_get_args url = String.contains url '?'
 
   let add_get_args url get_args =

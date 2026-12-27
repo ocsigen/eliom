@@ -76,6 +76,12 @@ module Url : sig
 
   val decode_segment : string -> string
   (** Decodes a segment of a path, or a fragment: [+] is not a space there. *)
+
+  (**/**)
+
+  val browser_url : string -> Js_of_ocaml.Dom_html.location Js_of_ocaml.Js.t
+  (** The parts of a URL, parsed by the browser. {!url_of_string} refuses some
+      URLs (underscore in the host, user name, no scheme...). *)
 end
 
 (** Extension of {!Ocsigen_lib_base.String_base}. *)
