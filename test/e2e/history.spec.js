@@ -529,8 +529,8 @@ test("a page that changes its URL after a while", async ({ page }) => {
   await title(page, "a");
 });
 
-// What the page "later" opens and closes, when the user leaves it, the calls of
-// onchangepage, and the answers to an action
+// What the page "later" opens and closes, when the user leaves a page, when it
+// is dead, the calls of onchangepage, and the answers to an action
 const recordLogs = (page) =>
   page.addInitScript(() => {
     window.logs = [];
@@ -539,7 +539,7 @@ const recordLogs = (page) =>
 const logs = (page) =>
   page.evaluate(() =>
     window.logs.filter((message) =>
-      /^(left|opened|closed|changed|answered)$/.test(message),
+      /^(left|dead|opened|closed|changed|answered)$/.test(message),
     ),
   );
 
@@ -595,6 +595,22 @@ for (const [name, start] of [
     expect(await logs(page)).toEqual(["left", "opened", "closed"]);
     expect(await path(page)).toBe("/client/a");
   });
+
+test("back to a page that first displays another one", async ({ page }) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-twice");
+  await title(page, "twice");
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.goBack();
+  await title(page, "twice");
+  expect(await logs(page)).toEqual([]);
+  await page.click("#to-a");
+  await title(page, "a");
+  expect((await logs(page)).sort()).toEqual(["dead", "left"]);
+});
 
 test("a page that keeps its DOM too late", async ({ page }) => {
   await open(page, "/client/b");

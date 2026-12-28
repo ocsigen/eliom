@@ -169,8 +169,10 @@ let active_page = ref @@ mk_page ~status:Active ()
 
 let discard p =
   p.dom <- None;
-  (* The page displayed is active until [retire_page] *)
-  if p != !active_page then set_page_status p Dead
+  (* The page displayed is active until [retire_page], and the one being
+     generated can still be displayed: [with_new_page] decides *)
+  if p != !active_page && React.S.value p.page_status <> Generating
+  then set_page_status p Dead
 
 let set_active_page ?(before_active = ignore) p =
   Logs.debug ~src:section_page (fun fmt ->
