@@ -200,7 +200,8 @@ let handle_exn, set_handle_exn_function =
       if not !closed
       then (
         closed := true;
-        !r ?exn ()
+        (* The user may have left the page that reads the channel *)
+        Client_history.outside_page @@ fun () -> !r ?exn ()
       )
       else Lwt.return_unit
     )

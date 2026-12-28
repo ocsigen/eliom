@@ -49,7 +49,8 @@
 * Client: in the functions called by the React events and signals of the
   server, change_url and Page_status apply to the page displayed, as in the
   event handlers of the DOM. Before, they applied to the page that had
-  received the event or signal, even if the user had left it.
+  received the event or signal, even if the user had left it. Same thing for
+  the function given to Comet.set_handle_exn_function.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the
