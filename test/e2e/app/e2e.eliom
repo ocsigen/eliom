@@ -422,3 +422,82 @@ let () =
       ; client_injected
       ; client_d
       ; client_react ])
+
+(* Comet: the channels that the client opens and closes *)
+
+[%%server.start]
+
+let comet = get ["comet"]
+
+(* Each client process has its own state, so that the tests do not disturb each
+   other *)
+type comet_state =
+  { tick : string -> unit
+  ; site_bus : (string, string) Eliom.Bus.t
+  ; site_channel : string Eliom.Comet.Channel.t }
+
+let comet_state =
+  Eliom.Reference.Volatile.eref_from_fun
+    ~scope:Eliom.Common.default_process_scope (fun () ->
+    let ticks, tick = React.E.create () in
+    { tick = (fun text -> tick text)
+    ; site_bus = Eliom.Bus.create ~scope:`Site [%json: string]
+    ; site_channel = Eliom.Comet.Channel.create_from_events ~scope:`Site ticks })
+
+(* Server functions send the channels: the page opens none when it is loaded *)
+let get_site_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).site_channel)
+
+let send_tick =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    (Eliom.Reference.Volatile.get comet_state).tick "a tick";
+    Lwt.return_unit)
+
+[%%client.start]
+
+(* Shows the number of messages read in the element [id] *)
+let count_messages id stream =
+  let count = ref 0 in
+  fill id "0";
+  let open Lwt.Syntax in
+  let* () =
+    Lwt_stream.iter
+      (fun _ -> incr count; fill id (string_of_int !count))
+      stream
+  in
+  fill id "end"; Lwt.return_unit
+
+[%%server.start]
+
+let () =
+  App.register ~service:comet (fun () () ->
+    let {site_bus; _} = Eliom.Reference.Volatile.get comet_state in
+    let result id = p [txt (id ^ ": "); span ~a:[a_id id] []] in
+    let action id (f : (unit -> unit Lwt.t) Eliom.Client_value.t) =
+      p
+        [ button
+            ~a:[a_id id; a_onclick [%client fun _ -> Lwt.async ~%f]]
+            [txt id] ]
+    in
+    page "comet"
+      [ result "bus"
+      ; result "site-channel"
+      ; action "read-bus"
+          [%client
+            fun () -> count_messages "bus" (Eliom.Bus.stream ~%site_bus)]
+      ; action "write-bus"
+          [%client fun () -> Eliom.Bus.write ~%site_bus "on the bus"]
+      ; action "close-bus"
+          [%client fun () -> Eliom.Bus.close ~%site_bus; Lwt.return_unit]
+      ; action "wait-between-requests"
+          [%client
+            fun () ->
+              let open Eliom.Comet.Configuration in
+              set_time_between_requests (new_configuration ()) 1.;
+              Lwt.return_unit]
+      ; action "read-site-channel"
+          [%client
+            fun () ->
+              Lwt.bind (~%get_site_channel ()) (count_messages "site-channel")]
+      ; action "tick" [%client fun () -> ~%send_tick ()] ])

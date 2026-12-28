@@ -503,11 +503,16 @@ end = struct
         (fun () -> hd_activity.active = `Idle)
         (fun () -> hd_activity.active_waiter)
     in
-    let request = make_request hd in
-    let* s =
-      call_service_after_load_end srv queue (hd_activity.active = `Idle, request)
-    in
-    Lwt.return (Deriving_Json.from_string Ecb.answer_json s)
+    (* The last channel may have been closed during the sleep *)
+    if hd_activity.active = `Inactive
+    then Lwt.fail Restart
+    else
+      let request = make_request hd in
+      let* s =
+        call_service_after_load_end srv queue
+          (hd_activity.active = `Idle, request)
+      in
+      Lwt.return (Deriving_Json.from_string Ecb.answer_json s)
 
   let drop_message_index =
     let aux = function
@@ -605,7 +610,10 @@ end = struct
       try
         let state = Lib.String.Table.find chan_id !map in
         if state.count = 1
-        then map := Lib.String.Table.remove chan_id !map
+        then (
+          stop_waiting hd chan_id;
+          map := Lib.String.Table.remove chan_id !map
+        )
         else
           map :=
             Lib.String.Table.add chan_id
