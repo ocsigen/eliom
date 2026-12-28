@@ -793,9 +793,16 @@ let client_action =
     ~meth:(Eliom.Service.Post (P.unit, P.unit))
     ()
 
+(* The same, handled by the client *)
+let client_reload =
+  Eliom.Service.create ~path:Eliom.Service.No_path
+    ~meth:(Eliom.Service.Post (P.unit, P.unit))
+    ()
+
 [%%client.start]
 
 let two = ~%two
+let same = ~%same
 let kept = ~%kept
 let client_a = ~%client_a
 let client_b = ~%client_b
@@ -816,6 +823,7 @@ let client_save = ~%client_save
 let server_attached = ~%server_attached
 let client_action = ~%client_action
 let server_action = ~%server_action
+let client_reload = ~%client_reload
 let left = ref false
 let push = ref false
 
@@ -979,6 +987,17 @@ let client_page name =
               ; uri "uri-attached"
                   (Eliom.Eliom_uri.make_string_uri ~absolute:true
                      ~service:server_attached ())
+              ; button "reload"
+                  [%client
+                    fun () ->
+                      Lwt.async (fun () ->
+                        Eliom.Client.change_page ~service:~%client_reload () ())]
+              ; uri "uri-failing"
+                  (Eliom.Eliom_uri.make_string_uri ~absolute:true
+                     ~service:client_failing ())
+              ; uri "uri-same"
+                  (Eliom.Eliom_uri.make_string_uri ~absolute:true
+                     ~service:same ())
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"
@@ -1077,9 +1096,15 @@ let () =
     in
     page "leaving" []);
   Eliom.Registration.Action.register ~service:client_action (fun () () ->
+    Lwt.return_unit);
+  Eliom.Registration.Action.register ~service:client_reload (fun () () ->
     Lwt.return_unit)
 
 [%%client.start]
+
+let () =
+  Eliom.Registration.Action.register ~service:client_reload (fun () () ->
+    Lwt.return_unit)
 
 let () =
   App.register ~service:client_a (fun () () -> client_page "a");

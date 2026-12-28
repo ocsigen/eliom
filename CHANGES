@@ -171,6 +171,9 @@
   attached service, or its service without path, does not exist (a random name
   of a previous load, for example), as the server does. Before, it displayed
   the default page, or change_page_uri failed.
+* Client: when the client fails to generate the page of a URL, or the page
+  after an action, and asks the server for it, the error is logged: a warning,
+  or a debug message if no client-side service accepts the request.
 * Client: in a client app, the error of the page displayed after an action is
   not replaced by "no client-side service" anymore.
 * Server: decoding no longer loops on a set whose elements can be absent, such

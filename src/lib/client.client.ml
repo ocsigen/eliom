@@ -1235,6 +1235,21 @@ let string_of_result result =
       Printf.sprintf "Reload_action with hidden and https as %b, %b" hidden
         https
 
+(* The client failed to display a page, and asks the server for it. This is
+   expected if no client-side service accepts the request. *)
+let log_resort_to_server exn =
+  let level =
+    match exn with
+    | Common.Eliom_404 | Common.Eliom_Wrong_parameter
+    | Common.Eliom_Typing_Error _ ->
+        Logs.Debug
+    | _ -> Logs.Warning
+  in
+  Logs.msg ~src:section_page level (fun fmt ->
+      fmt "The client cannot display the page, resort to server: %s"
+        (Printexc.to_string exn)
+  )
+
 let rec handle_result ~replace ~uri result =
   let* result = result in
   Logs.debug ~src:section_page (fun fmt ->
@@ -1447,7 +1462,10 @@ and reload_path ~replace ~fallback path args =
     (fun exn ->
       if is_client_app ()
       then Lwt.reraise exn
-      else change_page ~replace ~ignore_client_fun:true ~service:fallback () ()
+      else (
+        log_resort_to_server exn;
+        change_page ~replace ~ignore_client_fun:true ~service:fallback () ()
+      )
     )
 
 and reload ~replace ~uri ~fallback =
@@ -1566,9 +1584,7 @@ let change_page_uri ?(replace = false) full_uri =
           )
       else if is_current visit
       then (
-        Logs.debug ~src:section (fun fmt ->
-            fmt "Change page uri: resort to server"
-        );
+        log_resort_to_server exn;
         change_page_uri_a ~replace ~visit full_uri
       )
       else (
