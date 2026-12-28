@@ -56,6 +56,9 @@ val start :
     document is parsed, after the functions that the program gave to
     {!Client.onload}.
 
+    It displays nothing if a page that the program asked for in these functions
+    is already displayed: the promise is then resolved at once.
+
     The promise is resolved once the page is displayed. It fails if the handler
     fails.
 

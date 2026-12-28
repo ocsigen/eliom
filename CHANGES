@@ -70,13 +70,17 @@
   (popups and drawers of Ocsigen Toolkit, for example).
 * Client: change_page_uri ~replace:true replaces the entry of the history, even
   if the server generates the page.
-* Client: the functions given to onchangepage do not run anymore for a page
-  that is not displayed, because the user has gone to another entry of the
-  history before the server answers, or because the server sends no page
-  (204). They run when the user really leaves the page.
-* Client: if the user goes to another entry of the history before the server
-  answers, an answer from outside the application does not make the browser
-  leave the page anymore, except after an ordinary link.
+* Client: after a link, a form, change_page or change_page_uri, the page is not
+  displayed anymore if the user goes back or forward before it is ready, as in a
+  browser, or if a page asked for later is displayed first. With ~replace:true,
+  it is not displayed either if the browser is in another entry of the history
+  when it is ready. change_page then returns normally. The pages that use
+  templates are not concerned.
+* Client: in these cases, if the server generates the page, the functions given
+  to onchangepage do not run anymore, and an answer from outside the application
+  does not make the browser leave the page anymore. The functions given to
+  onchangepage do not run either if the server sends no page (204). They run when
+  the user really leaves the page.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

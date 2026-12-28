@@ -121,6 +121,14 @@ val change_page :
     POST parameters to send to the service.
     If [window_name] is provided and not "_self" (for example ["_blank"]),
     will behave as [exit_to].
+
+    The new page is not displayed if the user goes back or forward before it is
+    ready, as in a browser, or if a page asked for later is displayed first,
+    even one that replaces the current page. With [~replace:true], it is not
+    displayed either if the browser is in another entry of the history when it
+    is ready: the page of a previous link has been displayed, for example.
+    [change_page] then returns normally. The pages that use templates are not
+    concerned.
 *)
 
 val call_ocaml_service :
@@ -460,7 +468,10 @@ val change_page_uri : ?replace:bool -> string -> unit Lwt.t
     registered on the client.
 
     If the [replace] flag is set to [true], the current page is not
-    saved in the history. *)
+    saved in the history.
+
+    Like {!change_page}, it returns normally if the new page is not displayed
+    because the user has gone elsewhere. *)
 
 val set_client_html_file : string -> unit
 (** Set the name of the HTML file loading our client app. The default

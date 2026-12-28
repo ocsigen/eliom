@@ -87,13 +87,15 @@ end
 (* An entry of the browser's history, with the state id of its page. Two entries
    can have the same state id: compare them with ==. *)
 type entry = {mutable id : state_id}
-type visit = {state_id : state_id; number : int; mutable entry : entry}
 
-let new_visit =
+(* For a page of an entry of the history: [state_id], the one of this page. A new
+   page has no [entry] before it is added to the history. *)
+type visit =
+  {number : int; state_id : state_id option; mutable entry : entry option}
+
+let new_visit_number =
   let last = ref 0 in
-  fun entry ->
-    incr last;
-    {state_id = entry.id; number = !last; entry}
+  fun () -> incr last; !last
 
 type page =
   { page_unique_id : int
@@ -208,11 +210,18 @@ let first_current_visit = ref 0
 let supersede_before visit = first_current_visit := visit.number
 
 let is_current visit =
-  visit.number >= !first_current_visit && visit.entry == !current_entry
+  visit.number >= !first_current_visit
+  && Option.fold visit.entry ~none:true ~some:(( == ) !current_entry)
+
+let for_current_entry visit =
+  {visit with state_id = Some !current_entry.id; entry = Some !current_entry}
+
+let new_page_visit () =
+  {number = new_visit_number (); state_id = None; entry = None}
 
 let visit_entry state_id =
   current_entry := {id = state_id};
-  let visit = new_visit !current_entry in
+  let visit = for_current_entry (new_page_visit ()) in
   supersede_before visit; visit
 
 let set_entry ~replace =
@@ -228,7 +237,7 @@ let set_entry ~replace =
   Option.iter
     (fun visit ->
       supersede_before visit;
-      visit.entry <- !current_entry
+      visit.entry <- Some !current_entry
     )
     page.visit
 
@@ -246,31 +255,35 @@ let () = Request.is_superseded := this_page_is_superseded
 let unless_superseded f =
   if this_page_is_superseded () then Lwt.return_unit else f ()
 
-let visit_to_replace () =
+let new_visit ~replace =
   let page = get_this_page () in
   match page.visit with
   | Some visit when React.S.value page.page_status = Generating ->
-      (* A redirection, for example *)
-      visit
-  | Some _ | None -> new_visit !current_entry
+      (* A redirection, for example: it is not a later choice of the user *)
+      if not replace
+      then {visit with state_id = None; entry = None}
+      else if Option.is_some visit.state_id
+      then visit
+      else for_current_entry visit
+  | Some _ | None ->
+      let visit = new_page_visit () in
+      if replace then for_current_entry visit else visit
 
 let with_page page f = Lwt.with_value this_page (Some page) f
 let outside_page f = Lwt.with_value this_page None f
 
 let with_new_page ?old_page ?visit ~replace () f =
   let visit =
-    match visit with
-    | None when replace -> Some (visit_to_replace ())
-    | _ -> visit
+    match visit with Some visit -> visit | None -> new_visit ~replace
   in
-  let state_id = Option.map (fun visit -> visit.state_id) visit in
   let url, previous_page =
     match old_page with
     | Some o -> Some o.url, o.previous_page
     | None -> None, None
   in
   let page =
-    mk_page ?state_id ?url ?previous_page ?visit ~status:Generating ()
+    mk_page ?state_id:visit.state_id ?url ?previous_page ~visit
+      ~status:Generating ()
   in
   Lwt.finalize
     (fun () -> with_page page f)

@@ -83,17 +83,17 @@ module Page_status : sig
 end
 
 type visit
-(** The generation of a page for an entry that the browser's history already
-    contains: after a popstate event, or to replace a page. A redirection
-    continues the same visit. *)
+(** A navigation, from the request of a new page until this page is displayed. A
+    redirection continues the same visit. *)
 
 val visit_entry : state_id -> visit
 (** To call when the browser goes to another entry (popstate event), with the
     state id of its page *)
 
 val is_current : visit -> bool
-(** [false] if the browser went to another entry since then, or if a later page
-    is displayed in this entry: the page must not be displayed. *)
+(** [false] if the page of the visit must not be displayed: since then, the
+    browser went to another entry, or the page of a later visit is displayed. A
+    page that replaces another one can only be displayed in the same entry. *)
 
 type page =
   { page_unique_id : int
@@ -132,12 +132,15 @@ val with_new_page :
   -> 'a Lwt.t
 (** [with_new_page ~replace () f] runs [f] in the context of a new page,
     which [get_this_page] returns. If [f] does not display it, the page is then
-    [Dead]. [visit] is for a page generated after a popstate event, or for
-    another try of the same replacement. With [~replace:true], it is
-    [visit_to_replace ()] by default. *)
+    [Dead]. [visit] is [new_visit ~replace] by default. *)
 
-val visit_to_replace : unit -> visit
-(** The visit of a page that replaces the current one *)
+val new_visit : replace:bool -> visit
+(** The visit of a new page, which replaces the current one if [replace] is
+    [true]. To call as soon as the user asks for the page, if [with_new_page] is
+    called later. *)
+
+val for_current_entry : visit -> visit
+(** The same visit, for a page that replaces the current one *)
 
 val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
 (** Runs a function that displays [get_this_page ()], unless its visit is not

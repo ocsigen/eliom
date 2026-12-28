@@ -669,6 +669,8 @@ let () =
    - later: when it receives the event "answer", opens something and changes
      its URL;
    - keep: when it receives the event "answer", keeps its DOM;
+   - waiting: displayed when it receives the event "answer";
+   - detour: when it receives the event "answer", redirects to again;
    - late: when it receives the event "answer", fails, and the server
      generates it. *)
 
@@ -682,6 +684,8 @@ let client_twice = get ["client"; "twice"]
 let client_later = get ["client"; "later"]
 let client_keep = get ["client"; "keep"]
 let client_late = get ["client"; "late"]
+let client_waiting = get ["client"; "waiting"]
+let client_detour = get ["client"; "detour"]
 
 (* A page of the server that asks to be displayed again after a while *)
 let again = get ["again"]
@@ -709,6 +713,8 @@ let client_twice = ~%client_twice
 let client_later = ~%client_later
 let client_keep = ~%client_keep
 let client_late = ~%client_late
+let client_waiting = ~%client_waiting
+let client_detour = ~%client_detour
 let again = ~%again
 let client_save = ~%client_save
 let client_action = ~%client_action
@@ -763,12 +769,12 @@ let client_page name =
           Lwt.async (fun () ->
             Eliom.Client.change_page ~replace:true ~service:~%service () ())]
   in
-  let replace_uri id service =
+  let change_uri ~replace id service =
     button id
       [%client
         fun () ->
           Lwt.async (fun () ->
-            Eliom.Client.change_page_uri ~replace:true
+            Eliom.Client.change_page_uri ~replace:~%replace
               (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:~%service
                  ()))]
   in
@@ -793,10 +799,15 @@ let client_page name =
               ; a ~a:[a_id "to-twice"] ~service:client_twice [txt "twice"] ()
               ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
               ; a ~a:[a_id "to-keep"] ~service:client_keep [txt "keep"] ()
+              ; a ~a:[a_id "to-waiting"] ~service:client_waiting [txt "waiting"] ()
+              ; a ~a:[a_id "to-detour"] ~service:client_detour [txt "detour"] ()
               ; a ~a:[a_id "to-again"] ~service:again [txt "again"] ()
+              ; a ~a:[a_id "to-two"] ~service:two [txt "two"] ()
               ; replace "replace" client_b
-              ; replace_uri "replace-uri" two
-              ; replace_uri "replace-late" client_late
+              ; change_uri ~replace:true "replace-uri" two
+              ; change_uri ~replace:true "replace-late" client_late
+              ; change_uri ~replace:false "uri-two" two
+              ; change_uri ~replace:false "uri-late" client_late
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
               ; button "action"
@@ -814,12 +825,34 @@ let client_page name =
                         in
                         Js_of_ocaml.(
                           Console.console##log (Js.string "answered")))]
+              ; button "change-two"
+                  [%client
+                    fun () ->
+                      Lwt.async (fun () ->
+                        let open Lwt.Syntax in
+                        let+ () = Eliom.Client.change_page ~service:~%two () () in
+                        Js_of_ocaml.(
+                          Console.console##log (Js.string "answered")))]
+              ; button "push-url"
+                  [%client
+                    fun () -> Eliom.Client.change_url ~service:~%client_b ()]
               ; button "on-change"
                   [%client
                     fun () ->
                       Eliom.Client.onchangepage (fun _ ->
                         Js_of_ocaml.(Console.console##log (Js.string "changed"));
                         Lwt.return_unit)]
+              ; button "url-on-change"
+                  [%client
+                    fun () ->
+                      Eliom.Client.onchangepage (fun _ ->
+                        Eliom.Client.change_url ~replace:true ~service:~%client_a ();
+                        Lwt.return_unit)]
+              ; button "wait-on-change"
+                  [%client
+                    fun () ->
+                      Eliom.Client.onchangepage (fun _ ->
+                        Lwt.map (fun _ -> ()) (answer ()))]
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"
@@ -875,6 +908,8 @@ let () =
   App.register ~service:client_later (fun () () -> later_page ());
   App.register ~service:client_keep (fun () () -> client_page "keep");
   App.register ~service:client_late (fun () () -> client_page "late");
+  App.register ~service:client_waiting (fun () () -> client_page "waiting");
+  App.register ~service:client_detour (fun () () -> client_page "detour");
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
@@ -923,6 +958,12 @@ let () =
       Lwt.return_unit);
     client_page "keep")
 
+let () =
+  App.register ~service:client_waiting (fun () () ->
+    let open Lwt.Syntax in
+    let* _ = answer () in
+    client_page "waiting")
+
 (* Fails after a while: the server generates the page *)
 let () =
   App.register ~service:client_late (fun () () ->
@@ -961,7 +1002,11 @@ let () =
   register "once" client_once (redirect client_b);
   register "moved" client_moved (redirect client_slow);
   register "failing" client_failing (fun () -> failwith "on purpose");
-  register "twice" client_twice twice_page
+  register "twice" client_twice twice_page;
+  Eliom.Registration.Any.register ~service:client_detour (fun () () ->
+    let open Lwt.Syntax in
+    let* _ = answer () in
+    redirect again ())
 
 (* Pages whose handlers use their nodes *)
 

@@ -13,12 +13,29 @@ let item =
 
 let slow = Service.create ~path:(Eliom.Service.Path ["slow"]) ~meth:unit_get ()
 let slow_result, wake_slow = Lwt.wait ()
+
+let early =
+  Service.create ~path:(Eliom.Service.Path ["early"]) ~meth:unit_get ()
+
+let early_result, wake_early = Lwt.wait ()
+let first = ref true
 let print_error exn = Printf.printf "error: %s\n%!" (Printexc.to_string exn)
 
 let () =
   Lwt.async_exception_hook := print_error;
   Eliom.Registration.Unit.register ~service:main (fun () () ->
-      print_endline "main page"; Lwt.return_unit
+      print_endline "main page";
+      if !first
+      then (
+        first := false;
+        Eliom.Client.change_url ~replace:true ~service:main ()
+      );
+      Lwt.return_unit
+  );
+  (* It has the URL of an item once it is ready *)
+  Eliom.Registration.Unit.register ~service:early (fun () () ->
+      print_endline "early page";
+      Lwt.map (Eliom.Client.change_url ~service:item) early_result
   );
   Eliom.Registration.Unit.register ~service:slow (fun () () ->
       print_endline "slow page"; slow_result
@@ -43,6 +60,7 @@ let () =
   (* An error there does not prevent the display of the page *)
   Eliom.Client.onload (fun () ->
       print_endline "document loaded";
+      Lwt.async (Eliom.Client.change_page ~service:early ());
       failwith "onload"
   );
   Lwt.async (fun () -> Eliom.Standalone.start ~default:main);
@@ -53,6 +71,8 @@ let () =
   Lwt.async @@ fun () ->
   let open Lwt.Syntax in
   let* () = Eliom.Client.wait_load_end () in
+  (* The first page does not replace the one that the program asked for *)
+  Lwt.wakeup wake_early 6;
   let* () =
     Lwt_list.iter_s
       (fun url -> start ~default:main ("http://eliom-test:8080" ^ url))
