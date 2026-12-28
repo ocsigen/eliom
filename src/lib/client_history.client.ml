@@ -84,18 +84,16 @@ module Page_status_t = struct
     | Dead -> "Dead"
 end
 
-type visit = {state_id : state_id; mutable number : int}
+(* An entry of the browser's history, with the state id of its page. Two entries
+   can have the same state id: compare them with ==. *)
+type entry = {mutable id : state_id}
+type visit = {state_id : state_id; number : int; mutable entry : entry}
 
-let new_visit_number =
+let new_visit =
   let last = ref 0 in
-  fun () -> incr last; !last
-
-let new_visit state_id = {state_id; number = new_visit_number ()}
-
-(* The visits with a smaller number are superseded *)
-let first_current_visit = ref 0
-let supersede_before visit = first_current_visit := visit.number
-let is_current visit = visit.number >= !first_current_visit
+  fun entry ->
+    incr last;
+    {state_id = entry.id; number = !last; entry}
 
 type page =
   { page_unique_id : int
@@ -201,26 +199,38 @@ let get_this_page () =
       Logs.debug ~src:section_page (fun fmt -> fmt "No page in context");
       !active_page
 
-(* The state id of the current entry of the browser's history. It is not the one
-   of the active page while the page of another entry is being generated. *)
-let current_entry = ref !active_page.page_id
+(* It is not the entry of the active page while the page of another one is being
+   generated. *)
+let current_entry = ref {id = !active_page.page_id}
+
+(* The visits with a smaller number are superseded *)
+let first_current_visit = ref 0
+let supersede_before visit = first_current_visit := visit.number
+
+let is_current visit =
+  visit.number >= !first_current_visit && visit.entry == !current_entry
 
 let visit_entry state_id =
-  current_entry := state_id;
-  let visit = new_visit state_id in
+  current_entry := {id = state_id};
+  let visit = new_visit !current_entry in
   supersede_before visit; visit
 
 let set_entry ~replace =
   let page = get_this_page () in
+  let previous = !current_entry.id in
   if replace
-  then Option.iter supersede_before page.visit
+  then !current_entry.id <- page.page_id
   else (
-    if page.page_id <> !current_entry
-    then page.previous_page <- Some !current_entry.state_index;
-    first_current_visit := new_visit_number ();
-    Option.iter (fun visit -> visit.number <- !first_current_visit) page.visit
+    if page.page_id <> previous
+    then page.previous_page <- Some previous.state_index;
+    current_entry := {id = page.page_id}
   );
-  current_entry := page.page_id
+  Option.iter
+    (fun visit ->
+      supersede_before visit;
+      visit.entry <- !current_entry
+    )
+    page.visit
 
 let is_superseded page =
   match page.visit with Some visit -> not (is_current visit) | None -> false
