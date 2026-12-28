@@ -320,7 +320,8 @@ type changepage_event =
   }
 (** [changepage_event] is a record of some parameters related to
     page changes. [in_cache] is true if the dom of the page is cached by
-    [push_history_dom].
+    [push_history_dom]: the next page during a navigation in history, the
+    current page otherwise.
     [origin_uri] is the uri of the current page and [target_uri]
     is the uri of the next page. [origin_id] is the state_id of
     the current page and [target_id] is the state_id of the next page.

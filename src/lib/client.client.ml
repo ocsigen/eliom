@@ -990,28 +990,28 @@ let set_content_local ~replace ~uri new_page =
         )
   )
 
-(* Run the onchangepage handlers before leaving the current page for a new
-   page at [target_uri] *)
-let run_onchangepage_for_new_page target_uri =
+(* Run the onchangepage handlers before leaving the current page for
+   [target_uri]: a new page, or the page [target] of the history *)
+let run_onchangepage ?target target_uri =
   outside_page @@ fun () ->
   run_lwt_callbacks
-    { in_cache = is_in_cache !active_page.page_id
+    { in_cache = is_in_cache (Option.value target ~default:!active_page.page_id)
     ; origin_uri = get_current_uri ()
     ; target_uri
     ; origin_id = !active_page.page_id.state_index
-    ; target_id = None
+    ; target_id = Option.map (fun {state_index; _} -> state_index) target
     }
     (flush_onchangepage ())
 
 (* Function to be called for server side services: *)
-let set_content ~replace ~uri ?offset ?fragment content =
+let set_content ~replace ?target ~uri ?offset ?fragment content =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content");
   unless_superseded @@ fun () ->
   match content with
   | None -> Lwt.return_unit
   | Some content ->
       (* Too early if the user then refuses to leave the page (onbeforeunload) *)
-      let* () = run_onchangepage_for_new_page uri in
+      let* () = run_onchangepage ?target uri in
       Client_core.with_load_mutex (fun unlock ->
           unless_superseded @@ fun () ->
           let really_set () =
@@ -1319,7 +1319,7 @@ and change_page :
             @@ fun () ->
             (* The user can go elsewhere during the onchangepage functions *)
             let visit = new_visit ~replace in
-            let* () = run_onchangepage_for_new_page uri in
+            let* () = run_onchangepage uri in
             with_new_page ~visit ~replace () @@ fun () ->
             (* To generate the page again when the user comes back. Without it
                (result of a POST form), the page of the URL is displayed. *)
@@ -1640,14 +1640,7 @@ let revisit ~visit full_uri state_id =
         None, None
   in
   let target_id = state_id.state_index in
-  let ev =
-    { in_cache = is_in_cache state_id
-    ; origin_uri = get_current_uri ()
-    ; target_uri = full_uri
-    ; origin_id = !active_page.page_id.state_index
-    ; target_id = Some target_id
-    }
-  in
+  let run_onchangepage () = run_onchangepage ~target:state_id full_uri in
   let restore_position () =
     if is_current visit then scroll_to_fragment ?offset fragment
   in
@@ -1684,7 +1677,7 @@ let revisit ~visit full_uri state_id =
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page again"
         );
-        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        let* () = run_onchangepage () in
         if_current @@ fun () ->
         with_new_page ?old_page ~visit ~replace:false () @@ fun () ->
         set_current_uri full_uri;
@@ -1713,7 +1706,7 @@ let revisit ~visit full_uri state_id =
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page from its URL"
         );
-        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        let* () = run_onchangepage () in
         if_current @@ fun () ->
         with_new_page ~visit ~replace:false () @@ fun () ->
         set_current_uri full_uri;
@@ -1733,13 +1726,14 @@ let revisit ~visit full_uri state_id =
           Request.http_get ~expecting_process_page:true uri []
             Request.xml_result
         in
-        set_content ~uri ~replace:true ?offset ?fragment content
+        set_content ~uri ~replace:true ~target:state_id ?offset ?fragment
+          content
   in
   Lwt.async @@ fun () ->
   with_progress_cursor
     ( if is_in_cache state_id
       then
-        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        let* () = run_onchangepage () in
         (* A page being loaded would replace the restored one, or remove it from
            the cache *)
         let* () = Lwt_mutex.with_lock Client_core.load_mutex Lwt.return in

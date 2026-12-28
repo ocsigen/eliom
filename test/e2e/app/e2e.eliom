@@ -864,8 +864,19 @@ let client_page name =
               ; button "on-change"
                   [%client
                     fun () ->
-                      Eliom.Client.onchangepage (fun _ ->
-                        Js_of_ocaml.(Console.console##log (Js.string "changed"));
+                      Eliom.Client.onchangepage (fun ev ->
+                        let log message =
+                          Js_of_ocaml.(
+                            Console.console##log (Js.string message))
+                        in
+                        log "changed";
+                        log
+                          (Printf.sprintf
+                             "origin_id: %d, target_id: %s, in_cache: %b"
+                             ev.Eliom.Client.origin_id
+                             (Option.fold ~none:"none" ~some:string_of_int
+                                ev.target_id)
+                             ev.in_cache);
                         Lwt.return_unit)]
               ; button "url-on-change"
                   [%client

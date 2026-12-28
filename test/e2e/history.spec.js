@@ -1424,6 +1424,52 @@ test("an action without page: the page displayed is not left", async ({
   expect(await logs(page)).toEqual(["answered", "changed"]);
 });
 
+// The server generates the first page again
+test("back to a page of the server: the event of onchangepage", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-b");
+  await title(page, "b");
+  // in_cache is not about this page
+  await page.click("#keep-dom");
+  await page.click("#on-change");
+  await page.goBack();
+  await title(page, "a");
+  expect(await page.evaluate(() => window.logs)).toContain(
+    "origin_id: 2, target_id: 1, in_cache: false",
+  );
+});
+
+test("back to a page from before a reload: the event of onchangepage", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await page.click("#to-b");
+  await expect(page.locator("#title")).toHaveText("b");
+  await page.reload();
+  await ready(page);
+  await markDocument(page);
+  await page.click("#on-change");
+  await page.goBack();
+  await title(page, "a");
+  await page.click("#on-change");
+  await page.click("#to-b");
+  await title(page, "b");
+  // The page a has a new id, the same in both events
+  expect(
+    await page.evaluate(() =>
+      window.logs.filter((message) => message.startsWith("origin_id")),
+    ),
+  ).toEqual([
+    "origin_id: 1, target_id: 2, in_cache: false",
+    "origin_id: 2, target_id: none, in_cache: false",
+  ]);
+});
+
 const outside = { contentType: "text/html", body: "outside" };
 for (const id of ["replace-uri", "to-two"])
   for (const [name, answer] of [

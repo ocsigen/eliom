@@ -96,6 +96,9 @@
   is generating do not run with another page displayed before it anymore. They do
   not run at all if the page is not displayed, because the user has gone
   elsewhere.
+* Client: when the back button asks the server for the page, the functions given
+  to onchangepage receive its target_id (it was None), and in_cache is about
+  this page, and not about the current one.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the
