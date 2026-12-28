@@ -199,7 +199,11 @@ module Page_status = struct
     let dead () =
       changes () |> React.E.fmap @@ function Dead -> Some () | _ -> None
 
-    let inactive () = React.E.select [cached (); dead ()]
+    let inactive () =
+      React.S.diff (fun status previous -> previous, status) (signal ())
+      |> React.E.fmap @@ function
+         | Active, (Cached | Dead) -> Some ()
+         | _ -> None
   end
 
   let maybe_just_once ~once e = if once then React.E.once e else e
