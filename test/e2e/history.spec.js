@@ -794,6 +794,29 @@ test("back to a slow page, then forward and an action", async ({ page }) => {
   expect(new URL((await request).url()).pathname).toBe("/client/a");
 });
 
+test("a link to a client page, refused by the user", async ({ page }) => {
+  let leave = false;
+  page.on("dialog", (dialog) => (leave ? dialog.accept() : dialog.dismiss()));
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#ask");
+  const entries = await page.evaluate(() => history.length);
+  const asked = page.waitForEvent("dialog");
+  await page.click("#to-b");
+  await asked;
+  await title(page, "a");
+  await expect(page).toHaveURL(/\/client\/a$/);
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+  leave = true;
+  await page.click("#to-b");
+  await title(page, "b");
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await page.goBack();
+  await title(page, "a");
+});
+
 test("back refused by the user, then a replacement", async ({ page }) => {
   let leave = false;
   page.on("dialog", (dialog) => (leave ? dialog.accept() : dialog.dismiss()));

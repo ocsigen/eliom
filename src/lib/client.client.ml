@@ -936,7 +936,7 @@ let replace_page ~do_insert_base new_page =
   Config.debug_time_end "replace_page"
 
 (* Function to be called for client side services: *)
-let set_content_local ?offset ?fragment new_page =
+let set_content_local ~replace ~uri new_page =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content local");
   Client_core.with_load_mutex (fun unlock ->
       unless_superseded @@ fun () ->
@@ -945,6 +945,7 @@ let set_content_local ?offset ?fragment new_page =
         Client_core.broadcast_load_end ();
         Config.debug_time_end "set_content_local"
       and really_set () =
+        change_url_string ~replace uri;
         (* Inline CSS in the header to avoid the "flashing effect".
          Otherwise, the browser start to display the page before
          loading the CSS. *)
@@ -966,7 +967,7 @@ let set_content_local ?offset ?fragment new_page =
            position: scroll after them. *)
         advance_page
           ~before_active:(fun () ->
-            scroll_to_fragment ~new_page:true ?offset fragment
+            scroll_to_fragment ~new_page:true (snd (Url.split_fragment uri))
           )
           ();
         run_callbacks load_callbacks;
@@ -1190,9 +1191,7 @@ let rec handle_result ~replace ~uri result =
   unless_superseded ~drop @@ fun () ->
   match result with
   | Service.No_contents -> Lwt.return_unit
-  | Dom d ->
-      change_url_string ~replace uri;
-      set_content_local ?fragment:(snd (Url.split_fragment uri)) d
+  | Dom d -> set_content_local ~replace ~uri d
   | Redirect service -> change_page ~replace ~service () ()
   | Reload_action {hidden; https} -> (
     match hidden, https with
