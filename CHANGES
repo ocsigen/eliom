@@ -63,8 +63,8 @@
   if the server generates the page.
 * Client: the functions given to onchangepage do not run anymore for a page
   that is not displayed, because the user has gone to another entry of the
-  history before the server answers. They run when the user really leaves the
-  page.
+  history before the server answers, or because the server sends no page
+  (204). They run when the user really leaves the page.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

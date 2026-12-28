@@ -983,11 +983,11 @@ let run_onchangepage_for_new_page target_uri =
 let set_content ~replace ~uri ?offset ?fragment content =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content");
   unless_superseded @@ fun () ->
-  (* TODO: too early? *)
-  let* () = run_onchangepage_for_new_page uri in
   match content with
   | None -> Lwt.return_unit
   | Some content ->
+      (* Too early if the user then refuses to leave the page (onbeforeunload) *)
+      let* () = run_onchangepage_for_new_page uri in
       Client_core.with_load_mutex (fun unlock ->
           unless_superseded @@ fun () ->
           let really_set () =

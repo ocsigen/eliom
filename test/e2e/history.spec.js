@@ -529,8 +529,8 @@ test("a page that changes its URL after a while", async ({ page }) => {
   await title(page, "a");
 });
 
-// What the page "later" opens and closes, when the user leaves it, and the
-// calls of onchangepage
+// What the page "later" opens and closes, when the user leaves it, the calls of
+// onchangepage, and the answers to an action
 const recordLogs = (page) =>
   page.addInitScript(() => {
     window.logs = [];
@@ -539,7 +539,7 @@ const recordLogs = (page) =>
 const logs = (page) =>
   page.evaluate(() =>
     window.logs.filter((message) =>
-      /^(left|opened|closed|changed)$/.test(message),
+      /^(left|opened|closed|changed|answered)$/.test(message),
     ),
   );
 
@@ -692,4 +692,18 @@ test("back before a replacement: the page displayed is not left", async ({
   await page.click("#to-a");
   await title(page, "a");
   expect(await logs(page)).toEqual(["changed"]);
+});
+
+test("an action without page: the page displayed is not left", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#on-change");
+  await page.click("#no-reload");
+  await expect.poll(() => logs(page)).toEqual(["answered"]);
+  await page.click("#to-b");
+  await title(page, "b");
+  expect(await logs(page)).toEqual(["answered", "changed"]);
 });
