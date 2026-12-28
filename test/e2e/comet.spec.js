@@ -1,7 +1,7 @@
 // Comet: the channels that the client opens and closes
 "use strict";
 const { test, expect } = require("@playwright/test");
-const { open } = require("./helpers");
+const { open, collectGarbage } = require("./helpers");
 
 // Whether the request [request] is about the channels
 const isComet = (request) =>
@@ -204,4 +204,50 @@ test("close several channels with one request", async ({ page }) => {
   await page.click("#close-readers");
   await expect.poll(() => closed.flat()).toHaveLength(2);
   expect(closed).toHaveLength(1);
+});
+
+test("React values that a page uses", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "needs the garbage collector");
+  // Not the first page: the program keeps its values
+  await open(page, "/comet");
+  await page.click("#to-react-values");
+  await expect(page.locator("#title")).toHaveText("react-values");
+  for (let i = 0; i < 3; i++) {
+    await collectGarbage(page);
+    // The browser reports later what it has collected
+    await page.waitForTimeout(100);
+  }
+  await page.click("#tick");
+  for (const id of ["#event", "#signal"])
+    await expect(page.locator(id)).toHaveText("x");
+});
+
+test("React values of a page that the user has left", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "needs the garbage collector");
+  const title = page.locator("#title");
+  const closed = closedChannels(page);
+  await open(page, "/comet");
+  for (let i = 0; i < 3; i++) {
+    await page.click("#to-react-values");
+    await expect(title).toHaveText("react-values");
+    await page.click("#tick");
+    await expect(page.locator("#event")).toHaveText("x");
+    await page.click("#to-comet");
+    await expect(title).toHaveText("comet");
+  }
+  // One channel for the event and one for the signal, at each visit
+  await expect
+    .poll(async () => {
+      await collectGarbage(page);
+      return closed.flat().length;
+    })
+    .toBe(6);
+  // The next visit receives the messages
+  await page.click("#to-react-values");
+  await expect(title).toHaveText("react-values");
+  await page.click("#tick");
+  await expect(page.locator("#event")).toHaveText("x");
 });
