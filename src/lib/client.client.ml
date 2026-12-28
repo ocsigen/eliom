@@ -601,27 +601,38 @@ let init () =
         let page = !active_page in
         (* The functions registered by the modules belong to no page *)
         let program_callbacks = flush_onload () in
-        (* Ordering matters. See [Client.set_content] for explanations *)
-        Client_relink.relink_request_nodes Dom_html.document##.documentElement;
-        let root = Dom_html.document##.documentElement in
-        let nodes = Client_relink.relink_page_but_client_values root in
-        with_page page (fun () ->
-            do_request_data js_data.Common.ejs_request_data
-        );
-        (* XXX One should check that all values have been unwrapped.
-            In fact, client values should be special and all other values
-            should be eagerly unwrapped. *)
-        let () =
-          Client_relink.relink_attribs root
-            js_data.Common.ejs_client_attrib_table nodes.Mod_dom.attrib_nodes
+        let load_page () =
+          (* Ordering matters. See [Client.set_content] for explanations *)
+          Client_relink.relink_request_nodes Dom_html.document##.documentElement;
+          let root = Dom_html.document##.documentElement in
+          let nodes = Client_relink.relink_page_but_client_values root in
+          with_page page (fun () ->
+              do_request_data js_data.Common.ejs_request_data
+          );
+          (* XXX One should check that all values have been unwrapped.
+              In fact, client values should be special and all other values
+              should be eagerly unwrapped. *)
+          let () =
+            Client_relink.relink_attribs root
+              js_data.Common.ejs_client_attrib_table nodes.Mod_dom.attrib_nodes
+          in
+          let onload_closure_nodes =
+            Client_relink.relink_closure_nodes root
+              js_data.Common.ejs_event_handler_table nodes.Mod_dom.closure_nodes
+          in
+          Client_core.reset_request_nodes ();
+          if not (is_client_app ()) then dom_history_ready := true;
+          flush_onload () @ [onload_closure_nodes]
         in
-        let onload_closure_nodes =
-          Client_relink.relink_closure_nodes root
-            js_data.Common.ejs_event_handler_table nodes.Mod_dom.closure_nodes
+        let page_callbacks =
+          try load_page ()
+          with exn ->
+            (* A client value fails, for example. The program goes on, without
+               the event handlers and the onload functions of this page. *)
+            !Lwt.async_exception_hook exn;
+            ignore (flush_onload ());
+            []
         in
-        Client_core.reset_request_nodes ();
-        if not (is_client_app ()) then dom_history_ready := true;
-        let page_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
         (* Even if a callback fails: Comet and the first page of a standalone
            program wait for it *)

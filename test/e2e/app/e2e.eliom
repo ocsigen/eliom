@@ -871,6 +871,27 @@ let () =
                ~fragment:"title" ()))]
     in
     page "again" []);
+  (* The initialisation of its last client value fails *)
+  App.register ~service:(get ["failing"]) (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        (* Must not run, not even with the next page *)
+        Eliom.Client.onload (fun () -> fill "title" "onload of failing");
+        Lwt.async (fun () ->
+          Lwt_stream.iter (fill "bus") (Eliom.Bus.stream ~%bus));
+        Lwt.async (fun () ->
+          let open Lwt.Syntax in
+          let* _ = wait "call" in
+          let* n = ~%double 21 in
+          fill "double" (string_of_int n);
+          Lwt.return_unit);
+        Lwt.async (fun () ->
+          let open Lwt.Syntax in
+          let* _ = answer () in
+          Eliom.Client.change_page ~service:~%two () ())]
+    in
+    let _ : unit Eliom.Client_value.t = [%client failwith "on purpose"] in
+    page "failing" [p ~a:[a_id "bus"] []; p ~a:[a_id "double"] []]);
   App.register ~service:client_a (fun () () -> client_page "a");
   App.register ~service:client_b (fun () () -> client_page "b");
   App.register ~service:client_once (fun () () -> client_page "once");
