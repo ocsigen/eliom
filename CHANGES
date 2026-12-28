@@ -81,6 +81,10 @@
   does not make the browser leave the page anymore. The functions given to
   onchangepage do not run either if the server sends no page (204). They run when
   the user really leaves the page.
+* Client: the functions given to Eliom.Client.onload by a page that the client
+  is generating do not run with another page displayed before it anymore. They do
+  not run at all if the page is not displayed, because the user has gone
+  elsewhere.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

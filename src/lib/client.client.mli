@@ -266,6 +266,10 @@ val call_service :
 val onload : (unit -> unit) -> unit
 (** Registers some code to be executed after loading the client
     application, or after changing the page the next time.
+    The code registered by the handler of a page waits for this page, even if
+    another one is displayed before. It does not run if the page is not
+    displayed because the user has gone elsewhere. If the handler redirects to
+    another page, or is an action, the code runs with the next page displayed.
 
     It complements as a toplevel expression in the client
     module with the side effect from client values while
@@ -302,7 +306,8 @@ val onload : (unit -> unit) -> unit
 *)
 
 val lwt_onload : unit -> unit Lwt.t
-(** Returns a Lwt thread that waits until the next page is loaded. *)
+(** Returns a Lwt thread that waits until the next page is loaded. In the handler
+    of a page that is not displayed, it waits forever: see {!onload}. *)
 
 type changepage_event =
   { in_cache : bool

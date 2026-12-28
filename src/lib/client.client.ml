@@ -43,9 +43,30 @@ type changepage_event =
 let run_lwt_callbacks : 'a -> ('a -> unit Lwt.t) list -> unit Lwt.t =
  fun ev handlers -> Lwt_list.iter_s (fun h -> h ev) handlers
 
-let ({add = onload; flush = flush_onload; _} : (unit -> unit) Client_core.buffer)
-    =
-  Client_core.create_buffer ()
+(* Each function with the page that was being generated when it was given *)
+let onload, flush_onload =
+  let {Client_core.add; flush; _} = Client_core.create_buffer () in
+  let onload f =
+    let page = get_this_page () in
+    let generating = React.S.value page.page_status = Page_status.Generating in
+    add ((if generating then Some page else None), f)
+  in
+  let flush_onload () =
+    let this_page = get_this_page () in
+    let to_run ((page, f) as elt) =
+      match page with
+      | Some {dropped = true; _} -> None
+      | Some page
+        when Option.is_some page.visit && not (same_navigation page this_page)
+        ->
+          (* Still being generated: it can be displayed later, or dropped. A
+             redirection or an action gives functions for the next page. *)
+          add elt; None
+      | Some _ | None -> Some f
+    in
+    List.filter_map to_run (flush ())
+  in
+  onload, flush_onload
 
 let ({add = onchangepage; flush = flush_onchangepage; _} :
       (changepage_event -> unit Lwt.t) Client_core.buffer
@@ -1163,7 +1184,8 @@ let rec handle_result ~replace ~uri result =
   Logs.debug ~src:section_page (fun fmt ->
       fmt "handle_result: result is %s" (string_of_result result)
   );
-  unless_superseded @@ fun () ->
+  let drop = match result with Service.Dom _ -> true | _ -> false in
+  unless_superseded ~drop @@ fun () ->
   match result with
   | Service.No_contents -> Lwt.return_unit
   | Dom d ->

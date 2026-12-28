@@ -108,6 +108,7 @@ type page =
   ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
   ; mutable visit : visit option
   ; mutable handlers : unit React.E.t list
+  ; mutable dropped : bool
   }
 
 let string_of_page p =
@@ -168,6 +169,7 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
   ; reload_function = None
   ; visit
   ; handlers = []
+  ; dropped = false
   }
 
 let active_page = ref @@ mk_page ~status:Active ()
@@ -244,6 +246,11 @@ let set_entry ~replace =
 let is_superseded page =
   match page.visit with Some visit -> not (is_current visit) | None -> false
 
+let same_navigation page page' =
+  match page.visit, page'.visit with
+  | Some visit, Some visit' -> visit.number = visit'.number
+  | _ -> false
+
 let is_left page =
   page != !active_page && React.S.value page.page_status <> Generating
 
@@ -252,8 +259,14 @@ let this_page_is_superseded () = is_superseded (get_this_page ())
 (* Request cannot depend on this module: cycle through Mod_dom *)
 let () = Request.is_superseded := this_page_is_superseded
 
-let unless_superseded f =
-  if this_page_is_superseded () then Lwt.return_unit else f ()
+let unless_superseded ?(drop = true) f =
+  let page = get_this_page () in
+  if is_superseded page
+  then (
+    if drop then page.dropped <- true;
+    Lwt.return_unit
+  )
+  else f ()
 
 let new_visit ~replace =
   let page = get_this_page () in
@@ -286,7 +299,14 @@ let with_new_page ?old_page ?visit ~replace () f =
       ~status:Generating ()
   in
   Lwt.finalize
-    (fun () -> with_page page f)
+    (fun () ->
+      Lwt.catch
+        (fun () -> with_page page f)
+        (fun exn ->
+          if is_superseded page then page.dropped <- true;
+          Lwt.reraise exn
+        )
+    )
     (fun () ->
       page.visit <- None;
       (* Another page is displayed instead *)

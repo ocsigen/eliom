@@ -539,7 +539,7 @@ const recordLogs = (page) =>
 const logs = (page) =>
   page.evaluate(() =>
     window.logs.filter((message) =>
-      /^(left|dead|opened|closed|changed|answered)$/.test(message),
+      /^(left|dead|opened|closed|changed|answered|loaded)$/.test(message),
     ),
   );
 
@@ -797,6 +797,95 @@ for (const next of ["back", "link"]) {
     await goElsewhere(page, next, release);
   });
 }
+
+for (const next of ["back", "link"])
+  test(`the onload functions of a page not displayed (${next})`, async ({
+    page,
+  }) => {
+    await recordLogs(page);
+    await open(page, "/client/b");
+    await markDocument(page);
+    await page.click("#to-a");
+    await title(page, "a");
+    await page.click("#to-waiting");
+    // They run neither with the page displayed in between, nor with the next one
+    await goElsewhere(page, next, () => answer(page));
+    expect(await logs(page)).toEqual([]);
+    await page.click("#to-waiting");
+    await answer(page);
+    await title(page, "waiting");
+    expect(await logs(page)).toEqual(["loaded"]);
+  });
+
+test("the onload functions of a link, the first link displayed before", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  const releaseFirst = await clickDelayed(page, "to-two", "/two");
+  await page.click("#to-waiting");
+  await releaseFirst();
+  await title(page, "two");
+  expect(await logs(page)).toEqual([]);
+  await answer(page);
+  await title(page, "waiting");
+  expect(await logs(page)).toEqual(["loaded"]);
+});
+
+test("the onload functions of a page that fails after another link", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#uri-late");
+  await page.click("#to-b");
+  await title(page, "b");
+  await staysOn(page, () => answer(page), "b", /\/client\/b$/);
+  await page.click("#to-a");
+  await title(page, "a");
+  expect(await logs(page)).toEqual([]);
+});
+
+test("the onload functions of an action, even if the user goes elsewhere", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-acting");
+  await page.click("#to-b");
+  await title(page, "b");
+  await answer(page);
+  expect(await logs(page)).toEqual([]);
+  await page.click("#to-a");
+  await title(page, "a");
+  expect(await logs(page)).toEqual(["loaded"]);
+});
+
+test("the onload functions of a page that displays another one", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#replace-forward");
+  await title(page, "b");
+  expect(await logs(page)).toEqual(["loaded"]);
+});
+
+test("the onload functions of a redirection run with the next page", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-detour");
+  await answer(page);
+  await title(page, "again");
+  await expect.poll(() => logs(page)).toEqual(["loaded"]);
+});
 
 for (const [method, path, submit, target] of [
   ["GET", "/forms/get", "a", "/echo"],

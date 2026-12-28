@@ -108,6 +108,8 @@ type page =
   ; mutable visit : visit option  (** While the page is being generated *)
   ; mutable handlers : unit React.E.t list
         (** The handlers given to {!Page_status}, until the page is dead *)
+  ; mutable dropped : bool
+        (** It must not be displayed: see [unless_superseded] *)
   }
 
 val active_page : page ref
@@ -142,11 +144,16 @@ val new_visit : replace:bool -> visit
 val for_current_entry : visit -> visit
 (** The same visit, for a page that replaces the current one *)
 
-val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
+val unless_superseded : ?drop:bool -> (unit -> unit Lwt.t) -> unit Lwt.t
 (** Runs a function that displays [get_this_page ()], unless its visit is not
-    the current one anymore. *)
+    the current one anymore. The page is then [dropped], except with
+    [~drop:false]: for a redirection or an action. *)
 
 val is_superseded : page -> bool
+
+val same_navigation : page -> page -> bool
+(** Whether one of these pages, still being generated, is asked for by the other
+    one: by a redirection, or because its handler calls [change_page]. *)
 
 val is_left : page -> bool
 (** Whether the page is neither displayed nor being generated: the user has gone

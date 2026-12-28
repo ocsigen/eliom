@@ -671,6 +671,9 @@ let () =
    - keep: when it receives the event "answer", keeps its DOM;
    - waiting: displayed when it receives the event "answer";
    - detour: when it receives the event "answer", redirects to again;
+   - acting: an action without page, done when it receives the event "answer".
+     These three pages give a function to onload first;
+   - forward: the same, but its handler displays b with change_page;
    - late: when it receives the event "answer", fails, and the server
      generates it. *)
 
@@ -686,6 +689,8 @@ let client_keep = get ["client"; "keep"]
 let client_late = get ["client"; "late"]
 let client_waiting = get ["client"; "waiting"]
 let client_detour = get ["client"; "detour"]
+let client_acting = get ["client"; "acting"]
+let client_forward = get ["client"; "forward"]
 
 (* A page of the server that asks to be displayed again after a while *)
 let again = get ["again"]
@@ -715,6 +720,8 @@ let client_keep = ~%client_keep
 let client_late = ~%client_late
 let client_waiting = ~%client_waiting
 let client_detour = ~%client_detour
+let client_acting = ~%client_acting
+let client_forward = ~%client_forward
 let again = ~%again
 let client_save = ~%client_save
 let client_action = ~%client_action
@@ -730,8 +737,9 @@ let wait event =
 (* The tests send this event, as if it were an answer of the server *)
 let answer () = wait "answer"
 
+let log message = Js_of_ocaml.(Console.console##log (Js.string message))
+
 let work () =
-  let log message = Js_of_ocaml.(Console.console##log (Js.string message)) in
   Eliom.Client.Page_status.oninactive (fun () -> log "left");
   Lwt.async (fun () ->
     let open Lwt.Syntax in
@@ -801,6 +809,7 @@ let client_page name =
               ; a ~a:[a_id "to-keep"] ~service:client_keep [txt "keep"] ()
               ; a ~a:[a_id "to-waiting"] ~service:client_waiting [txt "waiting"] ()
               ; a ~a:[a_id "to-detour"] ~service:client_detour [txt "detour"] ()
+              ; a ~a:[a_id "to-acting"] ~service:client_acting [txt "acting"] ()
               ; a ~a:[a_id "to-again"] ~service:again [txt "again"] ()
               ; a ~a:[a_id "to-two"] ~service:two [txt "two"] ()
               ; replace "replace" client_b
@@ -810,6 +819,7 @@ let client_page name =
               ; change_uri ~replace:false "uri-late" client_late
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
+              ; replace "replace-forward" client_forward
               ; button "action"
                   [%client
                     fun () ->
@@ -910,6 +920,8 @@ let () =
   App.register ~service:client_late (fun () () -> client_page "late");
   App.register ~service:client_waiting (fun () () -> client_page "waiting");
   App.register ~service:client_detour (fun () () -> client_page "detour");
+  App.register ~service:client_acting (fun () () -> client_page "acting");
+  App.register ~service:client_forward (fun () () -> client_page "forward");
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
@@ -960,13 +972,25 @@ let () =
 
 let () =
   App.register ~service:client_waiting (fun () () ->
+    Eliom.Client.onload (fun () -> log "loaded");
     let open Lwt.Syntax in
     let* _ = answer () in
     client_page "waiting")
 
+let () =
+  Eliom.Registration.Unit.register ~service:client_acting (fun () () ->
+    Eliom.Client.onload (fun () -> log "loaded");
+    Lwt.map (fun _ -> ()) (answer ()))
+
+let () =
+  Eliom.Registration.Unit.register ~service:client_forward (fun () () ->
+    Eliom.Client.onload (fun () -> log "loaded");
+    Eliom.Client.change_page ~service:client_b () ())
+
 (* Fails after a while: the server generates the page *)
 let () =
   App.register ~service:client_late (fun () () ->
+    Eliom.Client.onload (fun () -> log "loaded");
     let open Lwt.Syntax in
     let* _ = answer () in
     failwith "on purpose")
@@ -1004,6 +1028,7 @@ let () =
   register "failing" client_failing (fun () -> failwith "on purpose");
   register "twice" client_twice twice_page;
   Eliom.Registration.Any.register ~service:client_detour (fun () () ->
+    Eliom.Client.onload (fun () -> log "loaded");
     let open Lwt.Syntax in
     let* _ = answer () in
     redirect again ())
