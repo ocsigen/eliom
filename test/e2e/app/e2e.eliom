@@ -434,24 +434,49 @@ let comet = get ["comet"]
 type comet_state =
   { tick : string -> unit
   ; site_bus : (string, string) Eliom.Bus.t
-  ; site_channel : string Eliom.Comet.Channel.t }
+  ; site_channel : string Eliom.Comet.Channel.t
+  ; external_channel : string Eliom.Comet.Channel.t
+  ; process_channel : string Eliom.Comet.Channel.t }
 
 let comet_state =
   Eliom.Reference.Volatile.eref_from_fun
     ~scope:Eliom.Common.default_process_scope (fun () ->
     let ticks, tick = React.E.create () in
+    let name = Eliom.Lib.make_cryptographic_safe_string () in
     { tick = (fun text -> tick text)
     ; site_bus = Eliom.Bus.create ~scope:`Site [%json: string]
-    ; site_channel = Eliom.Comet.Channel.create_from_events ~scope:`Site ticks })
+    ; site_channel =
+        Eliom.Comet.Channel.create_from_events ~scope:`Site ~name ticks
+    ; external_channel =
+        (* As if another server had created the channel of the site *)
+        Eliom.Comet.Channel.external_channel ~history:2
+          ~prefix:
+            (Printf.sprintf "http://%s:%d"
+               (Eliom.Request_info.get_hostname ())
+               (Eliom.Request_info.get_server_port ()))
+          ~name ()
+    ; process_channel = Eliom.Comet.Channel.create_from_events ticks })
 
 (* Server functions send the channels: the page opens none when it is loaded *)
 let get_site_channel =
   Eliom.Client.server_function [%json: unit] (fun () ->
     Lwt.return (Eliom.Reference.Volatile.get comet_state).site_channel)
 
-let send_tick =
+let get_external_channel =
   Eliom.Client.server_function [%json: unit] (fun () ->
-    (Eliom.Reference.Volatile.get comet_state).tick "a tick";
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).external_channel)
+
+let get_process_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).process_channel)
+
+(* [n] ticks of [size] characters *)
+let send_ticks =
+  Eliom.Client.server_function [%json: int * int] (fun (n, size) ->
+    let {tick; _} = Eliom.Reference.Volatile.get comet_state in
+    for _ = 1 to n do
+      tick (String.make size 'x')
+    done;
     Lwt.return_unit)
 
 [%%client.start]
@@ -468,6 +493,15 @@ let count_messages id stream =
   in
   fill id "end"; Lwt.return_unit
 
+(* The channels that the page reads *)
+let readers = Queue.create ()
+
+let read_channel get_channel =
+  let open Lwt.Syntax in
+  let* channel = get_channel () in
+  Queue.push channel readers;
+  count_messages (Printf.sprintf "reader-%d" (Queue.length readers)) channel
+
 [%%server.start]
 
 let () =
@@ -483,6 +517,8 @@ let () =
     page "comet"
       [ result "bus"
       ; result "site-channel"
+      ; result "reader-1"
+      ; result "reader-2"
       ; action "read-bus"
           [%client
             fun () -> count_messages "bus" (Eliom.Bus.stream ~%site_bus)]
@@ -500,4 +536,9 @@ let () =
           [%client
             fun () ->
               Lwt.bind (~%get_site_channel ()) (count_messages "site-channel")]
-      ; action "tick" [%client fun () -> ~%send_tick ()] ])
+      ; action "read-external-channel"
+          [%client fun () -> read_channel ~%get_external_channel]
+      ; action "read-process-channel"
+          [%client fun () -> read_channel ~%get_process_channel]
+      ; action "tick" [%client fun () -> ~%send_ticks (1, 1)]
+      ; action "large-ticks" [%client fun () -> ~%send_ticks (50, 100_000)] ])

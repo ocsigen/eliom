@@ -259,9 +259,16 @@ end = struct
     }
 
   type stateful_state = int ref (* id of the next request *)
-  type stateless_state_ = {count : int; position : Ecb.position}
+
+  type stateless_state_ =
+    { count : int
+    ; position : Ecb.position  (** The next message to receive *)
+    ; history : Ecb.position option
+          (** The last messages, for a new reader: the other readers have already
+              received them *)
+    }
+
   type stateless_state = stateless_state_ Lib.String.Table.t ref
-  (* index for each channel of the last message *)
 
   type channel_state =
     | Stateful_state of stateful_state
@@ -417,7 +424,14 @@ end = struct
     | Stateless_state map ->
         let l =
           Lib.String.Table.fold
-            (fun channel {position; _} l -> (channel, position) :: l)
+            (fun channel {position; history; _} l ->
+              let l = (channel, position) :: l in
+              (* First, as a new reader begins with the first message that it
+                 receives *)
+              match history with
+              | Some history -> (channel, history) :: l
+              | None -> l
+            )
             !map []
         in
         Ecb.Stateless (Array.of_list l)
@@ -475,14 +489,14 @@ end = struct
               | chan_id, Ecb.Data (_, index) -> (
                 try
                   let state = Lib.String.Table.find chan_id table in
-                  if position_value state.position < index + 1
-                  then
-                    Lib.String.Table.add chan_id
-                      { state with
-                        position = set_position state.position (index + 1)
-                      }
-                      table
-                  else table
+                  let position =
+                    if position_value state.position < index + 1
+                    then set_position state.position (index + 1)
+                    else state.position
+                  in
+                  Lib.String.Table.add chan_id
+                    {state with position; history = None}
+                    table
                 with Not_found -> table
               )
               | chan_id, Ecb.Closed | chan_id, Ecb.Full ->
@@ -634,7 +648,6 @@ end = struct
     | Ecb.Newest i, Ecb.Newest j -> Ecb.Newest (min i j)
     | Ecb.After i, Ecb.After j -> Ecb.After (min i j)
     | Ecb.Last i, Ecb.Last j -> Ecb.Last (max i j)
-    | p, Ecb.Last _ -> p
     | Ecb.Last _, p -> p
     | _ -> raise_error ~section "not corresponding position"
 
@@ -652,10 +665,20 @@ end = struct
     | Stateless_state map ->
         (let state =
            try
-             let old_state = Lib.String.Table.find chan_id !map in
-             let pos = min_pos (old_state.position, pos) in
-             {count = old_state.count + 1; position = pos}
-           with Not_found -> {count = 1; position = pos}
+             let state = Lib.String.Table.find chan_id !map in
+             let state = {state with count = state.count + 1} in
+             match state, pos with
+             | {position = Ecb.Newest _ | Ecb.After _; history; _}, Ecb.Last _
+               ->
+                 let history =
+                   Option.fold ~none:pos
+                     ~some:(fun history -> min_pos (history, pos))
+                     history
+                 in
+                 {state with history = Some history}
+             | {position; _}, _ ->
+                 {state with position = min_pos (position, pos)}
+           with Not_found -> {count = 1; position = pos; history = None}
          in
          map := Lib.String.Table.add chan_id state !map
         );
@@ -683,17 +706,30 @@ end = struct
     handle_visibility hd; hd
 end
 
-type 'a handler =
-  {hd_service_handler : 'a Service_handler.t; hd_stream : message Lwt_stream.t}
+(* The answers of the server to come. Each reader of the channels follows them
+   at its own speed, and the handler keeps only the next one: an answer is
+   garbage collected once all the readers have read it. *)
+type answers = answer Lwt.t Lazy.t
+and answer = Messages of message list * answers | End
 
-let handler_stream hd =
-  Lwt_stream.flatten
-    (Lwt_stream.from (fun () ->
-         Lwt.try_bind
-           (fun () -> Service_handler.wait_data hd)
-           (fun s -> Lwt.return_some s)
-           (fun _ -> Lwt.return_none)
-     )
+type 'a handler =
+  {hd_service_handler : 'a Service_handler.t; mutable hd_answers : answers}
+
+let rec next_answers hd =
+  lazy
+    (Lwt.try_bind
+       (fun () -> Service_handler.wait_data hd.hd_service_handler)
+       (fun messages ->
+         let answers = next_answers hd in
+         hd.hd_answers <- answers;
+         Lwt.return (Messages (messages, answers))
+       )
+       (fun exn ->
+         Logs.warn ~src:section (fun fmt ->
+             fmt "the channels stop@\n%s" (Printexc.to_string exn)
+         );
+         Lwt.return End
+       )
     )
 
 let stateful_handler_table :
@@ -706,8 +742,8 @@ let stateless_handler_table :
 
 let init (service : Ecb.comet_service) kind table =
   let hd_service_handler = Service_handler.make service kind in
-  let hd_stream = handler_stream hd_service_handler in
-  let hd = {hd_service_handler; hd_stream} in
+  let hd = {hd_service_handler; hd_answers = lazy (Lwt.return End)} in
+  hd.hd_answers <- next_answers hd;
   Hashtbl.add table service hd;
   hd
 
@@ -790,19 +826,30 @@ let check_and_update_position position msg_pos data =
    messages: the position is used to filter them out. *)
 let register' hd position (_ : Ecb.comet_service) (chan_id : 'a Ecb.chan_id) =
   let chan_id = Ecb.string_of_chan_id chan_id in
-  let stream =
-    Lwt_stream.filter_map_s
-      (function
-        | {msg_chan_id = id; msg_index = pos; msg_data = data}
-          when id = chan_id && check_and_update_position position pos data -> (
-          match data with
+  (* What remains to read. Each step replaces it, otherwise it would keep all
+     the next answers. *)
+  let rest = ref ([], hd.hd_answers) in
+  let rec next () =
+    match !rest with
+    | [], answers -> (
+        let* answer = Lazy.force answers in
+        match answer with
+        | Messages (messages, answers) ->
+            rest := messages, answers;
+            next ()
+        | End -> Lwt.return_none
+      )
+    | {msg_chan_id; msg_index; msg_data} :: messages, answers ->
+        rest := messages, answers;
+        if
+          msg_chan_id = chan_id
+          && check_and_update_position position msg_index msg_data
+        then
+          match msg_data with
           | Ecb.Full -> Lwt.fail Channel_full
           | Ecb.Closed -> Lwt.fail Channel_closed
           | Ecb.Data x -> Lwt.return_some (unmarshal x : 'a)
-        )
-        | _ -> Lwt.return_none
-        )
-      (Lwt_stream.clone hd.hd_stream)
+        else next ()
   in
   let protect_and_close t =
     let t' = Lwt.protected t in
@@ -812,7 +859,7 @@ let register' hd position (_ : Ecb.comet_service) (chan_id : 'a Ecb.chan_id) =
     t'
   in
   (* protect the stream from cancels *)
-  Lwt_stream.from (fun () -> protect_and_close (Lwt_stream.get stream)
+  Lwt_stream.from (fun () -> protect_and_close (next ())
   )
 
 let register_stateful ?(wake = true) service chan_id =

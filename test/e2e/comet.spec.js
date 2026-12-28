@@ -39,3 +39,55 @@ test("a channel of the site after the last one is closed between two requests", 
   await page.click("#tick");
   await expect(page.locator("#site-channel")).toHaveText("1");
 });
+
+test("a second reader does not receive the old messages", async ({ page }) => {
+  const [one, two] = [page.locator("#reader-1"), page.locator("#reader-2")];
+  await open(page, "/comet");
+  await page.click("#read-process-channel");
+  await expect(one).toHaveText("0");
+  await page.click("#tick");
+  await expect(one).toHaveText("1");
+  await page.click("#read-process-channel");
+  await expect(two).toHaveText("0");
+  await page.click("#tick");
+  await expect(one).toHaveText("2");
+  await expect(two).toHaveText("1");
+});
+
+test("the messages read are not kept", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "needs the garbage collector");
+  const client = await page.context().newCDPSession(page);
+  const heap = async () => {
+    await client.send("HeapProfiler.collectGarbage");
+    return (await client.send("Runtime.getHeapUsage")).usedSize;
+  };
+  await open(page, "/comet");
+  await page.click("#read-process-channel");
+  await expect(page.locator("#reader-1")).toHaveText("0");
+  const before = await heap();
+  // 5 MB each time
+  for (const count of ["50", "100"]) {
+    await page.click("#large-ticks");
+    await expect(page.locator("#reader-1")).toHaveText(count);
+  }
+  await expect.poll(async () => (await heap()) - before).toBeLessThan(2e6);
+});
+
+test("each reader of an external channel receives its history", async ({
+  page,
+}) => {
+  const [one, two] = [page.locator("#reader-1"), page.locator("#reader-2")];
+  await open(page, "/comet");
+  const sent = page.waitForResponse((r) => r.request().method() === "POST");
+  await page.click("#large-ticks");
+  await sent;
+  await page.click("#read-external-channel");
+  await expect(one).toHaveText("2");
+  await page.click("#tick");
+  await expect(one).toHaveText("3");
+  await page.click("#read-external-channel");
+  await expect(two).toHaveText("2");
+  await page.click("#tick");
+  await expect(two).toHaveText("3");
+  await expect(one).toHaveText("4");
+});
