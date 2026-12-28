@@ -222,7 +222,9 @@ val change_url :
 (** Changes the URL, without doing a request.
     It takes a GET (co-)service as parameter and its parameters.
     If the [replace] flag is set, the current page is not saved
-    in the history.
+    in the history. Otherwise, the back button displays the page of the
+    previous URL. But a page kept with {!push_history_dom} has a single DOM, for
+    both URLs.
     Call it once the page is displayed, in a function given to {!onload} for
     example.
     It does nothing if the user has left the page that calls it: a thread

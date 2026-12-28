@@ -878,6 +878,9 @@ let client_page name =
                     fun () ->
                       Eliom.Client.onchangepage (fun _ ->
                         Lwt.map (fun _ -> ()) (answer ()))]
+              ; button "add-entry"
+                  [%client
+                    fun () -> Eliom.Client.change_url ~service:~%client_b ()]
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"

@@ -816,6 +816,61 @@ test("back refused by the user, then a replacement", async ({ page }) => {
   await expect(page).toHaveURL(/\/a$/);
 });
 
+// Page a, which adds an entry for the URL of b
+async function addEntry(page) {
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#add-entry");
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await title(page, "a");
+}
+
+test("back and forward after change_url: the page of each URL", async ({
+  page,
+}) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await addEntry(page);
+  const requests = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client\/a$/);
+  // Another page can be displayed after a while
+  await page.waitForTimeout(500);
+  await title(page, "a");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await title(page, "b");
+  await page.click("#to-once");
+  await title(page, "once");
+  await page.goBack();
+  await title(page, "b");
+  await page.goBack();
+  await title(page, "a");
+  await expect(page).toHaveURL(/\/client\/a$/);
+  // The client generates all of them
+  expect(requests).toEqual([]);
+});
+
+test("back after change_url, with a DOM that is then removed", async ({
+  page,
+}) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#keep-dom");
+  await page.click("#add-entry");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client\/a$/);
+  await page.click("#no-dom");
+  await page.click("#to-once");
+  await title(page, "once");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client\/a$/);
+  await title(page, "a");
+});
+
 // The page "later" waits for this event
 const answer = (page) =>
   page.evaluate(() => window.dispatchEvent(new Event("answer")));

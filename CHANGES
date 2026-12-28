@@ -121,6 +121,10 @@
   example) is not taken for a relative one anymore: its server does not get
   the tab cookies of the application, and its client-side service is found.
   Eliom.Request.get_cookie_info_for_uri_js is removed.
+* Client: after change_url without ~replace, the back button displays the page
+  of the previous URL. Before, it displayed the page of the new one if this
+  service has an implementation on the client. A page kept with
+  push_history_dom still has a single DOM, for both URLs.
 * Client: links to a fragment work if its name contains accents or spaces. A
   new page without this element is displayed from its top.
 * Client: in the recent versions of WebKit, the engine of Safari, a page

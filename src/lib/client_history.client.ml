@@ -110,6 +110,8 @@ let new_visit_number =
   let last = ref 0 in
   fun () -> incr last; !last
 
+type reload_function = unit -> unit -> Service.result Lwt.t
+
 type page =
   { page_unique_id : int
   ; page_id : state_id
@@ -119,7 +121,8 @@ type page =
   ; mutable previous_page : int option
   ; set_page_status : ?step:React.step -> Page_status_t.t -> unit
   ; mutable dom : Dom_html.bodyElement Js.t option
-  ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
+  ; mutable reload_function : reload_function option
+  ; mutable other_entries : (string * reload_function option) list
   ; mutable visit : visit option
   ; mutable handlers : unit React.E.t list
   ; mutable dropped : bool
@@ -180,6 +183,7 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
   ; set_page_status
   ; dom = None
   ; reload_function = None
+  ; other_entries = []
   ; visit
   ; handlers = []
   ; dropped = false
@@ -255,6 +259,22 @@ let set_entry ~replace =
       visit.entry <- Some !current_entry
     )
     page.visit
+
+(* All the entries of [page], the one it displays first *)
+let entries page =
+  (page.url, page.reload_function)
+  :: List.remove_assoc page.url page.other_entries
+
+let keep_entry page = page.other_entries <- entries page
+
+let entry_reload_function page url =
+  Option.join (List.assoc_opt url (entries page))
+
+let set_displayed_entry page url =
+  let reload_function = entry_reload_function page url in
+  keep_entry page;
+  page.url <- url;
+  page.reload_function <- reload_function
 
 let is_superseded page =
   match page.visit with Some visit -> not (is_current visit) | None -> false
@@ -439,7 +459,11 @@ module History = struct
   let replace n =
     let maybe_replace p =
       if p != n && p.page_id.state_index = n.page_id.state_index
-      then (discard p; n)
+      then (
+        n.other_entries <- List.remove_assoc n.url (entries p);
+        discard p;
+        n
+      )
       else p
     in
     set @@ List.map maybe_replace @@ get ()

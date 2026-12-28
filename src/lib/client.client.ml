@@ -872,6 +872,7 @@ let change_url
     )
   else (
     Logs.debug ~src:section_page (fun fmt -> fmt "Change url");
+    if not replace then keep_entry (get_this_page ());
     ( match Service.xhr_with_cookies service with
     | Service.No_xhr when Client_core.changes_protocol https -> ()
     | Service.Xhr_template t when Some t = Request_info.get_request_template ()
@@ -1600,9 +1601,9 @@ let _ =
 
 (* == Navigating through the history... *)
 
-(* Given a state_id, [restore_history_dom] replaces the current DOM with a
-   DOM from the DOM cache. *)
-let restore_history_dom id =
+(* Given a state_id and the URL of its entry, [restore_history_dom] replaces
+   the current DOM with a DOM from the DOM cache. *)
+let restore_history_dom id uri =
   match History.find_by_state_index id with
   | Some page ->
       ( match page.dom with
@@ -1615,6 +1616,7 @@ let restore_history_dom id =
           else Mod_dom.replace_document_element dom
       | None -> Logs.err ~src:section (fun fmt -> fmt "DOM not actually cached")
       );
+      set_displayed_entry page uri;
       set_active_page page
   | _ -> Logs.err ~src:section (fun fmt -> fmt "cannot find DOM in history")
 
@@ -1654,7 +1656,7 @@ let revisit ~visit full_uri state_id =
     Logs.debug ~src:section_page (fun fmt ->
         fmt "revisit: the page is in the cache"
     );
-    restore_history_dom target_id;
+    restore_history_dom target_id uri;
     set_current_uri full_uri;
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
     restore_position ();
@@ -1676,7 +1678,7 @@ let revisit ~visit full_uri state_id =
       | _ -> None
     in
     let reload_function =
-      Option.bind old_page (fun page -> page.reload_function)
+      Option.bind old_page (fun page -> entry_reload_function page uri)
     in
     match reload_function, template with
     | Some f, _ ->
