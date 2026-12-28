@@ -73,6 +73,19 @@ let section_page = Logs.Src.create "eliom:client:page"
 let history_state page_id uri =
   Js.Opt.return (Js.string (to_json ~typ:[%json: saved_state] (page_id, uri)))
 
+(* The program can put anything there with the History API: [of_json] would not
+   check it. *)
+let read_history_state state =
+  if Js.to_string (Js.typeof state) = "string"
+  then
+    match
+      Deriving_Json.from_string [%json: saved_state]
+        (Js.to_string (Js.Unsafe.coerce state))
+    with
+    | saved_state -> Some saved_state
+    | exception Failure _ -> None
+  else None
+
 module Page_status_t = struct
   type t = Generating | Active | Cached | Dead
 
@@ -101,6 +114,7 @@ type page =
   { page_unique_id : int
   ; page_id : state_id
   ; mutable url : string
+  ; mutable fragment : string option
   ; page_status : Page_status_t.t React.S.t
   ; mutable previous_page : int option
   ; set_page_status : ?step:React.step -> Page_status_t.t -> unit
@@ -143,6 +157,9 @@ let next_state_id =
 
 let last_page_id = ref (-1)
 
+let location () =
+  Url.split_fragment (Js.to_string Dom_html.window##.location##.href)
+
 let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
     =
   incr last_page_id;
@@ -152,15 +169,11 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
   let page_status, set_page_status = React.S.create status in
   (* protect page_status from React.S.stop ~strong:true *)
   ignore @@ React.S.map (fun _ -> ()) page_status;
+  let location, fragment = location () in
   { page_unique_id = !last_page_id
   ; page_id = state_id
-  ; url =
-      ( match url with
-      | Some u -> u
-      | None ->
-          fst
-            (Url.split_fragment (Js.to_string Dom_html.window##.location##.href))
-      )
+  ; url = Option.value url ~default:location
+  ; fragment
   ; page_status
   ; previous_page
   ; set_page_status
@@ -447,10 +460,15 @@ let advance_page ?(before_active = ignore) () =
     set_active_page ~before_active new_page
   )
 
-let state_key {session_id; state_index} =
-  Js.string (Printf.sprintf "state_history_%x_%x" session_id state_index)
+(* The entries of the anchors of a page have the state id of the page. Each one
+   has its own scroll position. *)
+let state_key {session_id; state_index} fragment =
+  Js.string
+    (Printf.sprintf "state_history_%x_%x%s" session_id state_index
+       (Option.fold fragment ~none:"" ~some:(( ^ ) "#"))
+    )
 
-let get_state state_id : state =
+let get_state state_id fragment : state option =
   Js.Opt.case
     (Js.Optdef.case
        Dom_html.window##.sessionStorage
@@ -459,21 +477,59 @@ let get_state state_id : state =
              is. *)
          raise_error ~section "sessionStorage not available"
        )
-       (fun s -> s##(getItem (state_key state_id)))
+       (fun s -> s##(getItem (state_key state_id fragment)))
     )
-    (fun () -> raise Not_found)
-    (fun s -> of_json ~typ:[%json: state] (Js.to_string s))
+    (fun () -> None)
+    (fun s -> Some (of_json ~typ:[%json: state] (Js.to_string s)))
 
-let set_state i (v : state) =
+let set_state i fragment (v : state) =
   Js.Optdef.case
     Dom_html.window##.sessionStorage
     (fun () -> ())
     (fun s ->
-      s##(setItem (state_key i) (Js.string (to_json ~typ:[%json: state] v)))
+      s##(setItem (state_key i fragment)
+            (Js.string (to_json ~typ:[%json: state] v))
+         )
     )
 
+let set_entry_state page_id uri =
+  Dom_html.window##.history##(replaceState
+                                (history_state page_id uri)
+                                (Js.string "") Js.null
+                             )
+
+(* When the document is loaded again, a new session starts, but the browser keeps
+   the entries of the former ones. Two sessions can use the same index, so a page
+   gets a new id: the same one for all its entries. *)
+let new_ids : (state_id * string, state_id) Hashtbl.t = Hashtbl.create 8
+
+let new_id entry_id uri =
+  match Hashtbl.find_opt new_ids (entry_id, uri) with
+  | Some id -> id
+  | None ->
+      let id = next_state_id () in
+      Hashtbl.add new_ids (entry_id, uri) id;
+      id
+
+let adopt_entry entry_id full_uri =
+  if entry_id.session_id = session_id
+  then entry_id
+  else
+    let uri, fragment = Url.split_fragment full_uri in
+    let id = new_id entry_id uri in
+    Option.iter (set_state id fragment) (get_state entry_id fragment);
+    set_entry_state id full_uri;
+    id
+
+(* The entry where the document is loaded *)
+let () =
+  let {page_id; url; _} = !active_page in
+  Option.iter
+    (fun (entry_id, _) -> Hashtbl.add new_ids (entry_id, url) page_id)
+    (read_history_state (Js.Unsafe.coerce Dom_html.window##.history)##.state)
+
 let update_state () =
-  set_state !active_page.page_id
+  set_state !active_page.page_id !active_page.fragment
     { template = Request_info.get_request_template ()
     ; position = Mod_dom.getDocumentScroll ()
     }

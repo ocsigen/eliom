@@ -39,6 +39,9 @@ val session_id : int
 (** A random number identifying the current session of the browser
     tab. *)
 
+val location : unit -> string * string option
+(** The URL of the browser without its fragment, and the fragment *)
+
 val next_state_id : unit -> state_id
 (** A new state id in the current session *)
 
@@ -46,9 +49,21 @@ val history_state : state_id -> string -> Js.js_string Js.t Js.Opt.t
 (** [history_state id uri] is the [history.state] value of the page with
     state [id] at [uri]. *)
 
-val get_state : state_id -> state
-(** Reads the data of a state from the session storage.
-    Raises [Not_found] if there is none. *)
+val read_history_state : 'a Js.t -> saved_state option
+(** [None] if this value of [history.state] was not made by [history_state] *)
+
+val set_entry_state : state_id -> string -> unit
+(** [set_entry_state id uri] sets the state of the current entry of the browser
+    (see [history_state]). *)
+
+val adopt_entry : state_id -> string -> state_id
+(** [adopt_entry id uri] returns the state id of the page of the current entry of
+    the browser, whose state is [(id, uri)]. If it comes from a former session,
+    before the document was loaded again, the entry gets a new state. *)
+
+val get_state : state_id -> string option -> state option
+(** [get_state id fragment] reads the data of the entry of the page [id] with
+    this fragment from the session storage. *)
 
 val update_state : unit -> unit
 (** Saves the template and the scroll position of the active page in
@@ -98,7 +113,9 @@ val is_current : visit -> bool
 type page =
   { page_unique_id : int
   ; page_id : state_id
-  ; mutable url : string
+  ; mutable url : string  (** Without fragment *)
+  ; mutable fragment : string option
+        (** The one of the current entry, if the page is displayed *)
   ; page_status : Page_status.t React.S.t
   ; mutable previous_page : int option
   ; set_page_status : ?step:React.step -> Page_status.t -> unit

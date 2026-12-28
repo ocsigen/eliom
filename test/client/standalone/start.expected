@@ -28,6 +28,8 @@ http://eliom-test:8080/slow
 slow page
 pushState: item?id=4
 back to http://eliom-test:8080/item?id=5
+replaceState: same URL
 item 5
 back to http://eliom-test:8080/nowhere
+replaceState: same URL
 main page
