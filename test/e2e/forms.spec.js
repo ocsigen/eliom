@@ -94,3 +94,13 @@ for (const meth of ["get", "post"]) {
     await point(client);
   });
 }
+
+test("value of the range inputs built by the client", async ({ page }) => {
+  await open(page, "/range");
+  for (const id of ["#server-ranges", "#client-ranges"]) {
+    const inputs = page.locator(`${id} input`);
+    await expect(inputs).toHaveCount(2);
+    await expect(inputs.nth(0)).toHaveValue("200");
+    await expect(inputs.nth(1)).toHaveValue("200");
+  }
+});

@@ -291,6 +291,21 @@ let () =
 
 [%%server.start]
 
+(* Range inputs have the same value whether the server or the client builds
+   them, and whatever the order of their attributes *)
+
+let%shared ranges () =
+  let limits = [a_input_min (`Number 150); a_input_max (`Number 360)] in
+  [ Form.input ~a:limits ~input_type:`Range ~value:200 Form.int
+  ; Raw.input ~a:(a_value "200" :: a_input_type `Range :: limits) () ]
+
+let () =
+  App.register ~service:(get ["range"]) (fun () () ->
+    page "range"
+      [ p ~a:[a_id "server-ranges"] (ranges ())
+      ; Eliom.Content.Html.C.node
+          [%client p ~a:[a_id "client-ranges"] (ranges ())] ])
+
 (* Client and server: server functions, a bus, React events and signals of the
    server, and state of the client process (tab) and of the session *)
 
