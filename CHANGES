@@ -7,6 +7,8 @@
   http or https URL, or without __eliom_app_name. The tab cookie with the name
   of the application is also sent to a server given by a second call to
   init_client_app.
+* Client: Comet does not stop anymore after an error in an onload function,
+  or when the user refuses to leave the page (onbeforeunload).
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: fix the client-side services created with create_attached_get and
   without name: they were not found from their URL.

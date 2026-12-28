@@ -613,12 +613,12 @@ let init () =
         in
         Client_core.reset_request_nodes ();
         if not (is_client_app ()) then dom_history_ready := true;
-        let load_callbacks =
-          flush_onload ()
-          @ [onload_closure_nodes; Client_core.broadcast_load_end]
-        in
+        let load_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
-        run_callbacks load_callbacks;
+        (* Even if a callback fails: Comet waits for it *)
+        Fun.protect ~finally:Client_core.broadcast_load_end (fun () ->
+            run_callbacks load_callbacks
+        );
         Config.debug_time_end "onload";
         Lwt.return_unit
     );
@@ -894,6 +894,7 @@ let set_content_local ?offset ?fragment new_page =
   Client_core.with_load_mutex (fun unlock ->
       let recover () =
         unlock ();
+        Client_core.broadcast_load_end ();
         Config.debug_time_end "set_content_local"
       and really_set () =
         (* Inline CSS in the header to avoid the "flashing effect".
@@ -1033,6 +1034,7 @@ let set_content ~replace ~uri ?offset ?fragment content =
             Lwt.return_unit
           and recover () =
             unlock ();
+            Client_core.broadcast_load_end ();
             Config.debug_time_end "set_content"
           in
           Lwt.catch

@@ -337,7 +337,12 @@ let () =
               Lwt.map
                 (fun (tab, session) ->
                    Printf.sprintf "tab %d, session %d" tab session)
-                (~%count ())] ) ]
+                (~%count ())] )
+      ; ( "ask"
+        , [%client
+            fun () ->
+              Eliom.Client.onbeforeunload (fun () -> Some "Leave?");
+              Lwt.return "will ask"] ) ]
     in
     page "client-server"
       (p ~a:[a_id "last-up"] [txt !last_up]
