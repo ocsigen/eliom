@@ -83,6 +83,25 @@ test("a user who refuses to leave the page still gets the events", async ({
   });
 });
 
+test("a client value that fails in an answer does not stop the events", async ({
+  browser,
+}) => {
+  await inTwoBrowsers(browser, async (a, b) => {
+    const counter = b.locator("#counter-down");
+    await expect(counter).toHaveText(/^\d+$/);
+    // The caller gets the error
+    await run(b, "failing-client-value", /on purpose/);
+    // The request that waits for the first event was sent before the error
+    for (let i = 0; i < 2; i++) {
+      const before = Number(await counter.textContent());
+      await run(a, "increment", "sent");
+      await expect
+        .poll(async () => Number(await counter.textContent()))
+        .toBeGreaterThan(before);
+    }
+  });
+});
+
 // The page that receives the signal is not displayed any more
 test("signal of the server that changes the URL", async ({ browser }) => {
   await inTwoBrowsers(browser, async (a, b) => {

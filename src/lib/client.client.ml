@@ -712,12 +712,21 @@ let call_ocaml_service
   in
   Client_core.with_load_mutex (fun unlock ->
       Client_core.set_loading_phase ();
-      let* content, request_data = unwrap_caml_content content in
-      do_request_data request_data;
-      Client_core.reset_request_nodes ();
-      let load_callbacks = [Client_core.broadcast_load_end] in
-      unlock ();
-      run_callbacks load_callbacks;
+      let* content =
+        Lwt.finalize
+          (fun () ->
+            let* content, request_data = unwrap_caml_content content in
+            do_request_data request_data;
+            Client_core.reset_request_nodes ();
+            Lwt.return content
+          )
+          (* Even if a client value fails: Comet waits for it *)
+          (fun () ->
+            unlock ();
+            Client_core.broadcast_load_end ();
+            Lwt.return_unit
+          )
+      in
       match content with
       | `Success result -> Lwt.return result
       | `Failure msg -> Lwt.fail (Client_value.Exception_on_server msg)

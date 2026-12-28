@@ -306,6 +306,11 @@ let client_value =
   Eliom.Client.server_function [%json: unit] (fun () ->
     Lwt.return [%client ("made by a client value" : string)])
 
+(* The same, but the initialisation of the client value fails *)
+let failing_client_value =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return [%client (failwith "on purpose" : string)])
+
 let bus = Eliom.Bus.create [%json: string]
 let counter, set_counter = React.S.create 0
 let counter_down = Eliom.Eliom_react.S.Down.of_react counter
@@ -436,6 +441,7 @@ let () =
       ; ( "fail"
         , [%client fun () -> Lwt.map (fun () -> "no exception") (~%fail ())] )
       ; "client-value", [%client fun () -> ~%client_value ()]
+      ; "failing-client-value", [%client fun () -> ~%failing_client_value ()]
       ; ( "increment"
         , [%client fun () -> Lwt.map (fun () -> "sent") (~%increment ())] )
       ; "up", [%client fun () -> Lwt.map (fun () -> "sent") (~%up "sent up")]
