@@ -265,9 +265,9 @@ type changepage_event =
     takes place during a navigation in history. *)
 
 val onchangepage : (changepage_event -> unit Lwt.t) -> unit
-(** Run some code *before* the next page change, that is, before each
-    call to a page-producing service handler.
-    Just like onpreload, handlers registered with onchangepage only
+(** Run some code {e before} the next page change. If the server sends the new
+    page, this code runs when the answer has arrived.
+    Just like {!onload}, handlers registered with onchangepage only
     apply to the next page change. *)
 
 module Page_status : sig
