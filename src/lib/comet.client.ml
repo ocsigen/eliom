@@ -405,6 +405,17 @@ end = struct
     match p with
     | _, Ecb.Stateful (Ecb.Commands commands) ->
         queue := List.rev_append (Array.to_list commands) !queue;
+        (* Close together the channels that are closed at the same time. The
+           other commands do not wait: a reader needs them. *)
+        let is_close = function
+          | Ecb.Close _ -> true
+          | Ecb.Register _ -> false
+        in
+        let* () =
+          if Array.for_all is_close commands
+          then Lwt.pause ()
+          else Lwt.return_unit
+        in
         let* () = Client.wait_load_end () in
         let q = !queue in
         if q <> []

@@ -598,6 +598,12 @@ let () =
             fun () ->
               Eliom.Comet.Channel.close (Queue.pop readers);
               Lwt.return_unit]
+      ; action "close-readers"
+          [%client
+            fun () ->
+              Queue.iter Eliom.Comet.Channel.close readers;
+              Queue.clear readers;
+              Lwt.return_unit]
       ; action "tick" [%client fun () -> ~%send_ticks (1, 1)]
       ; action "large-ticks" [%client fun () -> ~%send_ticks (50, 100_000)] ])
 

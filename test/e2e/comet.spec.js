@@ -193,3 +193,15 @@ test("close a channel when the server has created another one with the same name
   await page.click("#tick");
   await expect(reader).toHaveText("1");
 });
+
+test("close several channels with one request", async ({ page }) => {
+  const closed = closedChannels(page);
+  await open(page, "/comet");
+  await page.click("#read-process-channel");
+  await expect(page.locator("#reader-1")).toHaveText("0");
+  await page.click("#read-named-channel");
+  await expect(page.locator("#reader-2")).toHaveText("0");
+  await page.click("#close-readers");
+  await expect.poll(() => closed.flat()).toHaveLength(2);
+  expect(closed).toHaveLength(1);
+});
