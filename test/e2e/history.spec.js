@@ -1424,6 +1424,49 @@ test("an action without page: the page displayed is not left", async ({
   expect(await logs(page)).toEqual(["answered", "changed"]);
 });
 
+test("a page of the server refused by the user: the page is not left", async ({
+  page,
+}) => {
+  let leave = false;
+  page.on("dialog", (dialog) => (leave ? dialog.accept() : dialog.dismiss()));
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#on-change");
+  await page.click("#ask");
+  const asked = page.waitForEvent("dialog");
+  await page.click("#to-again");
+  await asked;
+  await title(page, "a");
+  await expect(page).toHaveURL(/\/client\/a$/);
+  expect(await logs(page)).toEqual([]);
+  leave = true;
+  await page.click("#to-again");
+  await title(page, "again");
+  expect(await logs(page)).toEqual(["changed"]);
+});
+
+test("the page remains because onchangepage fails: it asks again", async ({
+  page,
+}) => {
+  let questions = 0;
+  page.on("dialog", (dialog) => {
+    questions++;
+    return dialog.accept();
+  });
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#on-change-failing");
+  await page.click("#ask");
+  await page.click("#to-again");
+  await expect.poll(() => questions).toBe(1);
+  await page.waitForTimeout(200);
+  await title(page, "a");
+  await page.click("#to-again");
+  await title(page, "again");
+  expect(questions).toBe(2);
+});
+
 // The server generates the first page again
 test("back to a page of the server: the event of onchangepage", async ({
   page,

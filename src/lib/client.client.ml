@@ -87,13 +87,33 @@ let onbeforeunload, run_onbeforeunload, flush_onbeforeunload =
   in
   add, (fun () -> run (get ())), flush
 
-let run_onunload_wrapper set_content cancel =
+(* Asks the user whether to leave the page. If they accept, the onbeforeunload
+   handlers are returned, and not registered anymore. *)
+let ask_to_leave () =
   match run_onbeforeunload () with
-  | Some s when not (confirm "%s" s) -> cancel ()
-  | _ ->
-      ignore (flush_onbeforeunload ());
+  | Some s when not (confirm "%s" s) -> None
+  | _ -> Some (flush_onbeforeunload ())
+
+let run_onunload_wrapper set_content cancel =
+  match ask_to_leave () with
+  | None -> cancel ()
+  | Some _ ->
       run_callbacks (flush_onunload ());
       set_content ()
+
+(* Runs [before], then [f], unless the user refuses to leave the page. If
+   [before] fails, the page remains, with its onbeforeunload handlers. *)
+let when_leaving ~before f =
+  match ask_to_leave () with
+  | None -> Lwt.return_unit
+  | Some handlers ->
+      let* () =
+        Lwt.catch before (fun exn ->
+            List.iter onbeforeunload handlers;
+            Lwt.reraise exn
+        )
+      in
+      f ()
 
 let lwt_onload () =
   let t, u = Lwt.wait () in
@@ -1010,8 +1030,9 @@ let set_content ~replace ?target ~uri ?offset ?fragment content =
   match content with
   | None -> Lwt.return_unit
   | Some content ->
-      (* Too early if the user then refuses to leave the page (onbeforeunload) *)
-      let* () = run_onchangepage ?target uri in
+      (* The onchangepage handlers cannot run in [really_set]: they can need the
+         mutex, for a server function *)
+      when_leaving ~before:(fun () -> run_onchangepage ?target uri) @@ fun () ->
       Client_core.with_load_mutex (fun unlock ->
           unless_superseded @@ fun () ->
           let really_set () =

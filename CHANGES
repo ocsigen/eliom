@@ -96,6 +96,9 @@
   is generating do not run with another page displayed before it anymore. They do
   not run at all if the page is not displayed, because the user has gone
   elsewhere.
+* Client: the functions given to onchangepage do not run anymore if the user
+  refuses to leave the page (onbeforeunload) for a page of the server. They run
+  when the user really leaves the page.
 * Client: when the back button asks the server for the page, the functions given
   to onchangepage receive its target_id (it was None), and in_cache is about
   this page, and not about the current one.

@@ -332,7 +332,14 @@ val onchangepage : (changepage_event -> unit Lwt.t) -> unit
 (** Run some code {e before} the next page change. If the server sends the new
     page, this code runs when the answer has arrived.
     Just like {!onload}, handlers registered with onchangepage only
-    apply to the next page change. *)
+    apply to the next page change.
+
+    If the user refuses to leave the page (see {!onbeforeunload}), they do not
+    run, and wait for the next page change. There is one exception: when
+    {!change_page}, a link or a form calls a service implemented on the client,
+    they have already run, because the question is asked once the page is
+    generated. If one of them calls {!onbeforeunload}, the user can be asked
+    twice. *)
 
 val outside_page : (unit -> 'a) -> 'a
 (** [outside_page f] runs [f], and the threads that it starts, outside of any

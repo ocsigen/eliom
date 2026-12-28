@@ -889,6 +889,11 @@ let client_page name =
                     fun () ->
                       Eliom.Client.onchangepage (fun _ ->
                         Lwt.map (fun _ -> ()) (answer ()))]
+              ; button "on-change-failing"
+                  [%client
+                    fun () ->
+                      Eliom.Client.onchangepage (fun _ ->
+                        Lwt.fail_with "on purpose")]
               ; button "add-entry"
                   [%client
                     fun () -> Eliom.Client.change_url ~service:~%client_b ()]
