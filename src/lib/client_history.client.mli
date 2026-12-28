@@ -128,9 +128,10 @@ module History : sig
   val future : unit -> string list
 
   val max_num_doms : int option ref
-  (** The maximum distance from the active page of the pages whose DOM
-      is kept in the cache. *)
+  (** The maximum number of pages whose DOM is kept in the cache. No limit
+      with [None]. *)
 
   val garbage_collect_doms : unit -> unit
-  (** Removes the DOMs too far from the active page from the cache. *)
+  (** Keeps in the cache the [max_num_doms] DOMs nearest to the active page,
+      and removes the other ones. *)
 end
