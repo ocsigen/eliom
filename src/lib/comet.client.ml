@@ -741,22 +741,27 @@ let stateless_handler_table :
     (Ecb.comet_service, Service_handler.stateless handler) Hashtbl.t =
   Hashtbl.create 1
 
+(* Two services are the same whatever their queues of commands: the queue
+   changes, and each answer of the server comes with a new one *)
+let handler_key (Ecb.Comet_service (service, _)) =
+  Ecb.Comet_service (service, ref [])
+
 let init (service : Ecb.comet_service) kind table =
   let hd_service_handler = Service_handler.make service kind in
   let hd = {hd_service_handler; hd_answers = lazy (Lwt.return End)} in
   hd.hd_answers <- next_answers hd;
-  Hashtbl.add table service hd;
+  Hashtbl.add table (handler_key service) hd;
   hd
 
 let get_stateful_hd (service : Ecb.comet_service) :
     Service_handler.stateful handler =
-  try Hashtbl.find stateful_handler_table service
+  try Hashtbl.find stateful_handler_table (handler_key service)
   with Not_found ->
     init service Service_handler.stateful stateful_handler_table
 
 let get_stateless_hd (service : Ecb.comet_service) :
     Service_handler.stateless handler =
-  try Hashtbl.find stateless_handler_table service
+  try Hashtbl.find stateless_handler_table (handler_key service)
   with Not_found ->
     init service Service_handler.stateless stateless_handler_table
 

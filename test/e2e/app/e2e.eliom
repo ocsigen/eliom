@@ -428,11 +428,13 @@ let () =
 [%%server.start]
 
 let comet = get ["comet"]
+let react_values = get ["react-values"]
 
 (* Each client process has its own state, so that the tests do not disturb each
    other *)
 type comet_state =
-  { tick : string -> unit
+  { ticks : string React.E.t
+  ; tick : string -> unit
   ; site_bus : (string, string) Eliom.Bus.t
   ; site_channel : string Eliom.Comet.Channel.t
   ; external_channel : string Eliom.Comet.Channel.t
@@ -444,7 +446,8 @@ let comet_state =
     ~scope:Eliom.Common.default_process_scope (fun () ->
     let ticks, tick = React.E.create () in
     let name = Eliom.Lib.make_cryptographic_safe_string () in
-    { tick = (fun text -> tick text)
+    { ticks
+    ; tick = (fun text -> tick text)
     ; site_bus = Eliom.Bus.create ~scope:`Site [%json: string]
     ; site_channel =
         Eliom.Comet.Channel.create_from_events ~scope:`Site ~name ticks
@@ -521,7 +524,12 @@ let () =
             [txt id] ]
     in
     page "comet"
-      [ result "bus"
+      [ p
+          [ a
+              ~a:[a_id "to-react-values"]
+              ~service:react_values
+              [txt "react values"] () ]
+      ; result "bus"
       ; result "site-channel"
       ; result "reader-1"
       ; result "reader-2"
@@ -567,3 +575,30 @@ let () =
               Lwt.return_unit]
       ; action "tick" [%client fun () -> ~%send_ticks (1, 1)]
       ; action "large-ticks" [%client fun () -> ~%send_ticks (50, 100_000)] ])
+
+(* An event and a signal of the server, used by the nodes of the page *)
+let () =
+  App.register ~service:react_values (fun () () ->
+    let {ticks; _} = Eliom.Reference.Volatile.get comet_state in
+    let event = Eliom.Eliom_react.Down.of_react ticks in
+    let signal =
+      Eliom.Eliom_react.S.Down.of_react (React.S.hold "nothing" ticks)
+    in
+    let result id node = p [txt (id ^ ": "); span ~a:[a_id id] [node]] in
+    page "react-values"
+      [ p [a ~a:[a_id "to-comet"] ~service:comet [txt "comet"] ()]
+      ; result "event"
+          (Eliom.Content.Html.C.node
+             [%client
+               Eliom.Content.Html.R.txt (React.S.hold "nothing" ~%event)])
+      ; result "signal"
+          (Eliom.Content.Html.C.node
+             [%client Eliom.Content.Html.R.txt ~%signal])
+      ; p
+          [ button
+              ~a:
+                [ a_id "tick"
+                ; a_onclick
+                    [%client
+                      fun _ -> Lwt.async (fun () -> ~%send_ticks (1, 1))] ]
+              [txt "tick"] ] ])

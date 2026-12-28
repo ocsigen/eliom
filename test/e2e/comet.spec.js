@@ -134,3 +134,23 @@ test("close a channel that has two readers", async ({ page }) => {
   await expect(two).toHaveText("end");
   await expect.poll(() => closed.flat()).toHaveLength(1);
 });
+
+test("a second page that opens several channels", async ({ page }) => {
+  const title = page.locator("#title");
+  await open(page, "/react-values");
+  await page.click("#to-comet");
+  await expect(title).toHaveText("comet");
+  await page.click("#to-react-values");
+  await expect(title).toHaveText("react-values");
+  await page.click("#tick");
+  for (const id of ["#event", "#signal"])
+    await expect(page.locator(id)).toHaveText("x");
+  // The client waits for the next message. Two handlers would send dozens of
+  // requests.
+  let requests = 0;
+  page.on("request", (request) => {
+    if (isComet(request)) requests++;
+  });
+  await page.waitForTimeout(500);
+  expect(requests).toBeLessThan(10);
+});

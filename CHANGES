@@ -21,6 +21,10 @@
   Before, the next read waited for ever.
 * Client: Bus.close keeps the channel of a client process open as long as
   another reader uses it, as it did for the site.
+* Client: a page that opens several channels of the client process, visited
+  after another one, does not create a second Comet handler anymore. The two
+  handlers interrupted the requests of each other without end, and messages
+  could be lost.
 
 ===== 13.0.0 (2026-11-01) =====
 * Dependencies
