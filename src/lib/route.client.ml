@@ -113,3 +113,24 @@ let call_service info =
       find_service 0. global_tables None ()
         {info with i_subpath = path_in_site info.i_subpath}
   | na -> call_naservice (Common.na_key_serv_of_req na) global_tables
+
+(* When the server does not find the service without path, or the attached
+   service, that a request asks for (its URL is too old, for example), it tries
+   again without this service and its parameters. This is the new request,
+   if any. *)
+let without_unknown_service ({i_get_params; i_post_params; _} as info) =
+  let get i_get_params =
+    Some {info with i_meth = `Get; i_get_params; i_post_params = []}
+  and {Common.svc_nonatt_info; svc_state_info; svc_other_get_params; _} =
+    Common.get_service_params i_get_params i_post_params
+  in
+  match svc_nonatt_info, svc_state_info with
+  | Common.RNa_no, (Common.RAtt_no, Common.RAtt_no) -> None
+  | Common.RNa_no, (_, Common.RAtt_no) -> get svc_other_get_params
+  | Common.RNa_no, _ -> get i_get_params
+  | na, _ ->
+      if
+        Hashtbl.mem global_tables.A.Container.t_na_services
+          (Common.na_key_serv_of_req na)
+      then None
+      else get svc_other_get_params

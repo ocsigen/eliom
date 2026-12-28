@@ -167,6 +167,10 @@
   dir and another one on dir/x, or a service with a suffix on dir, cannot have
   the same priority: the registration raises Eliom_page_erasing. If dir/x has a
   higher priority than dir, the page dir is not found anymore.
+* Client: a standalone program displays the page of the path of a URL if its
+  attached service, or its service without path, does not exist (a random name
+  of a previous load, for example), as the server does. Before, it displayed
+  the default page, or change_page_uri failed.
 * Client: in a client app, the error of the page displayed after an action is
   not replaced by "no client-side service" anymore.
 * Server: decoding no longer loops on a set whose elements can be absent, such

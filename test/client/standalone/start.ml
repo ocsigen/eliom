@@ -11,6 +11,12 @@ let item =
     ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
     ()
 
+(* A service that displays a page, so that the URL changes *)
+let page =
+  Service.create ~path:(Eliom.Service.Path ["page"])
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
+    ()
+
 let slow = Service.create ~path:(Eliom.Service.Path ["slow"]) ~meth:unit_get ()
 let slow_result, wake_slow = Lwt.wait ()
 
@@ -43,6 +49,13 @@ let () =
   Eliom.Registration.Unit.register ~service:item (fun id () ->
       Printf.printf "item %d\n%!" id;
       if id = 0 then failwith "no item 0" else Lwt.return_unit
+  );
+  Eliom.Registration.Html.register ~service:page (fun id () ->
+      Printf.printf "page %d\n%!" id;
+      Lwt.return
+        (Eliom.Content.Html.Of_dom.of_html
+           Js_of_ocaml.(Js.Unsafe.global##emptyPage ())
+        )
   )
 
 let start ~default url =
@@ -107,4 +120,15 @@ let () =
   (* The page of the URL, or the default one *)
   go_back "http://eliom-test:8080/item?id=5";
   go_back "http://eliom-test:8080/nowhere";
+  (* A service that does not exist anymore: the page of the path, with its URL *)
+  go_back "http://eliom-test:8080/item?id=6&__co_eliom_x=1&__eliom__=old";
+  go_back "http://eliom-test:8080/nowhere?__co_eliom_x=1&__eliom__=old";
+  let* () =
+    Lwt_list.iter_s
+      (fun url -> start ~default:main ("http://eliom-test:8080" ^ url))
+      [ "/page?id=1&__co_eliom_x=1&__eliom__=old"
+      ; "/page?id=2&__na_eliom_x=1&__eliom_na__name=old"
+      ; "/nowhere?__co_eliom_x=1&__eliom__=old"
+      ]
+  in
   Lwt.return_unit

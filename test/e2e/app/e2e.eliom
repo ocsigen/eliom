@@ -784,6 +784,10 @@ let client_save =
   Eliom.Service.create_attached_post ~fallback:client_b
     ~post_params:(Eliom.Parameter.string "text") ()
 
+(* Without client-side handler, on the path of b *)
+let server_attached =
+  Eliom.Service.create_attached_get ~fallback:client_b ~get_params:P.unit ()
+
 let client_action =
   Eliom.Service.create ~path:Eliom.Service.No_path
     ~meth:(Eliom.Service.Post (P.unit, P.unit))
@@ -809,6 +813,7 @@ let client_acting = ~%client_acting
 let client_forward = ~%client_forward
 let again = ~%again
 let client_save = ~%client_save
+let server_attached = ~%server_attached
 let client_action = ~%client_action
 let server_action = ~%server_action
 let left = ref false
@@ -861,6 +866,10 @@ let client_page name =
         fun () ->
           Lwt.async (fun () ->
             Eliom.Client.change_page ~replace:true ~service:~%service () ())]
+  and uri id url =
+    button id
+      [%client
+        fun () -> Lwt.async (fun () -> Eliom.Client.change_page_uri ~%url)]
   in
   let change_uri ~replace id service =
     button id
@@ -967,6 +976,9 @@ let client_page name =
               ; button "add-entry"
                   [%client
                     fun () -> Eliom.Client.change_url ~service:~%client_b ()]
+              ; uri "uri-attached"
+                  (Eliom.Eliom_uri.make_string_uri ~absolute:true
+                     ~service:server_attached ())
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"
@@ -1051,6 +1063,7 @@ let () =
   App.register ~service:client_acting (fun () () -> client_page "acting");
   App.register ~service:client_forward (fun () () -> client_page "forward");
   App.register ~service:client_save (fun () text -> client_page text);
+  App.register ~service:server_attached (fun () () -> client_page "attached");
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
     let _ : unit Eliom.Client_value.t =

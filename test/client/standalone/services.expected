@@ -8,7 +8,9 @@ dir: registered
 dir/x: page erasing dir
 dir with a suffix: page erasing dir
 dir/x, priority 1: registered
+unknown service, without server: service of the path
 start with a server: Not_standalone
 create with a server: Not_standalone
 create_attached_get with a server: Not_standalone
 create_attached_post with a server: Not_standalone
+unknown service, with a server: no service

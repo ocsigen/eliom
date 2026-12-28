@@ -1201,12 +1201,24 @@ let route_path ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
 
 (* For the path of a directory, the server redirects to the same path with a
    slash at the end *)
-let route info =
+let rec route info =
   Lwt.catch
     (fun () -> route_path info)
     (function
       | Route.Is_directory ->
-          route_path {info with Route.i_subpath = info.Route.i_subpath @ [""]}
+          route {info with Route.i_subpath = info.Route.i_subpath @ [""]}
+      | (Common.Eliom_404 | Common.Eliom_Wrong_parameter) as exn
+        when not (has_server ()) -> (
+        (* With a server, only the server knows whether the service exists. A
+           mobile application, which does not ask it, gets the error. *)
+        match Route.without_unknown_service info with
+        | Some info ->
+            Logs.debug ~src:section_page (fun fmt ->
+                fmt "Unknown service, try without it"
+            );
+            route info
+        | None -> Lwt.reraise exn
+      )
       | exn -> Lwt.reraise exn
       )
 

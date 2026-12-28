@@ -74,3 +74,25 @@
   -> pathless post 2
 /low/page?__na_eliom_x=1&__eliom_na__name=pathless (POST __eliom_na__name=pathless_post x=2)
   -> pathless post 2
+/attached?y=1&__co_eliom_x=1&__eliom__=unknown
+  -> any y=1
+/attached?__co_eliom_x=1&__eliom_n__=unknown
+  -> any 
+/attached?__co_eliom_y=1&__eliom__=a
+  -> any 
+/nowhere?__co_eliom_x=1&__eliom__=unknown
+  -> no page
+/suffix/dir?__co_eliom_x=1&__eliom__=unknown
+  -> dir
+/attached (POST __eliom_p__=unknown __co_eliom_x=1)
+  -> any 
+/attached?__co_eliom_x=1&__eliom__=a (POST __eliom_p__=unknown __co_eliom_x=2)
+  -> a 1
+/low/page?__na_eliom_x=1&__eliom_na__name=unknown
+  -> page
+/suffix/dir?__na_eliom_x=1&__eliom_na__name=unknown
+  -> dir
+/low/page (POST __eliom_na__name=unknown x=1)
+  -> page
+/low/page?__na_eliom_x=1&__eliom_na__name=pathless (POST __eliom_na__name=unknown x=1)
+  -> pathless 1

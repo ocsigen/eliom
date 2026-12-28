@@ -146,6 +146,16 @@ test("change_page_uri with a fragment", async ({ page }) => {
   await expect(page.locator("#bottom")).toBeInViewport();
 });
 
+test("change_page_uri to an attached service that only the server has", async ({
+  page,
+}) => {
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#uri-attached");
+  // Not b, that the client has on the same path
+  await title(page, "attached");
+});
+
 test("back from a page whose load fails", async ({ page }) => {
   await open(page, "/steps");
   await markDocument(page);

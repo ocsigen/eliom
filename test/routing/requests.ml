@@ -53,4 +53,22 @@ let all =
       ( "/low/page?__na_eliom_x=1&__eliom_na__name=pathless"
       , ["__eliom_na__name", "pathless_post"; "x", "2"]
       )
+  ; (* Unknown services *)
+    Get "/attached?y=1&__co_eliom_x=1&__eliom__=unknown"
+  ; Get "/attached?__co_eliom_x=1&__eliom_n__=unknown"
+  ; Get "/attached?__co_eliom_y=1&__eliom__=a"
+  ; Get "/nowhere?__co_eliom_x=1&__eliom__=unknown"
+  ; Get "/suffix/dir?__co_eliom_x=1&__eliom__=unknown"
+  ; Post ("/attached", ["__eliom_p__", "unknown"; "__co_eliom_x", "1"])
+  ; Post
+      ( "/attached?__co_eliom_x=1&__eliom__=a"
+      , ["__eliom_p__", "unknown"; "__co_eliom_x", "2"]
+      )
+  ; Get "/low/page?__na_eliom_x=1&__eliom_na__name=unknown"
+  ; Get "/suffix/dir?__na_eliom_x=1&__eliom_na__name=unknown"
+  ; Post ("/low/page", ["__eliom_na__name", "unknown"; "x", "1"])
+  ; Post
+      ( "/low/page?__na_eliom_x=1&__eliom_na__name=pathless"
+      , ["__eliom_na__name", "unknown"; "x", "1"]
+      )
   ]
