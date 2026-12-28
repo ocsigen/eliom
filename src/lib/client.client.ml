@@ -1516,14 +1516,12 @@ let restore_history_dom id =
   | _ -> Logs.err ~src:section (fun fmt -> fmt "cannot find DOM in history")
 
 let revisit full_uri state_id =
-  let state =
-    try get_state state_id
-    with Not_found ->
-      failwith
-        (Printf.sprintf
-           "revisit: state id %x/%x not found in sessionStorage (%s)"
-           state_id.session_id state_id.state_index full_uri
-        )
+  let template, offset =
+    match get_state state_id with
+    | {template; position} -> template, Some position
+    | exception Not_found ->
+        (* The user left the page before it was displayed *)
+        None, None
   in
   let target_id = state_id.state_index in
   let ev =
@@ -1543,10 +1541,10 @@ let revisit full_uri state_id =
     restore_history_dom target_id;
     set_current_uri uri;
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-    scroll_to_fragment ~offset:state.position fragment;
+    scroll_to_fragment ?offset fragment;
     (* Wait for the dom to be repainted before scrolling *)
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
-    scroll_to_fragment ~offset:state.position fragment;
+    scroll_to_fragment ?offset fragment;
     (* When we use iPhone, we need to wait for one more
        [request_animation_frame] before scrolling. The function
        [scroll_to_fragment] is called twice. In other words, we want to call
@@ -1563,7 +1561,7 @@ let revisit full_uri state_id =
     let reload_function =
       Option.bind old_page (fun page -> page.reload_function)
     in
-    match reload_function, state.template with
+    match reload_function, template with
     | Some f, _ ->
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page again"
@@ -1581,7 +1579,7 @@ let revisit full_uri state_id =
               handle_result ~uri:(get_current_uri ()) ~replace:true
                 (Lwt.return r)
         in
-        scroll_to_fragment ~offset:state.position fragment;
+        scroll_to_fragment ?offset fragment;
         Lwt.return_unit
     | None, (Some t as template)
       when template = Request_info.get_request_template () ->
@@ -1595,7 +1593,7 @@ let revisit full_uri state_id =
             Request.string_result
         in
         let* () = set_template_content content ~replace:true ~uri in
-        scroll_to_fragment ~offset:state.position fragment;
+        scroll_to_fragment ?offset fragment;
         Lwt.return_unit
     | None, _ when is_client_app () ->
         Logs.debug ~src:section_page (fun fmt ->
@@ -1635,7 +1633,7 @@ let revisit full_uri state_id =
         let* () =
           handle_result ~replace:true ~uri:full_uri (Lwt.return result)
         in
-        scroll_to_fragment ~offset:state.position fragment;
+        scroll_to_fragment ?offset fragment;
         Lwt.return_unit
     | None, _ ->
         Logs.debug ~src:section_page (fun fmt ->
@@ -1650,7 +1648,7 @@ let revisit full_uri state_id =
           Request.http_get ~expecting_process_page:true uri []
             Request.xml_result
         in
-        set_content ~uri ~replace:true ~offset:state.position ?fragment content
+        set_content ~uri ~replace:true ?offset ?fragment content
   in
   Lwt.async @@ fun () ->
   with_progress_cursor
@@ -1660,7 +1658,7 @@ let revisit full_uri state_id =
             fmt "revisit: uri = get_current_uri"
         );
         !active_page.page_id <- state_id;
-        scroll_to_fragment ~offset:state.position fragment;
+        scroll_to_fragment ?offset fragment;
         Lwt.return_unit
       )
       else if is_in_cache state_id
