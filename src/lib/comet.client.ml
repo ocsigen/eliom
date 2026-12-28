@@ -255,20 +255,20 @@ end = struct
     ; mutable active_wakener : unit Lwt.u
     ; mutable restart_waiter : Ecb.answer Lwt.t
     ; mutable restart_wakener : Ecb.answer Lwt.u
-    ; mutable active_channels : Lib.String.Set.t
+    ; mutable active_channels : int Lib.String.Table.t
+          (** The number of readers of each channel *)
     }
 
   type stateful_state = int ref (* id of the next request *)
 
-  type stateless_state_ =
-    { count : int
-    ; position : Ecb.position  (** The next message to receive *)
+  type stateless_channel =
+    { position : Ecb.position  (** The next message to receive *)
     ; history : Ecb.position option
           (** The last messages, for a new reader: the other readers have already
               received them *)
     }
 
-  type stateless_state = stateless_state_ Lib.String.Table.t ref
+  type stateless_state = stateless_channel Lib.String.Table.t ref
 
   type channel_state =
     | Stateful_state of stateful_state
@@ -299,7 +299,7 @@ end = struct
     Dom_html.(add_listener document (Event.make "visibilitychange") f)
 
   let set_activity hd v =
-    if Lib.String.Set.is_empty hd.hd_activity.active_channels
+    if Lib.String.Table.is_empty hd.hd_activity.active_channels
     then hd.hd_activity.active <- `Inactive
     else if v <> hd.hd_activity.active
     then
@@ -424,7 +424,7 @@ end = struct
     | Stateless_state map ->
         let l =
           Lib.String.Table.fold
-            (fun channel {position; history; _} l ->
+            (fun channel {position; history} l ->
               let l = (channel, position) :: l in
               (* First, as a new reader begins with the first message that it
                  receives *)
@@ -438,8 +438,8 @@ end = struct
 
   let stop_waiting hd chan_id =
     hd.hd_activity.active_channels <-
-      Lib.String.Set.remove chan_id hd.hd_activity.active_channels;
-    if Lib.String.Set.is_empty hd.hd_activity.active_channels
+      Lib.String.Table.remove chan_id hd.hd_activity.active_channels;
+    if Lib.String.Table.is_empty hd.hd_activity.active_channels
     then set_activity hd `Inactive
 
   let update_stateful_state hd message =
@@ -473,9 +473,9 @@ end = struct
 
   let close_all_channels hd =
     let s = hd.hd_activity.active_channels in
-    Lib.String.Set.iter (fun chan_id -> stop_waiting hd chan_id) s;
-    Lib.String.Set.fold
-      (fun chan_id l ->
+    Lib.String.Table.iter (fun chan_id _ -> stop_waiting hd chan_id) s;
+    Lib.String.Table.fold
+      (fun chan_id _ l ->
         {msg_chan_id = chan_id; msg_index = None; msg_data = Ecb.Closed} :: l
       )
       s []
@@ -488,15 +488,13 @@ end = struct
             (fun table -> function
               | chan_id, Ecb.Data (_, index) -> (
                 try
-                  let state = Lib.String.Table.find chan_id table in
+                  let channel = Lib.String.Table.find chan_id table in
                   let position =
-                    if position_value state.position < index + 1
-                    then set_position state.position (index + 1)
-                    else state.position
+                    if position_value channel.position < index + 1
+                    then set_position channel.position (index + 1)
+                    else channel.position
                   in
-                  Lib.String.Table.add chan_id
-                    {state with position; history = None}
-                    table
+                  Lib.String.Table.add chan_id {position; history = None} table
                 with Not_found -> table
               )
               | chan_id, Ecb.Closed | chan_id, Ecb.Full ->
@@ -615,33 +613,39 @@ end = struct
          )
       )
 
+  let number_of_readers hd chan_id =
+    Option.value ~default:0
+      (Lib.String.Table.find_opt chan_id hd.hd_activity.active_channels)
+
+  let set_number_of_readers hd chan_id n =
+    hd.hd_activity.active_channels <-
+      Lib.String.Table.add chan_id n hd.hd_activity.active_channels
+
+  let add_reader hd chan_id =
+    set_number_of_readers hd chan_id (number_of_readers hd chan_id + 1)
+
   let close hd chan_id =
-    match hd.hd_state with
-    | Stateful_state _ ->
-        stop_waiting hd chan_id;
-        call_commands hd [|Ecb.Close chan_id|]
-    | Stateless_state map -> (
-      try
-        let state = Lib.String.Table.find chan_id !map in
-        if state.count = 1
-        then (
-          stop_waiting hd chan_id;
+    let readers = number_of_readers hd chan_id in
+    if readers > 1
+    then set_number_of_readers hd chan_id (readers - 1)
+    else (
+      stop_waiting hd chan_id;
+      match hd.hd_state with
+      | Stateful_state _ ->
+          (* Even without reader: the server keeps the messages of a channel
+             until the client closes it *)
+          call_commands hd [|Ecb.Close chan_id|]
+      | Stateless_state map ->
+          if readers = 0
+          then
+            Logs.info ~src:section (fun fmt ->
+                fmt "trying to close a non existent channel: %s" chan_id
+            );
           map := Lib.String.Table.remove chan_id !map
-        )
-        else
-          map :=
-            Lib.String.Table.add chan_id
-              {state with count = state.count - 1}
-              !map
-      with Not_found ->
-        Logs.info ~src:section (fun fmt ->
-            fmt "trying to close a non existent channel: %s" chan_id
-        )
     )
 
   let add_channel_stateful hd chan_id =
-    hd.hd_activity.active_channels <-
-      Lib.String.Set.add chan_id hd.hd_activity.active_channels;
+    add_reader hd chan_id;
     call_commands hd [|Comet_base.Register chan_id|]
 
   let min_pos = function
@@ -658,30 +662,27 @@ end = struct
       | Ecb.After_kind i -> Ecb.After i
       | Ecb.Last_kind i -> Ecb.Last i
     in
-    hd.hd_activity.active_channels <-
-      Lib.String.Set.add chan_id hd.hd_activity.active_channels;
+    add_reader hd chan_id;
     match hd.hd_state with
     | Stateful_state _ -> assert false
     | Stateless_state map ->
-        (let state =
-           try
-             let state = Lib.String.Table.find chan_id !map in
-             let state = {state with count = state.count + 1} in
-             match state, pos with
-             | {position = Ecb.Newest _ | Ecb.After _; history; _}, Ecb.Last _
-               ->
-                 let history =
-                   Option.fold ~none:pos
-                     ~some:(fun history -> min_pos (history, pos))
-                     history
-                 in
-                 {state with history = Some history}
-             | {position; _}, _ ->
-                 {state with position = min_pos (position, pos)}
-           with Not_found -> {count = 1; position = pos; history = None}
-         in
-         map := Lib.String.Table.add chan_id state !map
-        );
+        let channel =
+          match Lib.String.Table.find_opt chan_id !map with
+          | None -> {position = pos; history = None}
+          | Some channel -> (
+            match channel, pos with
+            | {position = Ecb.Newest _ | Ecb.After _; history}, Ecb.Last _ ->
+                let history =
+                  Option.fold ~none:pos
+                    ~some:(fun history -> min_pos (history, pos))
+                    history
+                in
+                {channel with history = Some history}
+            | {position; _}, _ ->
+                {channel with position = min_pos (position, pos)}
+          )
+        in
+        map := Lib.String.Table.add chan_id channel !map;
         restart hd
 
   let init_activity () =
@@ -693,7 +694,7 @@ end = struct
     ; active_wakener
     ; restart_waiter
     ; restart_wakener
-    ; active_channels = Lib.String.Set.empty
+    ; active_channels = Lib.String.Table.empty
     }
 
   let make hd_service hd_kind =
@@ -821,6 +822,16 @@ let check_and_update_position position msg_pos data =
         else false
   )
 
+(* The function that closes each channel, as long as the channel is alive *)
+class type closers = object
+  method set : 'a. 'a Lwt_stream.t -> (unit -> unit) -> unit Js.meth
+  method get : 'a. 'a Lwt_stream.t -> (unit -> unit) Js.Optdef.t Js.meth
+end
+
+let closers : closers Js.t =
+  let weak_map = Js.Unsafe.global##._WeakMap in
+  new%js weak_map
+
 (* stateless channels are registered with a position: when a channel
    is registered more than one time, it is possible to receive old
    messages: the position is used to filter them out. *)
@@ -829,10 +840,16 @@ let register' hd position (_ : Ecb.comet_service) (chan_id : 'a Ecb.chan_id) =
   (* What remains to read. Each step replaces it, otherwise it would keep all
      the next answers. *)
   let rest = ref ([], hd.hd_answers) in
+  let is_open = ref true in
+  let stop () =
+    is_open := false;
+    rest := [], lazy (Lwt.return End)
+  in
   let rec next () =
     match !rest with
     | [], answers -> (
-        let* answer = Lazy.force answers in
+        (* The other readers wait for the same answer *)
+        let* answer = Lwt.protected (Lazy.force answers) in
         match answer with
         | Messages (messages, answers) ->
             rest := messages, answers;
@@ -846,21 +863,25 @@ let register' hd position (_ : Ecb.comet_service) (chan_id : 'a Ecb.chan_id) =
           && check_and_update_position position msg_index msg_data
         then
           match msg_data with
-          | Ecb.Full -> Lwt.fail Channel_full
-          | Ecb.Closed -> Lwt.fail Channel_closed
+          | Ecb.Full -> stop (); Lwt.fail Channel_full
+          | Ecb.Closed -> stop (); Lwt.fail Channel_closed
           | Ecb.Data x -> Lwt.return_some (unmarshal x : 'a)
         else next ()
   in
-  let protect_and_close t =
-    let t' = Lwt.protected t in
-    Lwt.on_cancel t' (fun () ->
-        Service_handler.close hd.hd_service_handler chan_id
-    );
-    t'
+  (* A stream does not tell that the thread that reads it is cancelled: [close]
+     wakes it up *)
+  let closed, set_closed = Lwt.wait () in
+  let close () =
+    if !is_open
+    then (
+      stop ();
+      Service_handler.close hd.hd_service_handler chan_id;
+      Lwt.wakeup set_closed None
+    )
   in
-  (* protect the stream from cancels *)
-  Lwt_stream.from (fun () -> protect_and_close (next ())
-  )
+  let stream = Lwt_stream.from (fun () -> Lwt.pick [next (); closed]) in
+  closers##set stream close;
+  stream
 
 let register_stateful ?(wake = true) service chan_id =
   let hd = get_stateful_hd service in
@@ -907,6 +928,16 @@ let is_active () =
 
 module Channel = struct
   type 'a t = 'a Lwt_stream.t
+
+  let close channel =
+    Js.Optdef.case
+      (closers##get channel)
+      (fun () ->
+        Logs.warn ~src:section (fun fmt ->
+            fmt "Channel.close: this stream is not a channel of the server"
+        )
+      )
+      (fun close -> close ())
 end
 
 let force_link = ()

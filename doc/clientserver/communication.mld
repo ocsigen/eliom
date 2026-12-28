@@ -296,8 +296,8 @@ There are 3 kinds of channels, depending on how you want to send data.
 - Channels created with {!Eliom.Comet.Channel.create_unlimited}
   consume data on the stream only when there is a request from the client.
 
-Channels can be closed on client side by cancelling a thread waiting
-for data on it.
+Channels can be closed on client side with
+{{:../eliom.client/Eliom/Comet/Channel/index.html#val-close}[Eliom.Comet.Channel.close]}.
 
 Like services, channels have a scope (only site or client process).
 The constraints vary with respect to the scope you choose:

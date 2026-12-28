@@ -91,3 +91,46 @@ test("each reader of an external channel receives its history", async ({
   await expect(two).toHaveText("3");
   await expect(one).toHaveText("4");
 });
+
+// The channels of the client process that [page] closes from now on: a list for
+// each request
+const closedChannels = (page) => {
+  const requests = [];
+  page.on("request", (request) => {
+    if (!isComet(request)) return;
+    const commands = decodeURIComponent(request.postData());
+    const closed = commands.match(/\[1,"clientprocess:[^"]*"\]/g);
+    if (closed) requests.push(closed);
+  });
+  return requests;
+};
+
+test("the stream of a channel that is full ends", async ({ page }) => {
+  await open(page, "/comet");
+  // It keeps two messages at most
+  const sent = page.waitForResponse((r) => r.request().method() === "POST");
+  await page.click("#large-ticks");
+  await sent;
+  await page.click("#read-small-channel");
+  await expect(page.locator("#small")).toHaveText("full, then end");
+});
+
+test("close a channel that has two readers", async ({ page }) => {
+  const closed = closedChannels(page);
+  const [one, two] = [page.locator("#reader-1"), page.locator("#reader-2")];
+  await open(page, "/comet");
+  for (const reader of [one, two]) {
+    await page.click("#read-process-channel");
+    await expect(reader).toHaveText("0");
+  }
+  await page.click("#tick");
+  for (const reader of [one, two]) await expect(reader).toHaveText("1");
+  await page.click("#close-first-reader");
+  await expect(one).toHaveText("end");
+  await page.click("#tick");
+  await expect(two).toHaveText("2");
+  expect(closed).toHaveLength(0);
+  await page.click("#close-first-reader");
+  await expect(two).toHaveText("end");
+  await expect.poll(() => closed.flat()).toHaveLength(1);
+});

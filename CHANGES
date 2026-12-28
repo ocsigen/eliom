@@ -14,6 +14,13 @@
   read. Before, the client kept them all until the user left the application,
   and a second reader of the same channel received them again. Now a second
   reader receives the new ones and, for an external channel, its history.
+* Client: new function Comet.Channel.close. The documentation said that
+  cancelling a thread that reads a channel closes it, but this is not the
+  case.
+* Client: the stream of a channel ends after Channel_full or Channel_closed.
+  Before, the next read waited for ever.
+* Client: Bus.close keeps the channel of a client process open as long as
+  another reader uses it, as it did for the site.
 
 ===== 13.0.0 (2026-11-01) =====
 * Dependencies

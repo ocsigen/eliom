@@ -436,6 +436,7 @@ type comet_state =
   ; site_bus : (string, string) Eliom.Bus.t
   ; site_channel : string Eliom.Comet.Channel.t
   ; external_channel : string Eliom.Comet.Channel.t
+  ; small_channel : string Eliom.Comet.Channel.t
   ; process_channel : string Eliom.Comet.Channel.t }
 
 let comet_state =
@@ -455,6 +456,7 @@ let comet_state =
                (Eliom.Request_info.get_hostname ())
                (Eliom.Request_info.get_server_port ()))
           ~name ()
+    ; small_channel = Eliom.Comet.Channel.create_from_events ~size:2 ticks
     ; process_channel = Eliom.Comet.Channel.create_from_events ticks })
 
 (* Server functions send the channels: the page opens none when it is loaded *)
@@ -465,6 +467,10 @@ let get_site_channel =
 let get_external_channel =
   Eliom.Client.server_function [%json: unit] (fun () ->
     Lwt.return (Eliom.Reference.Volatile.get comet_state).external_channel)
+
+let get_small_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).small_channel)
 
 let get_process_channel =
   Eliom.Client.server_function [%json: unit] (fun () ->
@@ -519,6 +525,7 @@ let () =
       ; result "site-channel"
       ; result "reader-1"
       ; result "reader-2"
+      ; result "small"
       ; action "read-bus"
           [%client
             fun () -> count_messages "bus" (Eliom.Bus.stream ~%site_bus)]
@@ -538,7 +545,25 @@ let () =
               Lwt.bind (~%get_site_channel ()) (count_messages "site-channel")]
       ; action "read-external-channel"
           [%client fun () -> read_channel ~%get_external_channel]
+      ; action "read-small-channel"
+          [%client
+            fun () ->
+              let open Lwt.Syntax in
+              let* channel = ~%get_small_channel () in
+              Lwt.catch
+                (fun () -> count_messages "small" channel)
+                (function
+                  | Eliom.Comet.Channel_full ->
+                      fill "small" "full";
+                      let+ message = Lwt_stream.get channel in
+                      if message = None then fill "small" "full, then end"
+                  | exn -> Lwt.fail exn)]
       ; action "read-process-channel"
           [%client fun () -> read_channel ~%get_process_channel]
+      ; action "close-first-reader"
+          [%client
+            fun () ->
+              Eliom.Comet.Channel.close (Queue.pop readers);
+              Lwt.return_unit]
       ; action "tick" [%client fun () -> ~%send_ticks (1, 1)]
       ; action "large-ticks" [%client fun () -> ~%send_ticks (50, 100_000)] ])
