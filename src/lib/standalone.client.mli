@@ -86,6 +86,13 @@ module Service : sig
       root). Without [name], a service without path gets a random name: its
       URL is not valid anymore once the page is reloaded.
 
+      As on the server, the services with the highest [priority] (default: 0)
+      are tried first, then in the order of their registration, and an exact
+      path wins over a suffix. Two services with the same priority cannot be
+      on [dir] and under it ([dir/x], or [dir] with a suffix): the registration
+      raises [Eliom_page_erasing]. With different priorities, the page [dir] is
+      found only if its priority is the highest.
+
       The parameters of the server that need a session or a state ([csrf_safe],
       [max_use], [timeout]...), and [https], are not available.
 

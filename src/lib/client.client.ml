@@ -1196,13 +1196,7 @@ let route_path ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
   Request_info.update_session_info ~path:i_subpath ~all_get_params:i_get_params
     ~all_post_params:(Some i_post_params)
   @@ fun () ->
-  let* result =
-    Route.call_service
-      { info with
-        Route.i_get_params =
-          Common.(remove_prefixed_param nl_param_prefix) i_get_params
-      }
-  in
+  let* result = Route.call_service info in
   Lwt.return (uri, result)
 
 (* For the path of a directory, the server redirects to the same path with a
@@ -1211,8 +1205,8 @@ let route info =
   Lwt.catch
     (fun () -> route_path info)
     (function
-      | Common.Eliom_404 when Route.is_directory info.Route.i_subpath ->
-          route_path {info with i_subpath = info.i_subpath @ [""]}
+      | Route.Is_directory ->
+          route_path {info with Route.i_subpath = info.Route.i_subpath @ [""]}
       | exn -> Lwt.reraise exn
       )
 
@@ -1420,8 +1414,7 @@ and change_page :
 and change_page_unknown
     ?meth ?hostname:_ ?(replace = false) i_subpath i_get_params i_post_params =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page unknown");
-  let i_sess_info = Request_info.get_sess_info ()
-  and i_meth =
+  let i_meth =
     match meth, i_post_params with
     | Some meth, _ -> (meth : [`Get | `Post | `Put | `Delete] :> Common.meth)
     | None, [] -> `Get
@@ -1429,7 +1422,7 @@ and change_page_unknown
   in
   with_new_page ~replace () @@ fun () ->
   let* uri, result =
-    route {Route.i_sess_info; i_subpath; i_meth; i_get_params; i_post_params}
+    route {Route.i_subpath; i_meth; i_get_params; i_post_params}
   in
   handle_result ~replace ~uri (Lwt.return result)
 
@@ -1496,13 +1489,7 @@ let change_page_uri_a
 let route_get full_uri =
   let i_subpath, i_get_params = path_and_args_of_uri full_uri in
   let* uri, result =
-    route
-      { Route.i_sess_info = Request_info.get_sess_info ()
-      ; i_subpath
-      ; i_meth = `Get
-      ; i_get_params
-      ; i_post_params = []
-      }
+    route {Route.i_subpath; i_meth = `Get; i_get_params; i_post_params = []}
   in
   let fragment = snd (Url.split_fragment full_uri) in
   Lwt.return (add_fragment ?fragment uri, result)
