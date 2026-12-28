@@ -439,7 +439,11 @@ type comet_state =
   ; site_channel : string Eliom.Comet.Channel.t
   ; external_channel : string Eliom.Comet.Channel.t
   ; small_channel : string Eliom.Comet.Channel.t
-  ; process_channel : string Eliom.Comet.Channel.t }
+  ; process_channel : string Eliom.Comet.Channel.t
+  ; mutable named_channel : string Eliom.Comet.Channel.t }
+
+let create_named_channel ticks =
+  Eliom.Comet.Channel.create_from_events ~name:"named" ticks
 
 let comet_state =
   Eliom.Reference.Volatile.eref_from_fun
@@ -460,7 +464,8 @@ let comet_state =
                (Eliom.Request_info.get_server_port ()))
           ~name ()
     ; small_channel = Eliom.Comet.Channel.create_from_events ~size:2 ticks
-    ; process_channel = Eliom.Comet.Channel.create_from_events ticks })
+    ; process_channel = Eliom.Comet.Channel.create_from_events ticks
+    ; named_channel = create_named_channel ticks })
 
 (* Server functions send the channels: the page opens none when it is loaded *)
 let get_site_channel =
@@ -478,6 +483,17 @@ let get_small_channel =
 let get_process_channel =
   Eliom.Client.server_function [%json: unit] (fun () ->
     Lwt.return (Eliom.Reference.Volatile.get comet_state).process_channel)
+
+let get_named_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).named_channel)
+
+(* A new channel with the same name, that the client does not know yet *)
+let replace_named_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    let state = Eliom.Reference.Volatile.get comet_state in
+    state.named_channel <- create_named_channel state.ticks;
+    Lwt.return_unit)
 
 (* [n] ticks of [size] characters *)
 let send_ticks =
@@ -534,6 +550,7 @@ let () =
       ; result "reader-1"
       ; result "reader-2"
       ; result "small"
+      ; result "replaced"
       ; action "read-bus"
           [%client
             fun () -> count_messages "bus" (Eliom.Bus.stream ~%site_bus)]
@@ -568,6 +585,14 @@ let () =
                   | exn -> Lwt.fail exn)]
       ; action "read-process-channel"
           [%client fun () -> read_channel ~%get_process_channel]
+      ; action "read-named-channel"
+          [%client fun () -> read_channel ~%get_named_channel]
+      ; action "replace-named-channel"
+          [%client
+            fun () ->
+              Lwt.map
+                (fun () -> fill "replaced" "yes")
+                (~%replace_named_channel ())]
       ; action "close-first-reader"
           [%client
             fun () ->

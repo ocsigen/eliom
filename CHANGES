@@ -25,6 +25,12 @@
   after another one, does not create a second Comet handler anymore. The two
   handlers interrupted the requests of each other without end, and messages
   could be lost.
+* Server: a new Comet channel of a client process replaces the one that has the
+  same name, when the client opens it. Before, the server kept the old one: if
+  the new one was made from another event, the client did not receive its
+  messages. And if the client closed the old one, the new one was lost too.
+* Server: the messages that a Comet channel has when the client opens it are sent
+  at once. Before, they could wait for the next one, or for 20 s.
 
 ===== 13.0.0 (2026-11-01) =====
 * Dependencies

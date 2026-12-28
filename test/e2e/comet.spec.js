@@ -154,3 +154,42 @@ test("a second page that opens several channels", async ({ page }) => {
   await page.waitForTimeout(500);
   expect(requests).toBeLessThan(10);
 });
+
+test("a new channel with the same name", async ({ page }) => {
+  const [one, two] = [page.locator("#reader-1"), page.locator("#reader-2")];
+  await open(page, "/comet");
+  await page.click("#read-named-channel");
+  await expect(one).toHaveText("0");
+  await page.click("#tick");
+  await expect(one).toHaveText("1");
+  await page.click("#replace-named-channel");
+  await expect(page.locator("#replaced")).toHaveText("yes");
+  // Before the client knows the new one
+  await page.click("#tick");
+  await expect(one).toHaveText("2");
+  await page.click("#read-named-channel");
+  await expect(two).toHaveText("1");
+  await page.click("#tick");
+  await expect(two).toHaveText("2");
+});
+
+test("close a channel when the server has created another one with the same name", async ({
+  page,
+}) => {
+  const reader = page.locator("#reader-1");
+  await open(page, "/comet");
+  await page.click("#read-named-channel");
+  await expect(reader).toHaveText("0");
+  await page.click("#tick");
+  await expect(reader).toHaveText("1");
+  await page.click("#replace-named-channel");
+  await expect(page.locator("#replaced")).toHaveText("yes");
+  const answer = page.waitForResponse((r) => isComet(r.request()));
+  await page.click("#close-first-reader");
+  await answer;
+  await expect(reader).toHaveText("end");
+  await page.click("#read-named-channel");
+  await expect(reader).toHaveText("0");
+  await page.click("#tick");
+  await expect(reader).toHaveText("1");
+});
