@@ -43,6 +43,9 @@
 * Client: Page_status.ondead runs the function right away if the page is already
   dead, for example in a thread that calls it after the user has left the page.
   Before, the function never ran.
+* Client: a page that becomes dead forgets the functions given to Page_status,
+  after running those of ondead. Before, the history kept them, with the nodes
+  of the page that they use, until the end of the program.
 * Client: push_history_dom does nothing if a thread calls it after the user has
   left its page. Before, coming back to this page displayed the DOM of another
   one.

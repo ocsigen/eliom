@@ -107,6 +107,7 @@ type page =
   ; mutable dom : Dom_html.bodyElement Js.t option
   ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
   ; mutable visit : visit option
+  ; mutable handlers : unit React.E.t list
   }
 
 let string_of_page p =
@@ -124,7 +125,10 @@ let set_page_status p st =
       fmt "Set page status %d/%d: %s" p.page_unique_id p.page_id.state_index
         (Page_status_t.to_string st)
   );
-  protect (fun () -> p.set_page_status st)
+  protect (fun () -> p.set_page_status st);
+  (* The history keeps the dead pages, but not what the handlers use, such as
+     the nodes of the page *)
+  if st = Dead then p.handlers <- []
 
 let retire_page p =
   set_page_status p @@ match p.dom with Some _ -> Cached | None -> Dead
@@ -163,6 +167,7 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
   ; dom = None
   ; reload_function = None
   ; visit
+  ; handlers = []
   }
 
 let active_page = ref @@ mk_page ~status:Active ()
@@ -296,8 +301,14 @@ module Page_status = struct
   let maybe_just_once ~once e = if once then React.E.once e else e
   let on_event action = React.E.map (fun () -> protect action)
 
+  (* React keeps only weak references to the events *)
+  let keep_handler e =
+    let page = get_this_page () in
+    if React.S.value page.page_status <> Dead
+    then page.handlers <- e :: page.handlers
+
   let stop_event ?(stop = React.E.never) e =
-    Dom_reference.retain_generic (get_this_page ()) ~keep:e;
+    keep_handler e;
     Dom_reference.retain_generic e
       ~keep:(React.E.map (fun () -> React.E.stop ~strong:true e) stop)
 
@@ -330,8 +341,7 @@ module Page_status = struct
     let thread = ref Lwt.return_unit in
     onactive ?now ~stop (fun () -> thread := action ());
     oninactive ~stop (fun () -> Lwt.cancel !thread);
-    Dom_reference.retain_generic (get_this_page ())
-      ~keep:(React.E.map (fun () -> Lwt.cancel !thread) stop)
+    keep_handler (React.E.map (fun () -> Lwt.cancel !thread) stop)
 end
 
 module History = struct

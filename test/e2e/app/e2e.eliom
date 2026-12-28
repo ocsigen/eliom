@@ -854,6 +854,37 @@ let () =
   register "failing" client_failing (fun () -> failwith "on purpose");
   register "twice" client_twice twice_page
 
+(* Pages whose handlers use their nodes *)
+
+[%%server.start]
+
+let watched =
+  Eliom.Service.create
+    ~path:(Eliom.Service.Path ["watched"])
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "n"))
+    ()
+
+let () =
+  App.register ~service:watched (fun n () ->
+    let node = Eliom.Content.Html.D.p [] in
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Eliom.Client.onload (fun () ->
+          let open Js_of_ocaml in
+          let node = Eliom.Content.Html.To_dom.of_element ~%node in
+          let show text = node##.textContent := Js.some (Js.string text) in
+          let open Eliom.Client.Page_status in
+          onactive (fun () -> show "active");
+          oninactive (fun () -> show "inactive");
+          while_active (fun () -> show "active"; fst (Lwt.task ()));
+          ondead (fun () ->
+            show "dead";
+            Console.console##log (Js.string (Printf.sprintf "dead %d" ~%n))))]
+    in
+    page
+      (Printf.sprintf "watched %d" n)
+      [node; p [a ~a:[a_id "next"] ~service:watched [txt "next"] (n + 1)]])
+
 (* Comet: the channels that the client opens and closes *)
 
 [%%server.start]

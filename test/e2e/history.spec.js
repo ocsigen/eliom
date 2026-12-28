@@ -2,7 +2,7 @@
 // URL.
 "use strict";
 const { test, expect } = require("@playwright/test");
-const { open, markDocument, sameDocument } = require("./helpers");
+const { open, collectGarbage, markDocument, sameDocument } = require("./helpers");
 
 // Without loading a document: the client program handles the change
 const title = async (page, text) => {
@@ -740,3 +740,38 @@ for (const [name, answer] of [
     await page.goForward();
     await title(page, "a");
   });
+
+test("the handlers of a dead page do not keep its nodes", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "needs the garbage collector");
+  const dead = [];
+  page.on("console", (message) => {
+    if (message.text().startsWith("dead")) dead.push(message.text());
+  });
+  await open(page, "/watched?n=0");
+  await markDocument(page);
+  await collectGarbage(page);
+  await page.click("#next");
+  // The program keeps the data of the first page, with its nodes
+  for (let n = 1; n <= 3; n++) {
+    await title(page, `watched ${n}`);
+    await page.evaluate(() => {
+      (window.titles ??= []).push(
+        new WeakRef(document.getElementById("title")),
+      );
+    });
+    // It must not collect the handlers of the page displayed
+    await collectGarbage(page);
+    await page.click("#next");
+  }
+  await title(page, "watched 4");
+  await expect.poll(() => dead).toEqual(["dead 0", "dead 1", "dead 2", "dead 3"]);
+  await expect
+    .poll(async () => {
+      await collectGarbage(page);
+      return page.evaluate(() => window.titles.filter((t) => t.deref()).length);
+    })
+    .toBe(0);
+});
