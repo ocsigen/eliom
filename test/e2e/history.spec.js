@@ -19,7 +19,7 @@ const scrollTo = (page, y) =>
           capture: true,
           once: true,
         });
-        window.scrollTo(0, y);
+        window.scrollTo({ top: y, behavior: "instant" });
       }),
     y,
   );
@@ -363,6 +363,70 @@ const addAnchorLink = (page, { id = "anchor", fragment = "bottom" } = {}) =>
     },
     { id, fragment },
   );
+
+for (const variant of ["", ", back to an anchor", ", smooth scrolling"])
+  test(`the page that the user leaves does not move${variant}`, async ({
+    page,
+  }) => {
+    if (variant.includes("smooth"))
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync("html { scroll-behavior: smooth }");
+        document.adoptedStyleSheets = [sheet];
+      });
+    const click = (id) =>
+      page.evaluate((id) => document.getElementById(id).click(), id);
+    await open(page, "/client/b");
+    await markDocument(page);
+    await click("to-slow");
+    await title(page, "slow");
+    if (variant.includes("anchor")) {
+      await addAnchorLink(page);
+      await click("anchor");
+      await expect(page.locator("#bottom")).toBeInViewport();
+    }
+    await scrollTo(page, 700);
+    await click("to-a");
+    await title(page, "a");
+    await scrollTo(page, 100);
+    // What the user sees. The callback of the frame that follows popstate is
+    // registered after the one of Eliom, and runs after it.
+    await page.evaluate(() => {
+      window.e2eFrames = [];
+      const look = () => {
+        const title = document.getElementById("title").textContent;
+        const frame = `${title} ${window.scrollY}`;
+        if (window.e2eFrames.at(-1) !== frame) window.e2eFrames.push(frame);
+        requestAnimationFrame(look);
+      };
+      window.addEventListener("popstate", () => requestAnimationFrame(look));
+    });
+    await page.goBack();
+    await title(page, "slow");
+    await expect
+      .poll(() => page.evaluate(() => window.e2eFrames))
+      .toEqual(["a 100", "slow 700"]);
+  });
+
+test("the position of a page left without scrolling, after a reload", async ({
+  page,
+}) => {
+  const scroll = () => page.evaluate(() => window.scrollY);
+  const click = (id) =>
+    page.evaluate((id) => document.getElementById(id).click(), id);
+  await open(page, "/client/b");
+  await scrollTo(page, 300);
+  await page.reload();
+  await ready(page);
+  await expect.poll(scroll).toBe(300);
+  await markDocument(page);
+  await click("to-a");
+  await title(page, "a");
+  await scrollTo(page, 500);
+  await page.goBack();
+  await title(page, "b");
+  await expect.poll(scroll).toBe(300);
+});
 
 test("ordinary links to an anchor", async ({ page }) => {
   const scroll = () => page.evaluate(() => window.scrollY);
@@ -738,9 +802,11 @@ test("back refused by the user, then a replacement", async ({ page }) => {
   await page.click("#to-a");
   await title(page, "a");
   await page.click("#ask");
+  await scrollTo(page, 100);
   await page.goBack();
   await expect(page).toHaveURL(/\/b$/);
   await title(page, "a");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(100);
   leave = true;
   await page.click("#replace-slow");
   await title(page, "slow");

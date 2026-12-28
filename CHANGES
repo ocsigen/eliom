@@ -36,6 +36,10 @@
    example) becomes Dead.
 ** For a page sent by the server, Page_status.oninactive runs on the previous
    page before the onload functions of the new one, and not after.
+** The page that the user leaves does not jump to the scroll position of the
+   next one just before it is displayed.
+** The scroll position is not lost anymore if the user reloads a page and leaves
+   it without scrolling (WebAssembly).
 ** An entry whose state was set by the program itself is ignored, instead of
    raising an exception.
 ** Ordinary links to an anchor (<a href="/page#x">): back to their entry from

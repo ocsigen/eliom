@@ -1721,6 +1721,17 @@ let revisit ~visit full_uri state_id =
       else generate ()
     )
 
+(* Just after popstate, the browser moves the document to the scroll position of
+   the new entry, but the previous page is still there. Put it back before the
+   user sees it. *)
+let keep_scroll_position ~visit =
+  let page = !active_page and position = Mod_dom.getDocumentScroll () in
+  Lwt.async @@ fun () ->
+  let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
+  if is_current visit && !active_page == page
+  then Mod_dom.setDocumentScroll position;
+  Lwt.return_unit
+
 (* The browser is on another entry of the active page *)
 let revisit_active_page full_uri state_id =
   Logs.debug ~src:section_page (fun fmt ->
@@ -1752,7 +1763,10 @@ let revisit_wrapper full_uri entry_id =
   and cancel () = () in
   if is_displayed state_id uri
   then revisit_active_page full_uri state_id
-  else run_onunload_wrapper f cancel
+  else (
+    keep_scroll_position ~visit;
+    run_onunload_wrapper f cancel
+  )
 
 (* The browser creates an entry without state for an ordinary link to an anchor
    of the page, and fires popstate. The position we have is still the former one:
@@ -1776,6 +1790,7 @@ let () =
       Logs.debug ~src:section_page (fun fmt ->
           fmt "revisit_wrapper: replaceState"
       );
+      Mod_dom.refreshDocumentScroll ();
       (* The program may have displayed another page already *)
       if not !history_state_set
       then
