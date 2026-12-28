@@ -196,21 +196,30 @@ let load_data_script page =
   Process.reset_request_cookies ();
   Config.debug_time_end "load_data_script"
 
+(* As browsers do: the id can be the fragment itself, or the decoded one *)
+let element_of_fragment fragment =
+  let find id =
+    Js.Opt.to_option Dom_html.document##(getElementById (Js.string id))
+  in
+  match find fragment with
+  | None -> find (Url.decode_segment fragment)
+  | element -> element
+
 (* == Scroll the current page such that the top of element with the id
    [fragment] is aligned with the window's top. If the optional
    argument [?offset] is given, ignore the fragment and scroll to the
-   given offset. *)
+   given offset. If there is no such element, a [new_page] is displayed from
+   the top: the document still has the position of the previous page. *)
 
-let scroll_to_fragment ?offset fragment =
-  match offset with
-  | Some pos -> Mod_dom.setDocumentScroll pos
-  | None -> (
-    match fragment with
-    | None | Some "" -> Mod_dom.setDocumentScroll Mod_dom.top_position
-    | Some fragment ->
-        let scroll_to_element e = e##(scrollIntoView Js._true) in
-        let elem = Dom_html.document##(getElementById (Js.string fragment)) in
-        Js.Opt.iter elem scroll_to_element
+let scroll_to_fragment ?(new_page = false) ?offset fragment =
+  let scroll_to_top () = Mod_dom.setDocumentScroll Mod_dom.top_position in
+  match offset, fragment with
+  | Some pos, _ -> Mod_dom.setDocumentScroll pos
+  | None, (None | Some "") -> scroll_to_top ()
+  | None, Some fragment -> (
+    match element_of_fragment fragment with
+    | Some element -> element##(scrollIntoView Js._true)
+    | None -> if new_page then scroll_to_top ()
   )
 
 let with_progress_cursor : 'a Lwt.t -> 'a Lwt.t =
@@ -913,7 +922,9 @@ let set_content_local ?offset ?fragment new_page =
         (* The handlers of the previous page can scroll too, to restore its
            position: scroll after them. *)
         advance_page
-          ~before_active:(fun () -> scroll_to_fragment ?offset fragment)
+          ~before_active:(fun () ->
+            scroll_to_fragment ~new_page:true ?offset fragment
+          )
           ();
         run_callbacks load_callbacks;
         Config.debug_time_end "set_content_local";
@@ -1032,7 +1043,7 @@ let set_content ~replace ~uri ?offset ?fragment content =
             (* The load callbacks can display another page *)
             let scroll () =
               if get_this_page () == !active_page
-              then scroll_to_fragment ?offset fragment
+              then scroll_to_fragment ~new_page:true ?offset fragment
             in
             advance_page
               ~before_active:(fun () -> Fun.protect load ~finally:scroll)

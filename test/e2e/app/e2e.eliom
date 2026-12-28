@@ -486,7 +486,10 @@ let () =
           ; a ~a:[a_id "to-leaving"] ~service:leaving [txt "leaving"] ()
           ; a
               ~a:[a_id "to-bottom"]
-              ~service:kept ~fragment:"bottom" [txt "bottom"] () ] ]);
+              ~service:kept ~fragment:"bottom" [txt "bottom"] ()
+          ; a
+              ~a:[a_id "to-encoded"]
+              ~service:kept ~fragment:"fin de l'été + 1" [txt "encoded"] () ] ]);
   App.register ~service:broken (fun () () ->
     let _ : unit Eliom.Client_value.t =
       [%client
@@ -503,7 +506,8 @@ let () =
     page "kept"
       [ p [a ~a:[a_id "to-styled"] ~service:styled [txt "styled"] ()]
       ; div ~a:[a_style "height: 3000px"] []
-      ; p ~a:[a_id "bottom"] [txt "bottom"] ]);
+      ; p ~a:[a_id "bottom"] [txt "bottom"]
+      ; p ~a:[a_id "fin de l'été + 1"] [txt "encoded"] ]);
   App.register ~service:last (fun () () ->
     (* As a discussion, which displays its last message *)
     let _ : unit Eliom.Client_value.t =
@@ -550,6 +554,7 @@ let client_action =
 
 [%%client.start]
 
+let kept = ~%kept
 let client_a = ~%client_a
 let client_b = ~%client_b
 let client_once = ~%client_once
@@ -582,6 +587,12 @@ let client_page name =
           ; p
               [ a ~a:[a_id "to-a"] ~service:client_a [txt "a"] ()
               ; a ~a:[a_id "to-b"] ~service:client_b [txt "b"] ()
+              ; a
+                  ~a:[a_id "to-kept-nowhere"]
+                  ~service:kept ~fragment:"nowhere" [txt "kept, nowhere"] ()
+              ; a
+                  ~a:[a_id "to-b-nowhere"]
+                  ~service:client_b ~fragment:"nowhere" [txt "b, nowhere"] ()
               ; a ~a:[a_id "to-once"] ~service:client_once [txt "once"] ()
               ; a ~a:[a_id "to-slow"] ~service:client_slow [txt "slow"] ()
               ; a ~a:[a_id "to-moved"] ~service:client_moved [txt "moved"] ()
