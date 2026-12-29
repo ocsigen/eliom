@@ -222,13 +222,12 @@ let exit_to
   | `Get (uri, _) -> Request.redirect_get ?window_name ?window_features uri
   | `Post (uri, _, `Form post_params) ->
       Request.redirect_post ?window_name uri post_params
-  | `Put (uri, _, `Form post_params) ->
-      Request.redirect_put ?window_name uri post_params
-  | `Delete (uri, _, `Form post_params) ->
-      Request.redirect_delete ?window_name uri post_params
-  | `Post (_, _, `Raw _) | `Put (_, _, `Raw _) | `Delete (_, _, `Raw _) ->
+  | `Post (_, _, `Raw _) ->
       Lib.raise_error ~section:Request.section
         "cannot leave the application with raw POST data"
+  | `Put _ | `Delete _ ->
+      Lib.raise_error ~section:Request.section
+        "cannot leave the application with a PUT or DELETE request"
 
 let window_open
     ~window_name

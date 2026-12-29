@@ -169,6 +169,9 @@ val exit_to :
 (** Stop current program and load a new page.  Note that for string arguments,
     sole line feed or sole carriage return characters are substituted by the
     string ["\r\n"].
+    It fails for PUT and DELETE services, and for raw POST data, as a browser
+    can leave a page only with GET, or with POST from a form: see
+    {!call_service}.
     If [window_name] is specified (for example ["_blank"]), open in new window
     by calling Javascript function [window.open].
     In that case, you can add [window_features] parameter

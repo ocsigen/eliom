@@ -30,12 +30,6 @@ val redirect_get :
 val redirect_post :
   ?window_name:string -> string -> (string * Mod_parameters.param) list -> unit
 
-val redirect_put :
-  ?window_name:string -> string -> (string * Mod_parameters.param) list -> unit
-
-val redirect_delete :
-  ?window_name:string -> string -> (string * Mod_parameters.param) list -> unit
-
 type 'a result
 
 val xml_result : Dom.element Dom.document Js.t result

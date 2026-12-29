@@ -114,14 +114,6 @@ let redirect_post ?window_name url params =
   (* firefox accepts submit only on forms in the document *)
   f##submit
 
-(* Forms cannot use PUT http method: do not redirect *)
-let redirect_put ?window_name:_ _url _params =
-  raise_error ~section "redirect_put not implemented"
-
-(* Forms cannot use DELETE http method: do not redirect *)
-let redirect_delete ?window_name:_ _url _params =
-  raise_error ~section "redirect_delete not implemented"
-
 let nl_template =
   Parameter.make_non_localized_parameters ~prefix:"eliom" ~name:"template"
     (Parameter.string "name")
