@@ -3201,7 +3201,7 @@ There are 3 kinds of channels, depending on how you want to send data.
 - Channels created with [`Eliom.Comet.Channel.create`](./../eliom.server/Eliom-Comet-Channel.md#val-create) have a buffer with a limited size. Messages are read from the stream as soon as they are available, i.e. for streams created with [`Lwt_stream.from`](../../../lwt/dev/lwt/Lwt_stream.md#val-from), that means that the function is called another time as soon as the previous one terminates. For streams created with [`Lwt_stream.create`](../../../lwt/dev/lwt/Lwt_stream.md#val-create), this is as soon as they are pushed. If the client misses too many messages (more than the size of the buffer) it will receive an exception [`Eliom.Comet.Channel_full`](../eliom.client/Eliom/Comet/index.html#exception-Channel_full) when reading data from the stream.
 - Channels created with [`Eliom.Comet.Channel.create_newest`](./../eliom.server/Eliom-Comet-Channel.md#val-create_newest) have no buffering and can lose messages, but the client will always receive the last value: For instance, if many messages are sent in a short time, the client may receive only the last one. Those channels never raise [`Eliom.Comet.Channel_full`](../eliom.client/Eliom/Comet/index.html#exception-Channel_full).
 - Channels created with [`Eliom.Comet.Channel.create_unlimited`](./../eliom.server/Eliom-Comet-Channel.md#val-create_unlimited) consume data on the stream only when there is a request from the client.
-Channels can be closed on client side by cancelling a thread waiting for data on it.
+Channels can be closed on client side with [`Eliom.Comet.Channel.close`](../eliom.client/Eliom/Comet/Channel/index.html#val-close).
 
 Like services, channels have a scope (only site or client process). The constraints vary with respect to the scope you choose:
 
@@ -4161,7 +4161,7 @@ val write : ('a, 'b) t -> 'a -> unit Lwt.t
 ```ocaml
 val close : ('a, 'b) t -> unit
 ```
-after `close b`, `stream b` stops receiving new messages from the bus, but it is still possible to write to the bus. It is also possible to close the bus by canceling a thread reading on the stream.
+after `close b`, `stream b` stops receiving new messages from the bus, but it is still possible to write to the bus.
 
 ```ocaml
 val set_queue_size : ('a, 'b) t -> int -> unit
@@ -5391,6 +5391,10 @@ exception False
 ```ocaml
 type 'a t = 'a Lwt_stream.t
 ```
+```ocaml
+val close : 'a t -> unit
+```
+`close c` stops receiving the messages of `c`, and ends the stream: a thread that iterates on it returns. The messages received but not read yet are lost. The server frees a channel of a client process once all its readers in this client process have closed it: it cannot be read again. Closing `c` again does nothing. Cancelling a thread that reads `c` does not close it. `c` must be the channel itself, not a stream made from it (with `Lwt_stream.map` or `Lwt_stream.clone`, for example), nor the stream of a bus (use `Bus.close`): otherwise `close` only logs a warning.
 
 
 ---
@@ -5448,7 +5452,7 @@ See the Eliom manual for a detailed introduction to the concept of [client serve
 
 When the page is not active the client stops making comet requests to the server, implying that the client can't be notified by the server anymore. The activity status is changed when the page is focused or unfocused.
 
-To stop receiving inputs from a channel, use Lwt.cancel on a thread waiting for data. For instance, if you iterate with ` let t = Lwt_stream.iter f ~%channel ` calling `Lwt.cancel t` will close the channel.
+To stop receiving inputs from a channel, use [`Channel.close`](./Eliom-Comet-Channel.md#val-close).
 
 ```ocaml
 exception Channel_full
@@ -122788,7 +122792,7 @@ There are two kinds of channels created depending on the given scope (defaults t
 
 With scope [`Common.site_scope`](./Eliom-Common.md#type-site_scope) all users knowing the name of the channel can access it. Only one message queue is created: it is what we call a *stateless* channel in the sense that the memory used by the channel does not depend on the number of users. The channel can be reclaimed by the GC when there is no more reference to it. The buffer channel has a limited buffer of size `size` (default: 1000\). If the client requests too old messages, exception `Comet.Channel_full` will be raised (on client side).
 
-With a scope of level [`Common.client_process_scope`](./Eliom-Common.md#type-client_process_scope) the channel can only be accessed by the user who created it. It can only be created when client process data is available (that is: during a request). The eliom service created to communicate with the client is only available in the scope of the client process. To avoid memory leak when the client do not read sent data, the channel has a limited `size`. When a channel is full, no data can be read from it anymore.
+With a scope of level [`Common.client_process_scope`](./Eliom-Common.md#type-client_process_scope) the channel can only be accessed by the user who created it. It can only be created when client process data is available (that is: during a request). The eliom service created to communicate with the client is only available in the scope of the client process. To avoid memory leak when the client do not read sent data, the channel has a limited `size`. When a channel is full, no data can be read from it anymore. When the client opens a channel with a `name`, it replaces the older one of this client process with the same `name`.
 
 A channel can be used only once on client side. To be able to receive the same data multiple times on client side, use `create (Lwt_stream.clone s)` every time.
 

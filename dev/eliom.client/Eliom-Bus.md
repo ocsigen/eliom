@@ -25,7 +25,7 @@ val write : ('a, 'b) t -> 'a -> unit Lwt.t
 ```ocaml
 val close : ('a, 'b) t -> unit
 ```
-after `close b`, `stream b` stops receiving new messages from the bus, but it is still possible to write to the bus. It is also possible to close the bus by canceling a thread reading on the stream.
+after `close b`, `stream b` stops receiving new messages from the bus, but it is still possible to write to the bus.
 
 ```ocaml
 val set_queue_size : ('a, 'b) t -> int -> unit
