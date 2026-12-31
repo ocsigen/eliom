@@ -1,4 +1,4 @@
-@children_order distillery mobile configuration scalability
+@children_order distillery mobile configuration scalability migration
 @toc_status hidden
 
 {0 Workflows}
@@ -13,3 +13,5 @@ How to start, build, configure and deploy an Eliom project.
   in the Ocsigen Server configuration file, and options for your own modules.
 - {{!//workflow/page-scalability}Scalability}: running an application on
   several cores or servers.
+- {{!//workflow/page-migration}Migrating to Eliom 13}: the changes of
+  Eliom 13 that require changes in your application.

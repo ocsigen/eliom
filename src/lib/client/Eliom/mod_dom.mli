@@ -61,6 +61,10 @@ val html_document :
 (** Assuming [d] has a body and head element, [html_document d] will
     return the same document as html *)
 
+val replace_document_element : #Dom.element Js.t -> unit
+(** [replace_document_element page] displays the [<html>] element [page]
+    instead of the one of the document. *)
+
 val preload_css : Dom_html.element Js.t -> unit Lwt.t
 (** [preload_css e] downloads every css included in every link
     elements that is a descendant of [e] and replace it and its linked
@@ -79,6 +83,11 @@ type position =
 
 val top_position : position
 val getDocumentScroll : unit -> position
+
+val refreshDocumentScroll : unit -> unit
+(** Updates the position that [getDocumentScroll] returns. It is also done for
+    each scroll event, but the program can start after the first ones. *)
+
 val setDocumentScroll : position -> unit
 
 (**/**)

@@ -27,52 +27,79 @@ The main predefined output modules are:
 
 {%wodoc:div class="paragraph"%} Generating content for the browser {%wodoc:end%}
 
-;{!Eliom.Registration.Html}
-: Registration of functions that generate HTML pages statically checked
-using polymorphic variant types. You may use constructor functions from {!Eliom.Content.Html.D} or a syntax extension close to the standard HTML syntax.
-;{!Eliom.Registration.Flow5}
-: Registration of functions that generate a portion of page using {!Eliom.Content.Html.F} or the syntax extension (useful for [XMLHttpRequest] requests for example). Do not use with Eliom applications: you can instead use {!Eliom.Client.server_function} (or the [let%rpc] syntax) to call server functions that produce HTML nodes.
-;{!Eliom.Registration.Html_text}
-: Registration of functions that generate text HTML pages, without any validation of the content. The content type sent by the server is "[text/html]".
-;{!Eliom.Registration.CssText}
-: Registration of functions that   generate CSS pages, without any validation of the content. The content type sent by the server is "[text/css]".
-;{!Eliom.Registration.String}
-: Registration of functions that   generate text pages, without any validation of the content. The services return a pair of strings. The first string is the content   of the page, while the second string is the content type.
-;{!Eliom.Registration.File}
-: Registration of services that send files. See {{!//server/services/page-handlers.eliomfiles}here} for an example of use.
+- {!Eliom.Registration.Html}: registration of functions that generate
+  HTML pages statically checked using polymorphic variant types. You
+  may use constructor functions from {!Eliom.Content.Html.D} or a
+  syntax extension close to the standard HTML syntax.
+- {!Eliom.Registration.Flow5}: registration of functions that
+  generate a portion of page using {!Eliom.Content.Html.F} or the
+  syntax extension (useful for [XMLHttpRequest] requests for example).
+  Do not use with Eliom applications: you can instead use
+  {!val:Eliom.Client.server_function} (or the [let%rpc] syntax) to call
+  server functions that produce HTML nodes.
+- {!Eliom.Registration.Html_text}: registration of functions that
+  generate text HTML pages, without any validation of the content. The
+  content type sent by the server is "[text/html]".
+- {!Eliom.Registration.CssText}: registration of functions that
+  generate CSS pages, without any validation of the content. The
+  content type sent by the server is "[text/css]".
+- {!Eliom.Registration.String}: registration of functions that
+  generate text pages, without any validation of the content. The
+  services return a pair of strings. The first string is the content
+  of the page, while the second string is the content type.
+- {!Eliom.Registration.File}: registration of services that send
+  files. See {{!//server/services/page-handlers.eliomfiles}here} for
+  an example of use.
 
 {%wodoc:div class="paragraph"%} Generating content for client-server applications {%wodoc:end%}
 
-;{!Eliom.Registration.App}
-: Functor that allows creation of services belonging to a client-server Eliom application (see {{!//clientserver/page-applications}chapter client-server applications}).
+- {!Eliom.Registration.App}: functor that allows creation of services
+  belonging to a client-server Eliom application (see
+  {{!//clientserver/page-applications}chapter client-server
+  applications}).
 
 {%wodoc:div class="paragraph"%} Special browser interaction {%wodoc:end%}
 
-;{!Eliom.Registration.Action}
-: Registration of actions (functions that do not generate any page. See {{!//server/services/page-handlers.actions}Action}). The page corresponding to the URL (without the special parameter identifying the action) is reloaded after the action by default if possible.
-;{!Eliom.Registration.Unit}
-: Like {!Eliom.Registration.Action}, but the URL is not reloaded after the action. (Same as [Eliom.Registration.Action] with the [`NoReload] option).
-;{!Eliom.Registration.Redirection}
-: Registration of HTTP redirections. The handler returns the service (without parameters) of the page you want to redirect to, wrapped in the [Redirection] constructor. The browser gets a 302 code by default and redoes the request to the new URL. To choose another code, use the [?options] parameter of registration functions, for example [register ~options:`MovedPermanently ...] (301) or [register ~options:`TemporaryRedirect ...] (307).
-;{!Eliom.Registration.String_redirection}
-: Same but the output type is a string. Use with care! Warning: the URL must be absolute.
+- {!Eliom.Registration.Action}: registration of actions (functions
+  that do not generate any page. See
+  {{!//server/services/page-handlers.actions}Action}). The page
+  corresponding to the URL (without the special parameter identifying
+  the action) is reloaded after the action by default if possible.
+- {!Eliom.Registration.Unit}: like {!Eliom.Registration.Action}, but
+  the URL is not reloaded after the action. (Same as
+  [Eliom.Registration.Action] with the [`NoReload] option).
+- {!module-Eliom.Registration.module-Redirection}: registration of HTTP
+  redirections. The handler returns the service (without parameters)
+  of the page you want to redirect to, wrapped in the [Redirection]
+  constructor. The browser gets a 302 code by default and redoes the
+  request to the new URL. To choose another code, use the [?options]
+  parameter of registration functions, for example
+  [register ~options:`MovedPermanently ...] (301) or
+  [register ~options:`TemporaryRedirect ...] (307).
+- {!Eliom.Registration.String_redirection}: same but the output type
+  is a string. Use with care! Warning: the URL must be absolute.
 
 {%wodoc:div class="paragraph"%} Customization of other outputs {%wodoc:end%}
 
-
-;{!Eliom.Registration.Customize}
-: Specialization of service registration functions by customizing the page type.
+- {!Eliom.Registration.Customize}: specialization of service
+  registration functions by customizing the page type.
 
 {%wodoc:div class="paragraph"%} Sending caml values to client side code {%wodoc:end%}
 
-;{!Eliom.Registration.Ocaml}
-: Registration of services sending marshalled OCaml values. See the section on
-{{!//clientserver/page-communication}communications in the chapter about client-server applications}.
+- {!Eliom.Registration.Ocaml}: registration of services sending
+  marshalled OCaml values. See the section on
+  {{!//clientserver/page-communication}communications in the chapter
+  about client-server applications}.
 
 {%wodoc:div class="paragraph"%} Runtime choice of content {%wodoc:end%}
 
-;{!Eliom.Registration.Any}
-: Registration of services that can choose what they send, for example an HTML page or a file, depending on some situation (parameter, user logged or not, page present in a cache ...). It is also possible to create your own modules for other types of pages. See {{:https://ocsigen.org/tuto/latest/faq.html#choose}here} for an example of use.
+- {!Eliom.Registration.Any}: registration of services that can choose
+  what they send, for example an HTML page or a file, depending on
+  some situation (parameter, user logged or not, page present in a
+  cache ...). It is also possible to create your own modules for other
+  types of pages. See
+  {{:https://ocsigen.org/tuto/latest/faq.html#choose}here} for an
+  example of use.
 
 {2 Advanced output modules}
 
@@ -119,7 +146,7 @@ AJAX pages (i.e. pages using the [XMLHttpRequest]
 JavaScript object).  Note that the service returns a list of
 blocks. For sending HTML to the client-side portion of an Eliom application,
 server functions
-({!Eliom.Client.server_function}, [let%rpc]) are
+({!val:Eliom.Client.server_function}, [let%rpc]) are
 better-suited.
 
 
@@ -142,7 +169,7 @@ with {!Eliom.Mkreg.Make} (see
 
 {4 Redirections to Eliom services}
 
-The {!Eliom.Registration.Redirection} module allows one to register HTTP redirections.{%html:<br/>%}
+The {!module-Eliom.Registration.module-Redirection} module allows one to register HTTP redirections.{%html:<br/>%}
 If a request is made for such a service, the server asks the browser
 to retry with another URL.
 
@@ -185,7 +212,7 @@ one more response.
 The
 {!Eliom.Registration.String_redirection}
 module allows one to register HTTP redirections to custom URLs
-provided as strings. In most cases, it is a better idea to use {!Eliom.Registration.Redirection}, even for
+provided as strings. In most cases, it is a better idea to use {!module-Eliom.Registration.module-Redirection}, even for
 external redirections (using
 {!Eliom.Service.extern}).
 Use
@@ -201,7 +228,7 @@ fallback of a service. When an action is called, the service handler is
 executed, then the service handler of the fallback service is
 executed.
 
-Eliom references of scope {!Eliom.Common.request_scope} set in
+Eliom references of scope {!val:Eliom.Common.request_scope} set in
 an action handler are still available in the service handler of the fallback.
 
 A common use of actions and pathless services working synergistically
@@ -213,6 +240,7 @@ for the following reasons:
   all pages. An action implemented as a pathless service will respond
   no matter what page it is called from, so there is no need to create
   a version with POST parameters of each service.
+
 The implementation of the same behavior with standard Web programming
 techniques is usually much more complicated.
 
@@ -568,7 +596,7 @@ closed using {!val:Eliom.Request_info.get_expired_service_sessions}
 If something wrong happens during an action, it is possible to inform
 the service generating the page. For instance, you may want to display a
 "wrong password" message after an aborted connection.  To transmit
-this kind of information, use Eliom references (see module {!Eliom.Reference}) created using scope {!Eliom.Common.request_scope}. The value will be available to the service
+this kind of information, use Eliom references (see module {!Eliom.Reference}) created using scope {!val:Eliom.Common.request_scope}. The value will be available to the service
 generating the page.
 
 Other example: creating user accounts using actions. If the

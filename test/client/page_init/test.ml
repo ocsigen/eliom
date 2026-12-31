@@ -65,8 +65,7 @@ let () =
   let data = Eliom.Request_info.get_request_data () in
   Lwt.async (fun () ->
       Eliom.Request_info.set_session_info
-        ~uri:
-          (String.concat "/" (Eliom.Request_info.get_csp_original_full_path ()))
+        ~path:(Eliom.Request_info.get_csp_original_full_path ())
         data.ejs_sess_info Lwt.return
   )
 
@@ -87,3 +86,20 @@ let () =
           (Js.Unsafe.get Js.Unsafe.global (Js.string "services"))
        )
     )
+
+(* The parameters of a form sent to a client-side service *)
+let () =
+  let form = List.map (fun (name, value) -> name, `String (Js.string value)) in
+  let print params =
+    Eliom.Parameter.(
+      reconstruct_params_form (form params) (set (fun n -> opt (int n)) "i")
+    )
+    |> Option.get |> List.sort compare
+    |> List.map (function None -> "none" | Some i -> string_of_int i)
+    |> String.concat " "
+    |> Printf.printf "set of options: [%s]\n"
+  in
+  print [];
+  print ["i", "4"; "i", "22"];
+  print ["i", "4"; "i", ""; "i", "5"];
+  print ["i", "4"; "i", "x"; "i", "5"]

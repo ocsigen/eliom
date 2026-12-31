@@ -109,8 +109,12 @@ to make it possible to find them back in the page from client side.
 
 
 
-- If your program is server-side only (Web site) or client-side only,
-  use module [F].
+- If your program is server-side only (Web site), use module [F].
+- If your program is client-side only, use module [D] for the elements that you
+  refer to later, for example with [Manip] or [To_dom], and module [F] otherwise.
+  An element of module [D] is always the same node of the page, while an element
+  of module [F] creates a new node each time you use it.
+  In this case, module [D] does not add any attribute.
 - If you are writing a client-server Eliom program,
   module [D] will probably do what you expect most of the times.
   We recommend this as the default for beginners.
@@ -198,7 +202,7 @@ allows using the classical DOM manipulation functions
 into the DOM tree.
 It relies on React's signal ['a React.signal]. More information about react
 can be found on the {{:http://erratique.ch/software/react} homepage}.
-The react nodes also use {{:https://github.com/ocsigen/reactiveData}ReactiveData},
+The react nodes also use {{!/reactiveData/ReactiveData.RList}ReactiveData},
 which allows to manipulate lists of nodes in a reactive way.
 
 When dealing with dynamic content, one usually ends up with a lot

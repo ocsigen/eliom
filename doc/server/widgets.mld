@@ -49,13 +49,13 @@ either of the modules {!Eliom.Tools.D} or {!Eliom.Tools.F}.
 
 Here is a simple example:
 
-{@ocaml[let mymenu =
+{@ocaml[let mymenu ?service () =
   let items =
     [(home,     [txt "Home"]);
      (info,     [txt "More info"]);
      (tutorial, [txt "Documentation"])]
   in
-  Eliom.Tools.D.menu ~classe:["menuprincipal"] items
+  Eliom.Tools.D.menu ~classe:["menuprincipal"] items ?service ()
 ]}
 
 [items] is a list of pairs correlating the services to be linked with the

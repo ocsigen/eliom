@@ -131,7 +131,12 @@ end = struct
              | Some i, Some pos ->
                  Printf.sprintf "%s (%s at %s)" name i (Lib.pos_to_string pos)
            in
-           raise_error "Did not find injection %s" name
+           raise_error "Did not find injection %s%s" name
+             ( if !Common.has_server
+               then ""
+               else
+                 " (standalone mode: the page was not sent by an Eliom server)"
+             )
          )
       )
 
@@ -196,13 +201,11 @@ let do_next_client_section_data ~compilation_unit_id =
 
 (*******************************************************************************)
 
-let register_unwrapped_elt, force_unwrapped_elts =
+let register_unwrapped_elt, iter_unwrapped_elts, drop_unwrapped_elts =
   let suspended_nodes = ref [] in
   ( (fun elt -> suspended_nodes := elt :: !suspended_nodes)
-  , fun () ->
-      Logs.debug ~src:section (fun fmt -> fmt "Force unwrapped elements");
-      List.iter Xml.force_lazy !suspended_nodes;
-      suspended_nodes := [] )
+  , (fun f -> List.iter f !suspended_nodes)
+  , fun () -> suspended_nodes := [] )
 
 (* == Process nodes
    (a.k.a. nodes with a unique Dom instance on each client process) *)
@@ -255,12 +258,38 @@ let register_request_node, find_request_node, reset_request_nodes =
   in
   let reset () =
     Logs.debug ~src:section (fun fmt -> fmt "Reset request nodes");
-    (* Unwrapped elements must be forced
-       before resetting the request node table. *)
-    force_unwrapped_elts ();
+    drop_unwrapped_elts ();
     request_nodes := Jstable.create ()
   in
   register, find, reset
+
+(** [with_request_nodes f] runs [f], which initialises the data of a page or of
+   an answer, then forces the unwrapped elements and resets the request nodes:
+   the table must be empty when the next ones are unwrapped.
+   If there is an error, only the elements whose node already exists are forced,
+   which cannot fail. The other ones are dropped, and created only if the
+   program uses them: otherwise, the next page or answer would fail too. *)
+let with_request_nodes f =
+  let force_all () =
+    Logs.debug ~src:section (fun fmt -> fmt "Force unwrapped elements");
+    iter_unwrapped_elts Xml.force_lazy
+  and force_known () =
+    iter_unwrapped_elts (fun elt ->
+        match Xml.get_node_id elt with
+        | Xml.RequestId id
+          when Js.Optdef.test (find_request_node (Js.bytestring id)) ->
+            Xml.force_lazy elt
+        | _ -> ()
+    )
+  in
+  Fun.protect ~finally:reset_request_nodes (fun () ->
+      try
+        let res = f () in
+        force_all (); res
+      with exn ->
+        (* The threads already started can still use the nodes of the page *)
+        force_known (); raise exn
+  )
 
 (* == Organize the phase of loading or change_page
 
@@ -273,8 +302,9 @@ let _ = ignore (Lwt_mutex.lock load_mutex)
 
 (** [with_load_mutex f] takes [load_mutex] and runs [f unlock]. [f] calls
    [unlock] once the page is in place, before running the load callbacks.
-   If [f] fails before that, the mutex is released anyway. *)
+   Otherwise, the mutex is released at the end of [f]. *)
 let with_load_mutex f =
+  let* () = Lwt_mutex.lock load_mutex in
   let locked = ref true in
   let unlock () =
     if !locked
@@ -283,12 +313,7 @@ let with_load_mutex f =
       Lwt_mutex.unlock load_mutex
     )
   in
-  Lwt.catch
-    (fun () ->
-      let* () = Lwt_mutex.lock load_mutex in
-      f unlock
-    )
-    (fun exn -> unlock (); Lwt.fail exn)
+  Lwt.finalize (fun () -> f unlock) (fun () -> unlock (); Lwt.return_unit)
 
 let in_onload, broadcast_load_end, wait_load_end, set_loading_phase =
   let loading_phase = ref true in
@@ -358,12 +383,7 @@ let raw_form_handler form kind cookies_info tmpl ev client_form_handler =
     | `Form_get -> !change_page_get_form_
     | `Form_post -> !change_page_post_form_
   in
-  (* [ev] is the submit event of [form]. Its submitter is the button that
-     submitted the form, if any. *)
-  let submitter =
-    Js.Opt.to_option
-      (Js.Unsafe.coerce ev : Dom_html.submitEvent Js.t)##.submitter
-  in
+  let submitter = Request.submitter ev in
   (* A submitter can send the form to another URL, or in another way,
      than the form says. Eliom does not know the service behind it, so
      it lets the browser submit the form, except in a client application,
@@ -612,6 +632,14 @@ let rec rebuild_rattrib node ra =
   | Xml.RAClient (_, _, value) ->
       rebuild_rattrib node (Lib.from_poly (Lib.to_poly value) : Xml.attrib)
 
+(* The value comes last: the browser fits the value of a range input to the
+   minimum, maximum and step it knows at this time *)
+let rebuild_input_rattribs node attribs =
+  let is_value ra = Xml.aname ra = "value" in
+  let value, others = List.partition is_value attribs in
+  List.iter (rebuild_rattrib node) others;
+  List.iter (rebuild_rattrib node) value
+
 (* TODO: Registering a global "onunload" event handler breaks the
    'bfcache' mechanism of Firefox and Safari. We may try to use
    "pagehide" whenever this event exists. See:
@@ -819,7 +847,9 @@ and raw_rebuild_node ?parent ns = function
       (Dom_html.document##(createTextNode entity) :> Dom.node Js.t)
   | Xml.Leaf (name, attribs) ->
       let node = Dom_html.document##(createElement (Js.string name)) in
-      List.iter (rebuild_rattrib node) attribs;
+      if name = "input"
+      then rebuild_input_rattribs node attribs
+      else List.iter (rebuild_rattrib node) attribs;
       (node :> Dom.node Js.t)
   | Xml.Node (name, attribs, children) ->
       let ns = if name = "svg" then `SVG else ns in

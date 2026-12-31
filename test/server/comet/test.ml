@@ -25,17 +25,15 @@ let message =
 let check msg expected messages =
   Alcotest.(check (list message)) msg expected (List.map snd messages)
 
+(* A new channel of the client process of [tab], not registered *)
+let create ?(params = "") tab =
+  Lwt.map Comet_info.of_string (text tab ("/stateful/create" ^ params))
+
 (* A new tab of a new browser, with a new channel of its client process,
    registered *)
-let channel ?size server =
+let channel ?params server =
   let tab = Tab.create (Browser.create server) in
-  let* info =
-    text tab
-      ("/stateful/create"
-      ^ match size with Some s -> "?size=" ^ string_of_int s | None -> ""
-      )
-  in
-  let info = Comet_info.of_string info in
+  let* info = create ?params tab in
   let+ () = C.register tab info in
   tab, info
 
@@ -101,7 +99,7 @@ let stateful server =
           check "own tab" [C.Data "for t1"] m
       )
     ; case "full buffer" (fun server ->
-          let* tab, info = channel ~size:2 server in
+          let* tab, info = channel ~params:"?size=2" server in
           let* () = push tab "a" in
           let* () = push tab "b" in
           let* () = push tab "c" in
@@ -114,6 +112,61 @@ let stateful server =
           let* () = push tab "a" in
           let+ m = C.request ~idle:true tab info 1 in
           check "not sent" [] m
+      )
+    ; case "message before the registration" (fun server ->
+          let* tab, info = channel server in
+          let* events = text tab "/stateful/create-from-events" in
+          let* () = push tab "a" in
+          let+ m, () =
+            Lwt.both (C.request tab info 1)
+              (let* () = Lwt_unix.sleep 0.2 in
+               C.register tab (Comet_info.of_string events)
+              )
+          in
+          check "woken up" [C.Data "a"] m
+      )
+    ; case "new channel with the same name" (fun server ->
+          let params = "?name=named" in
+          let* tab, info = channel ~params server in
+          let* () = push tab "old" in
+          let* m = C.request tab info 1 in
+          check "old channel" [C.Data "old"] m;
+          let* info = create ~params tab in
+          let* () = push tab "before" in
+          (* The waiting request receives the message sent before *)
+          let* m, () =
+            Lwt.both (C.request tab info 2)
+              (let* () = Lwt_unix.sleep 0.2 in
+               C.register tab info
+              )
+          in
+          check "registered" [C.Data "before"] m;
+          let* () = push tab "after" in
+          let+ m = C.request tab info 3 in
+          check "new channel" [C.Data "after"] m
+      )
+    ; case "two new channels with the same name" (fun server ->
+          let params = "?name=named" in
+          let tab = Tab.create (Browser.create server) in
+          let* _ = create ~params tab in
+          let* () = push tab "old" in
+          let* info = create ~params tab in
+          (* Two readers *)
+          let* () = C.register tab info in
+          let* () = C.register tab info in
+          let* () = push tab "a" in
+          let+ m = C.request ~idle:true tab info 1 in
+          check "last channel" [C.Data "a"] m
+      )
+    ; case "close, with a new channel of the same name" (fun server ->
+          let params = "?name=named" in
+          let* tab, old = channel ~params server in
+          let* info = create ~params tab in
+          let* () = C.close tab old in
+          let* () = C.register tab info in
+          let* () = push tab "a" in
+          let+ m = C.request ~idle:true tab info 1 in
+          check "new channel" [C.Data "a"] m
       )
     ; case "closed client process" (fun server ->
           let* tab, info = channel server in

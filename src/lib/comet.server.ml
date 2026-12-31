@@ -505,21 +505,26 @@ end = struct
     handler.hd_active_channels <-
       (chan_id, channel) :: handler.hd_active_channels;
     match channel with
-    | Events _ -> ()
+    | Events {queue; _} ->
+        (* A request may already be waiting *)
+        if not (Queue.is_empty queue) then signal_update handler `Data
     | Stream _ -> signal_update handler `Update
 
   let register_channel handler chan_id =
     Logs.info ~src:section (fun fmt -> fmt "register channel %s" chan_id);
-    if not (List.mem_assoc chan_id handler.hd_active_channels)
-    then
-      try
-        let stream = List.assoc chan_id handler.hd_unregistered_channels in
+    match List.assoc_opt chan_id handler.hd_unregistered_channels with
+    | Some channel ->
         handler.hd_unregistered_channels <-
           List.remove_assoc chan_id handler.hd_unregistered_channels;
-        launch_channel handler chan_id stream
-      with Not_found ->
-        handler.hd_registered_chan_id <-
-          chan_id :: handler.hd_registered_chan_id
+        (* It replaces the older one with the same name, if any *)
+        handler.hd_active_channels <-
+          List.remove_assoc chan_id handler.hd_active_channels;
+        launch_channel handler chan_id channel
+    | None ->
+        if not (List.mem_assoc chan_id handler.hd_active_channels)
+        then
+          handler.hd_registered_chan_id <-
+            chan_id :: handler.hd_registered_chan_id
 
   (* Launch a new channel if the client already registered it, otherwise keep
      it until the client does *)
@@ -531,17 +536,26 @@ end = struct
       launch_channel handler chan_id channel
     )
     else
+      (* At most one for each name: otherwise a second registration would find an
+         older one *)
       handler.hd_unregistered_channels <-
-        (chan_id, channel) :: handler.hd_unregistered_channels
+        (chan_id, channel)
+        :: List.remove_assoc chan_id handler.hd_unregistered_channels
 
   let close_channel' handler chan_id =
     Logs.info ~src:section (fun fmt -> fmt "close channel %s" chan_id);
-    handler.hd_active_channels <-
-      List.remove_assoc chan_id handler.hd_active_channels;
-    handler.hd_unregistered_channels <-
-      List.remove_assoc chan_id handler.hd_unregistered_channels;
-    handler.hd_registered_chan_id <-
-      List.filter (( <> ) chan_id) handler.hd_registered_chan_id
+    if List.mem_assoc chan_id handler.hd_active_channels
+    then
+      (* A channel not registered yet is a new one with the same name, that the
+         client does not know yet: keep it *)
+      handler.hd_active_channels <-
+        List.remove_assoc chan_id handler.hd_active_channels
+    else (
+      handler.hd_unregistered_channels <-
+        List.remove_assoc chan_id handler.hd_unregistered_channels;
+      handler.hd_registered_chan_id <-
+        List.filter (( <> ) chan_id) handler.hd_registered_chan_id
+    )
 
   let wait_closed_connection () =
     let* () = Ocsigen.Request.connection_closed (Request_info.get_ri ()) in

@@ -22,6 +22,19 @@ let check msg expected b url =
   let+ body = text b url in
   Alcotest.(check string) msg expected body
 
+let wait_for msg ok b url =
+  let rec loop n =
+    let* body = text b url in
+    if ok body
+    then Lwt.return_unit
+    else if n = 0
+    then Alcotest.failf "%s: %s" msg body
+    else
+      let* () = Lwt_unix.sleep 0.1 in
+      loop (n - 1)
+  in
+  loop 100
+
 let case ?(speed = `Quick) server name f =
   Alcotest.test_case name speed (fun () ->
       Lwt_main.run (f (Browser.create server))

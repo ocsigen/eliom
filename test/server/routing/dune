@@ -1,0 +1,29 @@
+; The service that the server chooses for a request. The client must choose the
+; same one: see ../../client/routing, with the same services, requests and
+; expected answers.
+
+(copy_files# ../../routing/*.ml)
+
+(executable
+ (name server)
+ (modules server services tier)
+ (libraries eliom.server ocsipersist-sqlite eliom_test_server))
+
+(executable
+ (name test)
+ (modules test requests)
+ (libraries eliom_test_server uri lwt.unix))
+
+(rule
+ (package eliom)
+ (deps server.exe)
+ (action
+  (with-stdout-to
+   test.output
+   (run ./test.exe))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (action
+  (diff ../../routing/expected test.output)))

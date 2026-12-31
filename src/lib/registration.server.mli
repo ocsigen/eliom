@@ -361,7 +361,12 @@ module String_redirection :
     contents. The value returned by service handlers is the name of
     the file to send. See the Eliom manual for more information on {{!//server/services/page-handlers.eliomfiles}how to
     send files with Eliom}.  The option is the optional
-    "Cache-Control: max-age" header value to be sent. *)
+    "Cache-Control: max-age" header value to be sent.
+
+    The response has an [ETag] and a [Last-Modified] header. Range requests
+    ([Range], [If-Range]) are answered with [206 Partial Content], but
+    conditional requests ([If-None-Match], [If-Modified-Since]) always get the
+    whole file. *)
 module File : sig
   val check_file : string -> bool
   (** The function [check_file file] is true if [File.send file] would
@@ -464,8 +469,9 @@ module Streamlist : Registration_sigs.S_with_create
 (** {2 Customizing registration} *)
 
 (** The [Customize] functor allows specialization of service
-    registration functions by customizing the page type. See the {{:https://ocsigen.org/tuto/latest/interaction.html}Eliom
-    tutorial} for example. *)
+    registration functions by customizing the page type. See the
+    {{:https://ocsigen.org/tuto/latest/misc.html#mixing-client-server-application-with-traditional-web-interaction}Eliom
+    tutorial} for an example. *)
 module Customize
     (R : Registration_sigs.S_with_create)
     (T : sig

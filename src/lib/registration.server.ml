@@ -436,15 +436,22 @@ module File_base = struct
         raise Common.Eliom_404
     with
     | Ocsigen.Local_files.RFile fname ->
-        let* res =
-          let headers =
-            Ocsigen_http.Header.of_option headers
-            |> add_cache_header options
-            |> headers_with_content_type ?charset ?content_type
-          in
-          Cohttp_lwt_unix.Server.respond_file ~headers ~fname ()
+        let headers =
+          Ocsigen_http.Header.of_option headers
+          |> add_cache_header options
+          |> headers_with_content_type ?charset ?content_type
         in
-        Lwt.return (Ocsigen.Response.of_cohttp res)
+        (* The response announces that it accepts ranges. *)
+        let ri = request.Ocsigen.Extensions.request_info in
+        let header name =
+          if Ocsigen.Request.meth ri = `GET
+          then Ocsigen.Request.header ri name
+          else None
+        in
+        Ocsigen.Response.respond_file ~headers
+          ?range:(header Ocsigen_http.Header.Name.range)
+          ?if_range:(header Ocsigen_http.Header.Name.if_range)
+          fname
     | Ocsigen.Local_files.RDir _ ->
         (* FIXME COHTTP TRANSITION: implement directories *)
         raise Ocsigen.Local_files.Failed_404

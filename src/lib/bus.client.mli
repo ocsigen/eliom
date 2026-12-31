@@ -45,9 +45,7 @@ val write : ('a, 'b) t -> 'a -> unit Lwt.t
 
 val close : ('a, 'b) t -> unit
 (** after [close b], [stream b] stops receiving new messages from the
-    bus, but it is still possible to write to the bus. It is also
-    possible to close the bus by canceling a thread reading on the
-    stream. *)
+    bus, but it is still possible to write to the bus. *)
 
 val set_queue_size : ('a, 'b) t -> int -> unit
 (** To reduce traffic from the client busses try to send messages by

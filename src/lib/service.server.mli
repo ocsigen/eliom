@@ -23,7 +23,7 @@
     See the Eliom manual for a detailed introduction to the concept of
     {{!//server/services/page-types}Eliom services}.
 
-    See {!create} for the main service creation function.x *)
+    See {!create} for the main service creation function. *)
 
 include Service_sigs.S
 
@@ -43,7 +43,7 @@ val create :
   -> ('gp, 'pp, 'm, 'att, 'co, non_ext, reg, 'tipo, 'gn, 'pn, non_ocaml) t
 (** {b Service definition}
 
-    The function [create ~id ~path ()] creates a service
+    The function [create ~path ~meth ()] creates a service
     ({!Service_sigs.S.t}) identified as per [path] and accepting
     parameters as per [meth]. See {!Service_sigs.S.path_option}
     and {!Service_sigs.TYPES.meth} for the respective arguments.
@@ -66,6 +66,15 @@ val create :
     before (resp. after) other services, put a higher (resp. lower)
     priority.
 
+    If the optional argument [~keep_nl_params:`Persistent]
+    (resp. [~keep_nl_params:`All]) is given, all links towards that
+    service will keep persistent (resp. all) non localized GET
+    arguments of the current service. The default is [`Persistent]. For
+    {!create_attached_get} and {!create_attached_post}, it is the value of
+    [fallback]. See the eliom manual for more information about
+    {{!//server/services/page-parameters.nonlocalizedparameters}non localized
+    parameters}.
+
     The remaining arguments are ignored for services identified by a
     path (constructor [Path]).
 
@@ -75,13 +84,6 @@ val create :
     the service. The default is "no timeout". The optional
     [~max_use] argument specifies that the service can be used only
     a fixed number of times. The default is "no limitation".
-
-    If the optional argument [~keep_nl_params:`Persistent]
-    (resp. [~keep_nl_params:`All]) is given, all links towards that
-    service will keep persistent (resp. all) non localized GET
-    arguments of the current service. The default is [`None]. See
-    the eliom manual for more information about {{!//server/services/page-parameters.nonlocalizedparameters}non localized
-    parameters}.
 
     The optional [~name] argument provides a name for the service;
     otherwise, it will be anonymous (with an auto-generated internal
@@ -96,7 +98,7 @@ val create :
     respectively correspond to the [~scope] and [~secure] arguments
     that will be given to the associated [register]
     function. Otherwise the registration will fail with
-    {Service.Wrong_session_table_for_CSRF_safe_coservice}. See
+    [Service.Wrong_session_table_for_CSRF_safe_coservice]. See
     {!Registration.Html.register},
     {!Registration.App.register} or any other
     {!Registration}[.*.register] functions for a description

@@ -287,10 +287,11 @@ parameter.
 
 {e Warning:} Some examples in this section use the Tyxml syntax extension.
 (See {{!/tyxml/page-ppx}Tyxml's manual}).
-{e Warning:} After installing Tyxml, add [tyxml-ppx] to the PPX of your
-project: in a project made from the template [app], add
-[--preprocess tyxml-ppx] to the invocation of [ocsigen-dune-rules] in its
-[dune] files.
+{e Warning:} The Tyxml syntax extension is in opam package [tyxml-ppx].
+Install it, then add it to the PPX of your project: in a project made
+from the template [app], add [--preprocess tyxml-ppx] to the invocation
+of [ocsigen-dune-rules] in its [dune] files, and run
+[dune runtest --auto-promote] to regenerate the build rules.
 
 {@ocaml[
   let form2 =
@@ -367,7 +368,7 @@ corresponding forms.
 [Eliom.Parameter.regexp] allows parsing page parameters using (Perl-compatible)
 regular expressions, of type [Re.Pcre.regexp] (from the {{:https://github.com/ocaml/ocaml-re}Re} library).
 The following example shows a service that accepts only parameters
-values enclosed between {%wodoc:span class="code"%}[{%wodoc:end%} and {%wodoc:span class="code"%}]{%wodoc:end%}:
+values enclosed between [\[] and [\]]:
 
 {@ocaml[
 let myregexp = Re.Pcre.regexp "\\[(.*)\\]"
@@ -800,5 +801,11 @@ data, as a stream. The only restriction is that it does not work if
 the content-type corresponds to URL encoded form data or multipart data
 (because in these cases, there are POST parameters, which are decoded by Eliom
 to find the service).
+
+A client program calls such a service with
+[Eliom.Client.call_service ~service g (Some (content_type, content))], where the
+content type and the content are strings, or with [None] to send no body. The
+service must have a path: the name of a service without path would be in the
+body.
 
 See the API reference for more information.

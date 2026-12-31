@@ -44,11 +44,11 @@ module Channel : sig
   (** [create s] returns a channel sending the values returned by stream [s].
 
       There are two kinds of channels created depending on the given
-      scope (defaults to [Common.comet_client_process]).
+      scope (defaults to {!Common.comet_client_process_scope}).
 
       With scope {!Common.site_scope} all users knowing the name of
       the channel can access it. Only one message queue is created: it
-      is what we call a //stateless// channel in the sense that the memory
+      is what we call a {e stateless} channel in the sense that the memory
       used by the channel does not depend on the number of users.  The
       channel can be reclaimed by the GC when there is no more reference to it.
       The buffer channel has a limited buffer of size [size] (default:
@@ -64,6 +64,8 @@ module Channel : sig
       avoid memory leak when the client do not read sent data,
       the channel has a limited [size]. When a channel is full, no
       data can be read from it anymore.
+      When the client opens a channel with a [name], it replaces the older one
+      of this client process with the same [name].
 
       A channel can be used only once on client side. To be able
       to receive the same data multiple times on client side, use
@@ -119,7 +121,7 @@ module Channel : sig
       length [time] in the [scope]. Only activity on stateful
       channels is taken into accounts.
 
-      The default [scope] is [Common.comet_client_process]. *)
+      The default [scope] is {!Common.comet_client_process_scope}. *)
 
   (**/**)
 

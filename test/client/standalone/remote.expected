@@ -1,0 +1,9 @@
+client app: true
+server: true
+application: mobile
+host: remote.example
+port: 8443
+ssl: true
+site: /
+page: /
+cookies: __eliom_appl_name

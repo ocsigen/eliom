@@ -50,8 +50,8 @@ val eref :
 
     Use the optional parameter [?persistent] if you want the data to
     survive after relaunching the server. The data are stored with
-    Ocsipersist, whose backend and database location must be configured
-    (see the {{!//server/page-state.ocsipersist_config}manual}).
+    Ocsipersist: link one of its backends and give it the location of its
+    database (see the {{!//server/page-state.ocsipersist_config}manual}).
     The argument is a pair [(name, json)] where [name] identifies the
     reference in the database, and [json] is a {!Deriving_Json.t} codec
     (typically [\[%json: t\]] when [t] has [\[@@deriving json\]]).
@@ -72,13 +72,16 @@ val eref :
     it will only have effect on the actions performed after in the same [<site>]
     (and NOT on the top-level instructions of the modules loaded before).
 
-    {e Warning: Eliom references of scope {!Common.global_scope},
-    {!Common.site_scope} or
-    {!Common.request_scope} may be created at any time. Persistent
+    {e Warning: Non-persistent Eliom references may be created at any
+    time, also at the top level of a module: with a session, session
+    group or client process scope, the table of their values is created
+    when they are first used, which must happen during a request or
+    during the initialisation of a site. Persistent
     references access the database only when they are read or written,
     which must happen after Ocsipersist is configured, for instance with
-    [Ocsipersist_settings.set_db_file] for SQLite. Eliom references of
-    other scopes must be created when the site
+    [Ocsipersist_settings.set_db_file] for SQLite. Persistent Eliom
+    references of a session, session group or client process scope
+    must be created when the site
     information is available to Eliom, that is, either during the
     initialization phase of the server (while reading the configuration
     file) or during a request. Otherwise, it will raise the exception

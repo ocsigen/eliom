@@ -78,18 +78,11 @@ type ('a, 'att, 'co, 'ext, 'reg) callable_bus_service =
 
 let create service channel waiter =
   let write x =
-    Lwt.catch
-      (fun () ->
-        let* _ =
-          Client.call_service
-            ~service:(service :> ('a, _, _, _, _) callable_bus_service)
-            () x
-        in
-        Lwt.return_unit
+    Lwt.map ignore
+      (Client.call_service
+         ~service:(service :> ('a, _, _, _, _) callable_bus_service)
+         () x
       )
-      (function
-        | Request.Failed_request 204 -> Lwt.return_unit | exc -> Lwt.fail exc
-        )
   in
   let error_h = Lwt.wait () in
   let stream =

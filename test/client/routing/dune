@@ -1,0 +1,53 @@
+; The service that the client chooses for a request, in JavaScript and in
+; WebAssembly: the same one as the server (../../server/routing).
+
+(copy_files# ../../routing/*.ml)
+
+(executable
+ (name test)
+ (modes js wasm)
+ (libraries js_of_ocaml eliom.client))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   test.js.output
+   (run
+    node
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:../standalone/dom.js}
+    %{dep:test.bc.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff ../../routing/expected test.js.output)))
+
+(rule
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (with-stdout-to
+   test.wasm.output
+   (run
+    node
+    --require
+    ./%{dep:../wasm_node.js}
+    --require
+    ./%{dep:../stub.js}
+    --require
+    ./%{dep:../standalone/dom.js}
+    %{dep:test.bc.wasm.js}))))
+
+(rule
+ (alias runtest)
+ (package eliom)
+ (enabled_if %{bin-available:node})
+ (action
+  (diff ../../routing/expected test.wasm.output)))
