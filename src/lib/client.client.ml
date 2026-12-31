@@ -907,8 +907,7 @@ let replace_page ~do_insert_base new_page =
        The URLs of all other pages will be computed w.r.t.
        the base URL. *)
     if do_insert_base then insert_base new_page;
-    Dom.replaceChild Dom_html.document new_page
-      Dom_html.document##.documentElement
+    Mod_dom.replace_document_element new_page
   );
   Config.debug_time_end "replace_page"
 
@@ -1582,9 +1581,7 @@ let restore_history_dom id =
             Dom.replaceChild
               Dom_html.document##.documentElement
               dom Dom_html.document##.body
-          else
-            Dom.replaceChild Dom_html.document dom
-              Dom_html.document##.documentElement
+          else Mod_dom.replace_document_element dom
       | None -> Logs.err ~src:section (fun fmt -> fmt "DOM not actually cached")
       );
       set_active_page page
