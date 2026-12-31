@@ -10,6 +10,8 @@ Applications can run on any Web browser or mobile device (iOS, Android), removin
 
 Eliom has support for reactive pages (generated on server or client), an advanced session mechanism, server to client communication, continuation based Web programming, etc.
 
+New to Ocsigen? Start with the `Ocsigen tutorial`. It builds complete applications step by step, server-side or client-server, and is the recommended way to learn Eliom.
+
 ## Installation Instructions
 
 ```
