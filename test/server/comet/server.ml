@@ -15,7 +15,7 @@ let tab_scope = Common.default_process_scope
 let () = Config.set_comet_timeout 1.
 
 (* A channel of the client process of the request, whose stream is pushed by
-   /stateful/push and ended by /stateful/end *)
+   /stateful/push and ended by /stateful/end: the last one created *)
 
 let push_of_tab : (string option -> unit) option V.eref =
   V.eref ~scope:tab_scope None
@@ -27,11 +27,21 @@ let push_to_tab v =
 
 let () =
   string
-    (get ["stateful"; "create"] P.(opt (int "size")))
-    (fun size () ->
+    (get ["stateful"; "create"] P.(opt (int "size") ** opt (string "name")))
+    (fun (size, name) () ->
       let stream, push = Lwt_stream.create () in
-      let channel = Comet.Channel.create ?size stream in
+      let channel = Comet.Channel.create ?size ?name stream in
       V.set push_of_tab (Some push);
+      text (Info.to_string (Info.of_channel channel))
+    )
+
+let () =
+  string
+    (get ["stateful"; "create-from-events"] P.unit)
+    (fun () () ->
+      let event, push = React.E.create () in
+      let channel = Comet.Channel.create_from_events event in
+      V.set push_of_tab (Some (Option.iter (fun v -> push v)));
       text (Info.to_string (Info.of_channel channel))
     )
 

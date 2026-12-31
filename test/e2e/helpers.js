@@ -22,6 +22,15 @@ async function open(page, path) {
   await ready(page);
 }
 
+// Opens a page with a client value that fails, and waits for its error in the
+// console
+async function failingPage(page) {
+  await Promise.all([
+    page.waitForEvent("console", (m) => /on purpose/.test(m.text())),
+    page.goto("/failing"),
+  ]);
+}
+
 // Runs the garbage collector of [page] when the browser lets the tests do it
 // (Chromium, see playwright.config.js): a React value that nothing keeps
 // alive then stops being updated.
@@ -42,4 +51,11 @@ function sameDocument(page) {
   return page.evaluate(() => window.e2eDocument === true);
 }
 
-module.exports = { ready, open, collectGarbage, markDocument, sameDocument };
+module.exports = {
+  ready,
+  open,
+  failingPage,
+  collectGarbage,
+  markDocument,
+  sameDocument,
+};

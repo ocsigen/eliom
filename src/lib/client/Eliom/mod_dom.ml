@@ -197,6 +197,15 @@ let html_document (src : Dom.element Dom.document Js.t) registered_process_node
       );
       copy_element content registered_process_node
 
+(* When <html> is replaced while nothing else has changed in the document,
+   WebKit (seen in 26.0 and 27.2) does not notice that the new one has no style
+   yet, and the page stays empty. A node inserted in the new <html> afterwards,
+   even removed at once, is enough to make it notice. *)
+let replace_document_element page =
+  Dom.replaceChild Dom_html.document page Dom_html.document##.documentElement;
+  let empty = Dom_html.document##(createTextNode (Js.string "")) in
+  Dom.appendChild page empty; Dom.removeChild page empty
+
 (** CSS preloading. *)
 
 let spaces_re = Regexp.regexp " +"
@@ -465,19 +474,16 @@ let createDocumentScroll () =
   ; body_left = Js.to_float Dom_html.document##.body##.scrollLeft
   }
 
-(* With firefox, the scroll position is restored before to fire the
-   popstate event. We maintain our own position. *)
+(* We maintain our own position. In a popstate event, it is still the one of the
+   previous entry, even if the browser has already scrolled. *)
 
 let current_position = ref top_position
+let refreshDocumentScroll () = current_position := createDocumentScroll ()
 
 let _ =
   ignore
     ( Dom.addEventListener Dom_html.document (Dom.Event.make "scroll")
-        (Dom_html.handler (fun _event ->
-             current_position := createDocumentScroll ();
-             Js._false
-         )
-        )
+        (Dom_html.handler (fun _event -> refreshDocumentScroll (); Js._false))
         Js._true
       : Dom_html.event_listener_id
     )
@@ -485,8 +491,16 @@ let _ =
 let getDocumentScroll () = !current_position
 
 let setDocumentScroll pos =
-  Dom_html.document##.documentElement##.scrollTop := Js.float pos.html_top;
-  Dom_html.document##.documentElement##.scrollLeft := Js.float pos.html_left;
-  Dom_html.document##.body##.scrollTop := Js.float pos.body_top;
-  Dom_html.document##.body##.scrollLeft := Js.float pos.body_left;
+  let scroll element ~top ~left =
+    let options : Dom_html.scrollToOptions Js.t = Js.Unsafe.obj [||] in
+    options##.top := Js.float top;
+    options##.left := Js.float left;
+    (* Even if the CSS property scroll-behavior is "smooth" *)
+    options##.behavior := Js.string "instant";
+    element##scrollTo_options options
+  in
+  scroll
+    Dom_html.document##.documentElement
+    ~top:pos.html_top ~left:pos.html_left;
+  scroll Dom_html.document##.body ~top:pos.body_top ~left:pos.body_left;
   current_position := pos

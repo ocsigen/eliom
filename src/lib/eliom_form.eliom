@@ -24,8 +24,13 @@ open%shared Js_of_ocaml
 
 open Lwt.Syntax
 
-let read_params form y =
-  Parameter.reconstruct_params_form (Form.form_elements form) y
+(* The fields of the form, and the button that submitted it, as when the form
+   is sent to the server *)
+let read_params ev form y =
+  Parameter.reconstruct_params_form
+    (Request.submitter_args (fun s -> `String s) (Request.submitter ev)
+    @ Form.form_elements form)
+    y
 
 let error_handler =
   ref @@ fun _ -> Lwt.fail_with "Cannot parse params for client-side service"
@@ -36,7 +41,9 @@ let iter_contents y ev f =
   let fls () = Lwt.return_false in
   Js.Opt.case ev##.target fls @@ fun target ->
   Js.Opt.case (Dom_html.CoerceTo.form target) fls @@ fun target ->
-  match read_params target y with
+  let params = read_params ev target y in
+  Request.forget_image_button_click ();
+  match params with
   | Some v ->
       let* () = f v in
       Lwt.return_true
@@ -44,21 +51,25 @@ let iter_contents y ev f =
 
 type client_form_handler = Client.client_form_handler
 
+(* Without server, [Client.change_page] fails if the service has no handler *)
+let handled_by_client service =
+  Service.has_client_fun service || not (Client.has_server ())
+
 let make_hdlr_get service : client_form_handler =
  fun ev ->
-  match Service.client_fun service with
-  | None -> Lwt.return_false
-  | Some _ ->
-      iter_contents (Service.get_params_type service) ev @@ fun g ->
-      Client.change_page ~service g ()
+  if handled_by_client service
+  then
+    iter_contents (Service.get_params_type service) ev @@ fun g ->
+    Client.change_page ~service g ()
+  else Lwt.return_false
 
 let make_hdlr_post service g : client_form_handler =
  fun ev ->
-  match Service.client_fun service with
-  | None -> Lwt.return_false
-  | Some _ ->
-      iter_contents (Service.post_params_type service) ev @@ fun p ->
-      Client.change_page ~service g p
+  if handled_by_client service
+  then
+    iter_contents (Service.post_params_type service) ev @@ fun p ->
+    Client.change_page ~service g p
+  else Lwt.return_false
 
 [%%server type client_form_handler]
 [%%shared.start]

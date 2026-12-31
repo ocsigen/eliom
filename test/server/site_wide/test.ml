@@ -32,6 +32,10 @@ let open_state kind b =
 
 let kinds = ["data"; "service"; "persistent"]
 
+(* A request recomputes the expiration dates of the states it uses, with the
+   current timeouts. The tests open a state with a long timeout, or none, before
+   setting the timeout to 1 s: the next read finds it open, however slow the
+   server is, and starts the delay of 1 s. *)
 let timeouts server =
   let case = case_browsers server in
   let global_timeout kind =
@@ -40,8 +44,8 @@ let timeouts server =
       (fun browser ->
         let admin = browser () and b = browser () in
         let setting = "/global_timeout?kind=" ^ kind in
+        let* url, opened, closed = open_state kind b in
         with_setting admin (setting ^ "&t=1") setting (fun () ->
-            let* url, opened, closed = open_state kind b in
             let* () = check "before" opened b url in
             let* () = sleep 1.5 in
             check "after" closed b url
@@ -51,6 +55,8 @@ let timeouts server =
   (* The expiration dates of the open states follow a new global timeout
      only when they are recomputed. *)
   let recompute ?(recompute = true) kind =
+    (* Those of persistent states are recomputed in the background. *)
+    let in_background = recompute && kind = "persistent" in
     case
       (Printf.sprintf "expiration dates of %s states%s" kind
          (if recompute then ", recomputed" else "")
@@ -58,12 +64,23 @@ let timeouts server =
       (fun browser ->
         let admin = browser () and b = browser () in
         let setting = "/global_timeout?kind=" ^ kind in
-        with_setting admin (setting ^ "&t=10") setting (fun () ->
+        with_setting admin (setting ^ "&t=100") setting (fun () ->
             let* url, opened, closed = open_state kind b in
             let* () = check "before" opened b url in
+            let* () =
+              if in_background
+              then check "not recomputed yet" "far" admin "/persistent/expiry"
+              else Lwt.return_unit
+            in
             let* _ =
               text admin
                 (setting ^ "&t=1" ^ if recompute then "&recompute=on" else "")
+            in
+            let* () =
+              if in_background
+              then
+                wait_for "recomputed" (( <> ) "far") admin "/persistent/expiry"
+              else Lwt.return_unit
             in
             let* () = sleep 1.5 in
             check "after" (if recompute then closed else opened) b url
@@ -76,12 +93,14 @@ let timeouts server =
     @ [ recompute ~recompute:false "data"
       ; case "timeout of a user first" (fun browser ->
             let admin = browser () and b = browser () and c = browser () in
+            let* _ = text b "/set?v=b" in
+            let* _ = text b "/timeout" in
+            let* _ = text c "/set?v=c" in
+            let* _ = text c "/timeout?t=100" in
             with_setting admin "/global_timeout?kind=data&t=1"
               "/global_timeout?kind=data" (fun () ->
-                let* _ = text b "/set?v=b" in
-                let* _ = text b "/timeout" in
-                let* _ = text c "/set?v=c" in
-                let* _ = text c "/timeout?t=5" in
+                let* () = check "no timeout, before" "b" b "/get" in
+                let* () = check "longer timeout, before" "c" c "/get" in
                 let* () = sleep 1.5 in
                 let* () = check "no timeout" "b" b "/get" in
                 check "longer timeout" "c" c "/get"
@@ -90,9 +109,9 @@ let timeouts server =
       ; case "default timeout" (fun browser ->
             (* For all scope hierarchies *)
             let admin = browser () and b = browser () in
+            let* _ = text b "/other/set?v=o" in
             with_setting admin "/default_timeout?kind=data&t=1"
               "/default_timeout?kind=data" (fun () ->
-                let* _ = text b "/other/set?v=o" in
                 let* () = check "before" "o" b "/other/get" in
                 let* () = sleep 1.5 in
                 check "after" "" b "/other/get"
@@ -102,9 +121,9 @@ let timeouts server =
             (* Of another hierarchy: the tests above set the global timeouts
              of the default hierarchy, which come first. *)
             let admin = browser () and b = browser () in
+            let* _ = text b "/other/persistent/set?v=o" in
             with_setting admin "/default_timeout?kind=persistent&t=1"
               "/default_timeout?kind=persistent" (fun () ->
-                let* _ = text b "/other/persistent/set?v=o" in
                 let* () = check "before" "o" b "/other/persistent/get" in
                 let* () = sleep 1.5 in
                 check "after" "" b "/other/persistent/get"
@@ -223,14 +242,20 @@ let collection server =
   let case = case_browsers server in
   ( "collection"
   , [ case "expired sessions" (fun browser ->
+          (* [admin] opens no session. *)
+          let admin = browser () in
           let a = browser () and b = browser () and c = browser () in
           let* _ = text a "/set?v=a" in
           let* _ = text b "/set?v=b" in
           let* _ = text c "/set?v=c" in
-          let* () = check "open" "3" a "/count" in
-          let* () = sleep 3. in
+          let* () = check "open" "3" admin "/count" in
+          let* _ = text admin "/timeout" in
+          (* As in [timeouts], the next request gives them the timeout. *)
+          let* _ = text a "/get" in
+          let* _ = text b "/get" in
+          let* _ = text c "/get" in
           (* Collected without being accessed *)
-          check "collected" "0" a "/count"
+          wait_for "collected" (( = ) "0") admin "/count"
       )
     ] )
 

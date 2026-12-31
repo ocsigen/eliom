@@ -1,10 +1,13 @@
 type info =
-  { i_sess_info : Common.sess_info
-  ; i_subpath : string list
+  { i_subpath : string list
   ; i_meth : Common.meth
   ; i_get_params : (string * string) list
   ; i_post_params : (string * string) list
   }
+
+(* The path of a directory, without slash at the end: the server redirects it,
+   [Client.route] adds the slash. *)
+exception Is_directory
 
 module A = struct
   type site_data = unit
@@ -16,19 +19,16 @@ module A = struct
   type result = Service.result
 
   let site_data _ = ()
-  let sess_info_of_info {i_sess_info; _} = i_sess_info
+  let sess_info_of_info _ = Request_info.get_sess_info ()
   let subpath_of_info {i_subpath; _} = i_subpath
   let meth_of_info {i_meth; _} = i_meth
   let make_params _ _ suffix _ = suffix
 
-  let get_number_of_reloads =
-    let count = ref 0 in
-    fun () ->
-      count := !count + 1;
-      !count
+  (* The services of the client program are never reloaded *)
+  let get_number_of_reloads () = 0
 
   module Raw_table = Map.Make (struct
-    type t = Common.meth
+    type t = Common.page_table_key
 
     let compare = compare
   end)
@@ -45,14 +45,14 @@ module A = struct
   module Table = struct
     type t = table
 
-    let add {Common.key_meth; _} p m = Raw_table.add key_meth (`Ptc p) m
+    let add key p m = Raw_table.add key (`Ptc p) m
 
-    let find {Common.key_meth; _} m =
-      let (`Ptc v) = Raw_table.find key_meth m in
+    let find key m =
+      let (`Ptc v) = Raw_table.find key m in
       v
 
     let empty () = Raw_table.empty
-    let remove {Common.key_meth; _} = Raw_table.remove key_meth
+    let remove = Raw_table.remove
   end
 
   (* FIXME: dummy *)
@@ -77,7 +77,7 @@ module A = struct
     let dlist_add ?sp:_ _tables _srv = ()
   end
 
-  let handle_directory _ = Lwt.return Service.No_contents
+  let handle_directory _ = Lwt.fail Is_directory
 end
 
 include Route_base.Make (A)
@@ -96,30 +96,41 @@ let call_naservice k {A.Container.t_na_services; _} =
   try (Hashtbl.find t_na_services k) true None
   with Not_found -> Lwt.fail Common.Eliom_404
 
-let rec na_key_of_params ~get = function
-  | (k, v) :: _ when k = Common.naservice_name ->
-      Some (if get then Common.SNa_get_ v else Common.SNa_post_ v)
-  | (k, v) :: _ when k = Common.naservice_num ->
-      Some (if get then Common.SNa_get' v else Common.SNa_post' v)
-  | _ :: l -> na_key_of_params ~get l
-  | [] -> None
-
 let rec remove_site_dir p p' =
   match p, p' with
   | h :: t, h' :: t' when h = h' -> remove_site_dir t t'
   | [], t -> Some t
   | _ -> None
 
-let call_service ({i_get_params; i_post_params; i_subpath; _} as info) =
-  let info =
-    match remove_site_dir (Request_info.get_site_dir ()) i_subpath with
-    | Some i_subpath -> {info with i_subpath}
-    | None -> info
+let path_in_site path =
+  Option.value ~default:path
+    (remove_site_dir (Request_info.get_site_dir ()) path)
+
+(* To be called with the session information of the request *)
+let call_service info =
+  match (Request_info.get_sess_info ()).si_nonatt_info with
+  | Common.RNa_no ->
+      find_service 0. global_tables None ()
+        {info with i_subpath = path_in_site info.i_subpath}
+  | na -> call_naservice (Common.na_key_serv_of_req na) global_tables
+
+(* When the server does not find the service without path, or the attached
+   service, that a request asks for (its URL is too old, for example), it tries
+   again without this service and its parameters. This is the new request,
+   if any. *)
+let without_unknown_service ({i_get_params; i_post_params; _} as info) =
+  let get i_get_params =
+    Some {info with i_meth = `Get; i_get_params; i_post_params = []}
+  and {Common.svc_nonatt_info; svc_state_info; svc_other_get_params; _} =
+    Common.get_service_params i_get_params i_post_params
   in
-  match na_key_of_params ~get:true i_get_params with
-  | Some k -> call_naservice k global_tables
-  | None -> (
-    match na_key_of_params ~get:false i_post_params with
-    | Some k -> call_naservice k global_tables
-    | None -> find_service 0. global_tables None () info
-  )
+  match svc_nonatt_info, svc_state_info with
+  | Common.RNa_no, (Common.RAtt_no, Common.RAtt_no) -> None
+  | Common.RNa_no, (_, Common.RAtt_no) -> get svc_other_get_params
+  | Common.RNa_no, _ -> get i_get_params
+  | na, _ ->
+      if
+        Hashtbl.mem global_tables.A.Container.t_na_services
+          (Common.na_key_serv_of_req na)
+      then None
+      else get svc_other_get_params

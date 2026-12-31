@@ -55,8 +55,8 @@ let typed_apply ~service f ~get_params ~post_params suffix =
   (* The parameters are already available, so the promises below are
      resolved and Lwt runs the rest, including the handler [f], at once:
      without this catch, an exception raised synchronously by [f] would
-     escape instead of rejecting the promise (and a Not_found would be
-     taken by [wrap] for a wrong parameter). *)
+     escape instead of rejecting the promise (and [Route.call_naservice]
+     would take a Not_found for a missing service). *)
   Lwt.catch
     (fun () ->
       let* g =
@@ -78,34 +78,15 @@ let typed_apply ~service f ~get_params ~post_params suffix =
     )
     Lwt.fail
 
-let wrap service att f _ suffix =
-  let get_params = (Request_info.get_sess_info ()).si_all_get_but_nl
-  and post_params =
-    Option.value (Request_info.get_sess_info ()).si_all_post_params ~default:[]
+(* [Route] has chosen the service: only its own parameters are left *)
+let wrap service f _ suffix =
+  let si = Request_info.get_sess_info () in
+  let {Common.svc_get_params; svc_post_params; _} =
+    Common.get_service_params si.si_all_get_but_nl
+      (Option.value si.si_all_post_params ~default:[])
   in
-  match Service.get_name att with
-  | Common.SAtt_named s | Common.SAtt_anon s -> (
-    try
-      let eliom_name = List.assoc "__eliom__" get_params
-      and get_params = List.remove_assoc "__eliom__" get_params
-      and post_params = List.remove_assoc "__eliom__" post_params in
-      if eliom_name = s
-      then typed_apply ~service f ~get_params ~post_params suffix
-      else Lwt.fail Common.Eliom_Wrong_parameter
-    with Not_found -> Lwt.fail Common.Eliom_Wrong_parameter
-  )
-  | _ -> typed_apply ~service f ~get_params ~post_params suffix
-
-let wrap_na
-    (service : (_, _, _, _, _, _, _, _, _, _, _) Service.t) _non_att f _ suffix
-    =
-  let si = Request_info.get_sess_info ()
-  and filter l = fst Common.(split_prefix_param na_co_param_prefix l) in
-  let get_params = filter si.si_all_get_but_nl
-  and post_params =
-    match si.si_all_post_params with Some l -> filter l | None -> []
-  in
-  typed_apply ~service f ~get_params ~post_params suffix
+  typed_apply ~service f ~get_params:svc_get_params ~post_params:svc_post_params
+    suffix
 
 let register_att ~service ~att f =
   let key_meth = Service.which_meth_untyped service
@@ -127,15 +108,13 @@ let register_att ~service ~att f =
     else 0, 0
   and s_max_use = Service.max_use service
   and s_expire = None
-  and s_f = wrap service att f in
+  and s_f = wrap service f in
   Route.add_service priority Route.global_tables (Service.sub_path att)
     {Common.key_state = gn, pn; Common.key_meth :> Common.meth}
     {s_id; s_max_use; s_expire; s_f}
 
 let register_na ~service ~na f =
-  Route.add_naservice
-    Service.(na_name na)
-    (wrap_na service na f) Route.global_tables
+  Route.add_naservice Service.(na_name na) (wrap service f) Route.global_tables
 
 let register
     (type g p att)
