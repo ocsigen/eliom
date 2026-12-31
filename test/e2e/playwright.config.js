@@ -58,6 +58,18 @@ module.exports = defineConfig({
           ...(name === "chromium"
             ? { launchOptions: { args: ["--js-flags=--expose-gc"] } }
             : {}),
+          // By default, Firefox keeps the idle connections for 115 s, even
+          // those of a closed page. Ocsigen Server 8.0 never closes them and
+          // accepts at most 350 connections by default: after about 70 pages
+          // in Wasm, it no longer answers new ones. Not needed with Ocsigen
+          // Server 8.1.
+          ...(name === "firefox"
+            ? {
+                launchOptions: {
+                  firefoxUserPrefs: { "network.http.keep-alive.timeout": 5 },
+                },
+              }
+            : {}),
         },
         metadata: { backend: b.backend },
       })),
