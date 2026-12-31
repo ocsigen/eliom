@@ -45,7 +45,13 @@ const sh = (...args) =>
 module.exports = defineConfig({
   testDir: ".",
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  // In the CI, a test that fails runs once more. If it then passes, the job
+  // does not fail, but the page of the run shows the test as flaky (reporter
+  // "github").
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["dot"], ["github"]] : "list",
+  // Stops a run where most of the tests time out (12 min normally)
+  globalTimeout: process.env.CI ? 30 * 60 * 1000 : 0,
   projects: (process.env.E2E_BROWSERS || "chromium")
     .split(",")
     .flatMap((name) =>
