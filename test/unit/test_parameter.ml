@@ -192,12 +192,7 @@ let test_decode_set () =
     (decode (opt_set ** string "s") ["i", "4"; "s", "a"]);
   Alcotest.(check (list (option int)))
     "set of options with an empty value" [Some 4; None; Some 5]
-    (decode opt_set ["i", "4"; "i", ""; "i", "5"]);
-  (* Comparing the remaining parameters at each element would be quadratic, and
-     take a minute *)
-  Alcotest.(check int)
-    "many equal values" 100_000
-    (List.length (decode (set int "i") (List.init 100_000 (fun _ -> "i", "1"))))
+    (decode opt_set ["i", "4"; "i", ""; "i", "5"])
 
 let test_decode_list () =
   let boxes = list "l" (bool "b") in
@@ -256,8 +251,7 @@ let test_decode_list () =
      List.length l
     );
   (* The parameters that belong to no element of the list do not add
-     elements, and the list ends at the first one: trying them all would
-     take more than a minute *)
+     elements, and the list ends at the first one *)
   let foreign = List.init 10_000 (fun i -> Printf.sprintf "l.x[%d]" i, "1") in
   Alcotest.(check int)
     "many parameters that no element takes" 0
@@ -300,6 +294,51 @@ let test_decode_list () =
       decode_nested 5001
   )
 
+let test_decode_order () =
+  Alcotest.(check (pair int params))
+    "any"
+    (3, ["b", "1"; "a", "2"; "i", "4"; "b", "0"; "a", "1"])
+    (decode
+       (int "i" ** any)
+       ["b", "1"; "i", "3"; "a", "2"; "i", "4"; "b", "0"; "a", "1"]
+    );
+  Alcotest.(check (pair (list int) params))
+    "set, then any"
+    ([2; 1; 2], ["j", "1"; "a", "3"])
+    (decode
+       (set int "i" ** any)
+       ["i", "2"; "j", "1"; "i", "1"; "a", "3"; "i", "2"]
+    )
+
+(* One request must not keep the server busy: if the cost is quadratic, each
+   case takes from 40 seconds to minutes. *)
+let test_decode_cost () =
+  let n = 50_000 in
+  let check msg expected typ l =
+    let start = Sys.time () in
+    let elements, others = decode (typ ** any) l in
+    let time = Sys.time () -. start in
+    Alcotest.(check (pair int int))
+      msg expected
+      (List.length elements, List.length others);
+    if time > 10. then Alcotest.failf "%s: decoded in %.1f s" msg time
+  in
+  let others = List.init n (fun _ -> "a", "") in
+  check "set after other parameters" (n, n) (set int "i")
+    (others @ List.init n (fun _ -> "i", "1"));
+  check "set of equal values" (100_000, 0) (set int "i")
+    (List.init 100_000 (fun _ -> "i", "1"));
+  check "list in reverse order" (n, 0)
+    (list "l" (int "x"))
+    (List.init n (fun i -> Printf.sprintf "l.x[%d]" (n - 1 - i), "1"));
+  check "list of sums" (n, 0)
+    (list "l" (sum (bool "b") (int "x")))
+    (List.init n (fun i -> Printf.sprintf "l.x[%d]" i, "1"));
+  (* As many absent elements as allowed *)
+  check "lists that start with an absent element" (10_000, n)
+    (list "l" (list "m" (bool "b")))
+    (others @ List.init 10_000 (fun i -> Printf.sprintf "l.m[%d].b[1]" i, "on"))
+
 let test_decode_optional () =
   Alcotest.(check bool) "absent bool" false (decode (bool "b") []);
   Alcotest.(check bool) "bool with any value" true (decode (bool "b") ["b", "x"]);
@@ -334,6 +373,21 @@ let test_decode_errors () =
   check_typing_error "error in a list" ["l.x[1]"] (fun () ->
       decode (list "l" (int "x")) ["l.x[0]", "1"; "l.x[1]", "z"]
   );
+  let not_an_int name = name, Failure "int_of_string" in
+  Alcotest.check_raises "all the errors of a set, in order"
+    (Common.Eliom_Typing_Error [not_an_int "c.y"; not_an_int "c.x"])
+    (fun () ->
+      ignore
+        (decode (set coordinates "c")
+           [ "c.x", "1"
+           ; "c.y", "a"
+           ; "c.x", "b"
+           ; "c.y", "2"
+           ; "c.x", "3"
+           ; "c.y", "4"
+           ]
+        )
+    );
   check_typing_error "rejected by the type checker" ["<type_check>"] (fun () ->
       decode
         (type_checker (fun i -> if i < 0 then failwith "negative") (int "i"))
@@ -474,6 +528,8 @@ let suite =
     ; Alcotest.test_case "round trip" `Quick test_round_trip
     ; Alcotest.test_case "decode set" `Quick test_decode_set
     ; Alcotest.test_case "decode list" `Quick test_decode_list
+    ; Alcotest.test_case "decode order" `Quick test_decode_order
+    ; Alcotest.test_case "decode cost" `Quick test_decode_cost
     ; Alcotest.test_case "decode optional" `Quick test_decode_optional
     ; Alcotest.test_case "decode errors" `Quick test_decode_errors
     ; Alcotest.test_case "decode suffix" `Quick test_decode_suffix

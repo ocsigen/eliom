@@ -126,6 +126,8 @@
   restrictions (see Parameter.list).
 * Client: the decoding of a form sent to a client-side service no longer loops
   on a set whose elements can be absent.
+* Server: decoding thousands of parameters is much faster. The cost was
+  quadratic: one request could keep the server busy for seconds.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,
