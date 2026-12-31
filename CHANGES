@@ -194,6 +194,8 @@
 * Distillery templates app and basic.ppx: formatted with the ocsigen
   profile of OCamlformat 0.30.0, which the .ocamlformat of generated
   projects selects.
+* Remove an unnecessary dependency on cohttp-lwt-unix, now only used by the
+  tests.
 * Client: after the last bus or channel of the site is closed, the ones opened
   later receive their messages. Before, the client sent a request for no
   channel, the server answered with an error, and the client stopped listening
