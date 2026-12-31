@@ -51,6 +51,12 @@
   event handlers of the DOM. Before, they applied to the page that had
   received the event or signal, even if the user had left it. Same thing for
   the function given to Comet.set_handle_exn_function.
+* Client: the channel of a React event or signal of the server is closed when the
+  client program does not use it anymore, after the user has left the page for
+  example. Before, it remained open until the user left the application: the
+  server sent each message once for each visit of the page.
+* Client: the errors of the channel of a React signal of the server are logged.
+  Before, they were lost.
 * Client: change_page_uri, and the pages that use templates, start from the page
   displayed, even if a thread of another page asks for them.
 * Client: the threads started by the first page belong to it, as those of the
