@@ -44,7 +44,7 @@ Returns whether the application has an Eliom server. It returns `false` in stand
 - [`onload`](./#val-onload) and [`wait_load_end`](./#val-wait_load_end) do not wait for the images of the page, only for its HTML.
 Define these variables with `var`: `let` and `const` do not make them visible to Eliom.
 
-Eliom computes absolute URLs from the URL of the page, so they are only valid if the page has an `http` or `https` URL, not `file://` nor the protocol of a wrapper, such as `capacitor://`.
+Eliom computes absolute URLs from the URL of the page. If the page has no `http` or `https` URL, they are only usable inside the program, and the URL in the address bar never changes: this is the case of a page opened from the file system (`file://` URL), or by a wrapper with its own protocol (`capacitor://localhost`, for example). In a `file://` page, the relative URLs that Eliom computes start from the root of the file system, unless `__eliom_path` is set.
 
 Always `true` on server side.
 
@@ -174,6 +174,8 @@ val call_service :
   string Lwt.t
 ```
 (low level) Call a server side service and return the content of the resulting HTTP frame as a string.
+
+It is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
 
 ### Misc
 

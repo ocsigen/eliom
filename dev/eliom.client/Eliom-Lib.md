@@ -216,7 +216,7 @@ val encode_header_value : typ:'a Deriving_Json.t -> 'a -> string
 ```ocaml
 val make_cryptographic_safe_string : ?len:int -> unit -> string
 ```
-Return a base-64 encoded cryptographic safe string of the given length. Not implemented client-side.
+Return a cryptographic safe string of the given length (default: 27, that is, 162 random bits), made of letters, digits, `-` and `_`.
 
 ```ocaml
 module Dom_reference : sig ... end

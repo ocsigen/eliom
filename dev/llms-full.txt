@@ -3271,7 +3271,7 @@ Client-side service implementation is required for building mobile applications 
 
 As described in the chapter [on server-side services](./../server/services/types.md), services are first created via [`Eliom.Service.create`](./../eliom.server/Eliom-Service.md#val-create) and similar functions, and subsequently registered.
 
-The first step (creation) can only happen on the server; allowing the opposite would permit "creating" on the client services that are not actually provided by the server. To allow client-side service manipulation, services can be injected, as demonstrated by the following example:
+The first step (creation) can only happen on the server; allowing the opposite would permit "creating" on the client services that are not actually provided by the server. (Only programs without any Eliom server [create their services on the client](./standalone.md).) To allow client-side service manipulation, services can be injected, as demonstrated by the following example:
 
 ```ocaml
 let%server s =
@@ -3519,6 +3519,80 @@ The Eliom types that are marked are:
 - [`Eliom.Eliom_react.Up.t`](./../eliom.server/Eliom-Eliom_react-Up.md#type-t) transformed to `'a -> unit Lwt.t`
 - [`Eliom.Eliom_react.Down.t`](./../eliom.server/Eliom-Eliom_react-Down.md#type-t) transformed to `'a React.E.t`
 - [`Eliom.Bus.t`](./../eliom.server/Eliom-Bus.md#type-t) transformed to [`Eliom.Bus.t`](./../eliom.server/Eliom-Bus.md#type-t)
+
+
+---
+
+# Client programs without Eliom server
+
+Eliom's client library can be used in a program that has no Eliom server: a page served as a static file, a front end for an existing Web API, etc. The program is a plain OCaml executable using the library `eliom.client`, compiled with Js\_of\_ocaml or Wasm\_of\_ocaml. It does not need the syntax extension for client and server sections. It can use [typed HTML](./html.md), reactive nodes, [`Eliom.Content.Html.Manip`](../eliom.client/Eliom/Content/Html/Manip/index.html), the widgets of [Ocsigen Toolkit](https://ocsigen.org/ocsigen-toolkit/latest/), typed links and forms, and services.
+
+## Standalone mode
+
+When the page was not sent by an Eliom server, and does not define the JavaScript variable `__eliom_server` (see [Mobile apps](./../workflow/mobile.md)), the program starts in standalone mode. Then [`Eliom.Client.has_server`](./../eliom.server/Eliom-Client.md#val-has_server) returns `false`. There is nothing to initialise:
+
+```html
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Hello</title>
+    <script src="/main.bc.js" defer></script>
+  </head>
+  <body></body>
+</html>
+```
+```ocaml
+open Eliom.Content.Html
+
+let () = Manip.appendToBody (F.p [F.txt "Hello!"])
+```
+Two JavaScript variables, defined before loading the program, are optional:
+
+- `__eliom_path` is the directory of the application on the Web server, if it is not the root;
+- `__eliom_app_name` is the name of the application.
+Features that need an Eliom server are not available: server functions, notifications, sessions, etc. To call other servers, define their services with [`Eliom.Service.extern`](./../eliom.server/Eliom-Service.md#val-extern).
+
+## Services
+
+In a client-server application, services are created [on the server](./services.md). Without server, use [`Eliom.Standalone.Service`](../eliom.client/Eliom/Standalone/Service/index.html) to create them on the client:
+
+```ocaml
+let item =
+  Eliom.Standalone.Service.create
+    ~path:(Eliom.Service.Path ["item"])
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
+    ()
+
+let () =
+  Eliom.Registration.Html.register ~service:item (fun id () ->
+      Lwt.return
+        Eliom.Content.Html.F.(
+          html
+            (head (title (txt "Item")) [])
+            (body [h1 [txt (Printf.sprintf "Item %d" id)]])))
+```
+Links and forms to these services, and `Eliom.Client.change_page`, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. A link or a form to a service without handler raises an error.
+
+To go to a fragment, use a typed link with `~fragment`. Eliom adds a `<base>` element with the URL of the first page, so a link written by hand such as `<a href="#bottom">` goes back to the first page.
+
+`Eliom.Standalone` exists only on the client: using it in a shared section is a compile-time error. Its functions raise `Eliom.Standalone.Not_standalone` if the program has an Eliom server.
+
+### The first page
+
+Once the services are registered, call `Eliom.Standalone.start`. It displays the page of the service corresponding to the URL, or of a default service if there is none (if the URL has a parameter that the service does not expect, for example). The address bar then shows the URL of the default service.
+
+```ocaml
+let () = Lwt.async (fun () -> Eliom.Standalone.start ~default:main)
+```
+
+### The Web server
+
+When the user reloads the page of a service, or opens its URL directly, the browser sends that URL to the Web server. Configure the Web server to answer all the URLs of the application with the HTML page of the program. Use an absolute URL for the program in that page, as above, because the page is then served on several paths.
+
+Give a `~name` to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the default page is then displayed.
+
+A page can also be opened from the file system, or by a wrapper with its own protocol. Services work, but the URL in the address bar does not change, so reloading the page displays the default page. Browsers do not load WebAssembly programs from the file system.
 
 
 ---
@@ -4030,6 +4104,7 @@ An Eliom application runs partly on the server and partly in the browser or in a
 - [Shared reactive programming](./react.md): reactive values defined on the server and used on the client.
 - [Caching data and off-line applications](./cache.md): a cache of data for the client, and applications that work off-line.
 - [Custom wrapping](./wrapping.md): how server values are sent to the client; useful when working on Eliom itself.
+- [Client programs without Eliom server](./standalone.md): using Eliom's client library in a static page.
 
 
 ---
@@ -4301,7 +4376,7 @@ Returns whether the application has an Eliom server. It returns `false` in stand
 - [`onload`](./#val-onload) and [`wait_load_end`](./#val-wait_load_end) do not wait for the images of the page, only for its HTML.
 Define these variables with `var`: `let` and `const` do not make them visible to Eliom.
 
-Eliom computes absolute URLs from the URL of the page, so they are only valid if the page has an `http` or `https` URL, not `file://` nor the protocol of a wrapper, such as `capacitor://`.
+Eliom computes absolute URLs from the URL of the page. If the page has no `http` or `https` URL, they are only usable inside the program, and the URL in the address bar never changes: this is the case of a page opened from the file system (`file://` URL), or by a wrapper with its own protocol (`capacitor://localhost`, for example). In a `file://` page, the relative URLs that Eliom computes start from the root of the file system, unless `__eliom_path` is set.
 
 Always `true` on server side.
 
@@ -4431,6 +4506,8 @@ val call_service :
   string Lwt.t
 ```
 (low level) Call a server side service and return the content of the resulting HTTP frame as a string.
+
+It is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
 
 ### Misc
 
@@ -4621,9 +4698,9 @@ val raw_call_service :
   ?override_mime_type:string ->
   'a ->
   'b ->
-  (string * string) Lwt.t
+  (string * string option) Lwt.t
 ```
-Calls a service and returns the URI of the response and its content. Fails with `Request.Failed_request 204` if there is no content.
+Calls a service and returns the URI of the response and its content, or `None` if there is no content (204).
 
 ```ocaml
 val call_service : 
@@ -111394,7 +111471,12 @@ val path_of_url : url -> string list
 ```ocaml
 val path_of_url_string : string -> string list
 ```
-Extracts path from a URL string. Works on a best-effort basis for relative URLs
+Extracts path from a URL string. Works on a best-effort basis for relative URLs. The segments are not decoded as on the server: see [`decoded_path_of_url_string`](./#val-decoded_path_of_url_string).
+
+```ocaml
+val decoded_path_of_url_string : string -> string list
+```
+The path of an absolute or relative URL, without leading `""`. Its segments are decoded as on the server: the value of a segment can contain a slash.
 
 
 ---
@@ -111988,7 +112070,7 @@ val encode_header_value : typ:'a Deriving_Json.t -> 'a -> string
 ```ocaml
 val make_cryptographic_safe_string : ?len:int -> unit -> string
 ```
-Return a base-64 encoded cryptographic safe string of the given length. Not implemented client-side.
+Return a cryptographic safe string of the given length (default: 27, that is, 162 random bits), made of letters, digits, `-` and `_`.
 
 ```ocaml
 module Dom_reference : sig ... end
@@ -116820,7 +116902,7 @@ module Node : sig ... end
 module Container : sig ... end
 ```
 ```ocaml
-val handle_directory : 'a -> Service.result Lwt.t
+val handle_directory : 'a -> 'b Lwt.t
 ```
 
 
@@ -116954,6 +117036,12 @@ val na_key_of_params :
 ```
 ```ocaml
 val remove_site_dir : 'a list -> 'a list -> 'a list option
+```
+```ocaml
+val path_in_site : string list -> string list
+```
+```ocaml
+val is_directory : string list -> bool
 ```
 ```ocaml
 val call_service : info -> A.result Lwt.t
@@ -118563,6 +118651,97 @@ val which_meth :
 val which_meth_untyped : 
   ('a, 'b, 'm, 'c, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
   [> `Delete | `Get | `Post | `Put ]
+```
+```ocaml
+val plain_service : 
+  on_path:(Url.path -> 'a) ->
+  ?https:bool ->
+  path:Url.path ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'b, 'gp') meth ->
+  unit ->
+  ('gp, 'pp, 'm, att, 'c, 'd, 'e, 'b, 'gn, 'pn, 'f) t
+```
+```ocaml
+val create_attached : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
+  get_params:('j, [< suff ] as 'k, 'l) Parameter.params_type ->
+  post_params:('m, [ `WithoutSuffix ], 'n) Parameter.params_type ->
+  meth:'o which_meth ->
+  unit ->
+  ('j, 'm, 'o, att, 'p, 'q, 'r, 'k, 'l, 'n, 's) t
+```
+```ocaml
+val create_attached_get : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
+  get_params:('j, [< suff ] as 'k, 'l) Parameter.params_type ->
+  unit ->
+  ('j, unit, get, att, 'm, 'n, 'o, 'k, 'l, unit, 'p) t
+```
+```ocaml
+val create_attached_post : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ] as 'g, 'h, 'i, 'j) t ->
+  post_params:('k, [ `WithoutSuffix ], 'l) Parameter.params_type ->
+  unit ->
+  ('a, 'k, post, att, 'm, 'n, 'o, 'g, 'h, 'l, 'p) t
+```
+```ocaml
+val coservice' : 
+  on_na:(Common.na_key_serv -> 'a) ->
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'b, unit) meth ->
+  unit ->
+  ('gp, 'pp, 'm, non_att, 'c, 'd, 'e, 'b, 'gn, 'pn, 'f) t
+```
+```ocaml
+val create : 
+  on_path:(Url.path -> 'a) ->
+  on_na:(Common.na_key_serv -> 'b) ->
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'c, 'gp') meth ->
+  path:('att_, 'co_, 'gp') path_option ->
+  unit ->
+  ('gp, 'pp, 'm, 'att_, 'co_, 'ext_, 'reg_, 'c, 'gn, 'pn, 'rr) t
 ```
 
 
@@ -121367,6 +121546,155 @@ module type RLIST = sig ... end
 
 ---
 
+# Module `Standalone.Service`
+
+Creation of services.
+
+Register their handlers with [`Registration.Html.register`](./Eliom-Registration-Html.md#val-register), or another registration module. Links and forms to these services, and [`Client.change_page`](./Eliom-Client.md#val-change_page), call the handler without leaving the page.
+
+```ocaml
+val create : 
+  ?name:string ->
+  ?keep_nl_params:[ `All | `Persistent | `None ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, 'tipo, 'gp_) Service.meth ->
+  path:('att, 'co, 'gp_) Service.path_option ->
+  unit ->
+  ('gp,
+    'pp,
+    'm,
+    'att,
+    'co,
+    Service.non_ext,
+    Service.reg,
+    'tipo,
+    'gn,
+    'pn,
+    Service.non_ocaml)
+    Service.t
+```
+`create ~path ~meth ()` creates a service, as `Eliom.Service.create` does on the server. With `Path p`, the service has path `p` in the directory of the application (the JS variable `__eliom_path`, or the root). Without `name`, a service without path gets a random name: its URL is not valid anymore once the page is reloaded.
+
+The parameters of the server that need a session or a state (`csrf_safe`, `max_use`, `timeout`...), and `https`, are not available.
+
+raises [`Not_standalone`](./Eliom-Standalone.md#exception-Not_standalone) if the program has an Eliom server.
+```ocaml
+val create_attached_get : 
+  ?name:string ->
+  ?keep_nl_params:[ `All | `Persistent | `None ] ->
+  fallback:
+    (unit,
+      unit,
+      Service.get,
+      Service.att,
+      Service.non_co,
+      Service.non_ext,
+      _,
+      [ `WithoutSuffix ],
+      unit,
+      unit,
+      Service.non_ocaml)
+      Service.t ->
+  get_params:('gp, [ `WithoutSuffix ], 'gn) Parameter.params_type ->
+  unit ->
+  ('gp,
+    unit,
+    Service.get,
+    Service.att,
+    Service.co,
+    Service.non_ext,
+    Service.reg,
+    [ `WithoutSuffix ],
+    'gn,
+    unit,
+    Service.non_ocaml)
+    Service.t
+```
+`create_attached_get ~fallback ~get_params ()` creates a GET service on the path of `fallback`, as `Eliom.Service.create_attached_get` does on the server. Without `name`, it gets a random name (see [`create`](./#val-create)).
+
+raises [`Not_standalone`](./Eliom-Standalone.md#exception-Not_standalone) if the program has an Eliom server.
+```ocaml
+val create_attached_post : 
+  ?name:string ->
+  ?keep_nl_params:[ `All | `Persistent | `None ] ->
+  fallback:
+    ('gp,
+      unit,
+      Service.get,
+      Service.att,
+      Service.non_co,
+      Service.non_ext,
+      _,
+      'suff,
+      'gn,
+      unit,
+      Service.non_ocaml)
+      Service.t ->
+  post_params:('pp, [ `WithoutSuffix ], 'pn) Parameter.params_type ->
+  unit ->
+  ('gp,
+    'pp,
+    Service.post,
+    Service.att,
+    Service.co,
+    Service.non_ext,
+    Service.reg,
+    'suff,
+    'gn,
+    'pn,
+    Service.non_ocaml)
+    Service.t
+```
+`create_attached_post ~fallback ~post_params ()` creates a POST service on the path of `fallback`, as `Eliom.Service.create_attached_post` does on the server.
+
+raises [`Not_standalone`](./Eliom-Standalone.md#exception-Not_standalone) if the program has an Eliom server.
+
+
+---
+
+# Module `Eliom.Standalone`
+
+Client programs without Eliom server.
+
+A client program runs without Eliom server when its page was not sent by an Eliom server and no remote server is given (see [`Client.has_server`](./Eliom-Client.md#val-has_server)): a page served as a static file, for example. See the [manual](./../clientserver/standalone.md).
+
+This module exists only on the client. In a client-server application, create the services on the server, and register their client-side implementations.
+
+```ocaml
+exception Not_standalone
+```
+Raised by the functions of this module when the program has an Eliom server ([`Client.has_server`](./Eliom-Client.md#val-has_server) returns `true`).
+
+```ocaml
+val start : 
+  default:
+    (unit,
+      unit,
+      Service.get,
+      _,
+      _,
+      Service.non_ext,
+      _,
+      [ `WithoutSuffix ],
+      unit,
+      unit,
+      Service.non_ocaml)
+      Service.t ->
+  unit Lwt.t
+```
+`start ~default` displays the first page of the program: the one of the service whose URL is the URL of the page, or the one of `default`, with its URL, if there is no such service. Call it once, after the registration of the services (`default` included). The handler is called once the document is parsed, after the functions that the program gave to [`Client.onload`](./Eliom-Client.md#val-onload).
+
+The promise is resolved once the page is displayed. It fails if the handler fails.
+
+raises [`Not_standalone`](./#exception-Not_standalone) if the program has an Eliom server.
+```ocaml
+module Service : sig ... end
+```
+Creation of services.
+
+
+---
+
 # Module `Tools.D`
 
 Menus with DOM semantics
@@ -122158,6 +122486,11 @@ module Shared_content : sig ... end
 ```ocaml
 module Shared_sigs : sig ... end
 ```
+```ocaml
+module Standalone : sig ... end
+```
+Client programs without Eliom server.
+
 ```ocaml
 module Tools : sig ... end
 ```
@@ -220715,7 +221048,7 @@ Log section for logs generated by Eliom.
 ```ocaml
 val make_cryptographic_safe_string : ?len:int -> unit -> string
 ```
-Return a base-64 encoded cryptographic safe string of the given length. Not implemented client-side.
+Return a base-64 encoded cryptographic safe string of the given length.
 
 
 ---
@@ -232780,6 +233113,97 @@ val which_meth :
 val which_meth_untyped : 
   ('a, 'b, 'm, 'c, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
   [> `Delete | `Get | `Post | `Put ]
+```
+```ocaml
+val plain_service : 
+  on_path:(Url.path -> 'a) ->
+  ?https:bool ->
+  path:Url.path ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'b, 'gp') meth ->
+  unit ->
+  ('gp, 'pp, 'm, att, 'c, 'd, 'e, 'b, 'gn, 'pn, 'f) t
+```
+```ocaml
+val create_attached : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
+  get_params:('j, [< suff ] as 'k, 'l) Parameter.params_type ->
+  post_params:('m, [ `WithoutSuffix ], 'n) Parameter.params_type ->
+  meth:'o which_meth ->
+  unit ->
+  ('j, 'm, 'o, att, 'p, 'q, 'r, 'k, 'l, 'n, 's) t
+```
+```ocaml
+val create_attached_get : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
+  get_params:('j, [< suff ] as 'k, 'l) Parameter.params_type ->
+  unit ->
+  ('j, unit, get, att, 'm, 'n, 'o, 'k, 'l, unit, 'p) t
+```
+```ocaml
+val create_attached_post : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ] as 'g, 'h, 'i, 'j) t ->
+  post_params:('k, [ `WithoutSuffix ], 'l) Parameter.params_type ->
+  unit ->
+  ('a, 'k, post, att, 'm, 'n, 'o, 'g, 'h, 'l, 'p) t
+```
+```ocaml
+val coservice' : 
+  on_na:(Common.na_key_serv -> 'a) ->
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'b, unit) meth ->
+  unit ->
+  ('gp, 'pp, 'm, non_att, 'c, 'd, 'e, 'b, 'gn, 'pn, 'f) t
+```
+```ocaml
+val create : 
+  on_path:(Url.path -> 'a) ->
+  on_na:(Common.na_key_serv -> 'b) ->
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'c, 'gp') meth ->
+  path:('att_, 'co_, 'gp') path_option ->
+  unit ->
+  ('gp, 'pp, 'm, 'att_, 'co_, 'ext_, 'reg_, 'c, 'gn, 'pn, 'rr) t
 ```
 
 

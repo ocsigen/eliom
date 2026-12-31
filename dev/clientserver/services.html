@@ -126,6 +126,7 @@
 <li class="ml4" data-wodoc-page="clientserver/react.html"><a href="../clientserver/react.html">Shared reactive programming</a></li>
 <li class="ml4" data-wodoc-page="clientserver/cache.html"><a href="../clientserver/cache.html">Caching data and off-line applications</a></li>
 <li class="ml4" data-wodoc-page="clientserver/wrapping.html"><a href="../clientserver/wrapping.html">Custom wrapping</a></li>
+<li class="ml4" data-wodoc-page="clientserver/standalone.html"><a href="../clientserver/standalone.html">Programs without server</a></li>
 </ul>
 <h4 class="ml3">Workflows</h4>
 <ul class="api-section">
@@ -239,6 +240,7 @@
 <li class="ml4" data-wodoc-page="clientserver/react.html"><a href="../clientserver/react.html">Shared reactive programming</a></li>
 <li class="ml4" data-wodoc-page="clientserver/cache.html"><a href="../clientserver/cache.html">Caching data and off-line applications</a></li>
 <li class="ml4" data-wodoc-page="clientserver/wrapping.html"><a href="../clientserver/wrapping.html">Custom wrapping</a></li>
+<li class="ml4" data-wodoc-page="clientserver/standalone.html"><a href="../clientserver/standalone.html">Programs without server</a></li>
 </ul>
 <h4 class="ml3">Workflows</h4>
 <ul class="api-section">
@@ -303,7 +305,7 @@
       </nav>
       <article class="rightcol">
         <header class="odoc-preamble"><h1 id="client-side-services">Client-side services</h1><p>Starting with Eliom 6.0, services can have client-side handlers. Registering client-side handlers for services allows us to perform most of the operations (e.g., building the user interface) locally, and only call the server for operations that are by necessity non-local (e.g., retrieving database data).</p><p>Client-side service implementation is required for building mobile applications with Eliom, but can also be used to change page faster within a Web application. In this manual chapter, we focus on the client-side service mechanics and do not go into the details of setting up a complete mobile application. The complete setup needed is discussed in the <a href="../workflow/mobile.html" title="mobile">mobile applications chapter</a> of this manual.</p></header>
-        <div class="odoc-content"><h2 id="service-creation-and-registering">Service creation and registering</h2><p>As described in the chapter <a href="../server/services/types.html" title="types">on server-side services</a>, services are first created via <a href="../eliom.server/Eliom/Service/index.html#val-create"><code>Eliom.Service.create</code></a> and similar functions, and subsequently registered.</p><p>The first step (creation) can only happen on the server; allowing the opposite would permit &quot;creating&quot; on the client services that are not actually provided by the server. To allow client-side service manipulation, services can be injected, as demonstrated by the following example:</p><pre class="language-ocaml"><code>let%server s =
+        <div class="odoc-content"><h2 id="service-creation-and-registering">Service creation and registering</h2><p>As described in the chapter <a href="../server/services/types.html" title="types">on server-side services</a>, services are first created via <a href="../eliom.server/Eliom/Service/index.html#val-create"><code>Eliom.Service.create</code></a> and similar functions, and subsequently registered.</p><p>The first step (creation) can only happen on the server; allowing the opposite would permit &quot;creating&quot; on the client services that are not actually provided by the server. (Only programs without any Eliom server <a href="standalone.html" title="standalone">create their services on the client</a>.) To allow client-side service manipulation, services can be injected, as demonstrated by the following example:</p><pre class="language-ocaml"><code>let%server s =
   Eliom.Service.create
     ~meth:(Eliom.Service.Get Eliom.Parameter.unit)
     ~path:(Eliom.Service.Path [&quot;content&quot;])

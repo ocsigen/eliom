@@ -8,7 +8,7 @@ Client-side service implementation is required for building mobile applications 
 
 As described in the chapter [on server-side services](./../server/services/types.md), services are first created via [`Eliom.Service.create`](./../eliom.server/Eliom-Service.md#val-create) and similar functions, and subsequently registered.
 
-The first step (creation) can only happen on the server; allowing the opposite would permit "creating" on the client services that are not actually provided by the server. To allow client-side service manipulation, services can be injected, as demonstrated by the following example:
+The first step (creation) can only happen on the server; allowing the opposite would permit "creating" on the client services that are not actually provided by the server. (Only programs without any Eliom server [create their services on the client](./standalone.md).) To allow client-side service manipulation, services can be injected, as demonstrated by the following example:
 
 ```ocaml
 let%server s =

@@ -709,3 +709,94 @@ val which_meth_untyped :
   ('a, 'b, 'm, 'c, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
   [> `Delete | `Get | `Post | `Put ]
 ```
+```ocaml
+val plain_service : 
+  on_path:(Url.path -> 'a) ->
+  ?https:bool ->
+  path:Url.path ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'b, 'gp') meth ->
+  unit ->
+  ('gp, 'pp, 'm, att, 'c, 'd, 'e, 'b, 'gn, 'pn, 'f) t
+```
+```ocaml
+val create_attached : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
+  get_params:('j, [< suff ] as 'k, 'l) Parameter.params_type ->
+  post_params:('m, [ `WithoutSuffix ], 'n) Parameter.params_type ->
+  meth:'o which_meth ->
+  unit ->
+  ('j, 'm, 'o, att, 'p, 'q, 'r, 'k, 'l, 'n, 's) t
+```
+```ocaml
+val create_attached_get : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ], 'g, 'h, 'i) t ->
+  get_params:('j, [< suff ] as 'k, 'l) Parameter.params_type ->
+  unit ->
+  ('j, unit, get, att, 'm, 'n, 'o, 'k, 'l, unit, 'p) t
+```
+```ocaml
+val create_attached_post : 
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  fallback:('a, 'b, 'c, att, 'd, 'e, 'f, [< suff ] as 'g, 'h, 'i, 'j) t ->
+  post_params:('k, [ `WithoutSuffix ], 'l) Parameter.params_type ->
+  unit ->
+  ('a, 'k, post, att, 'm, 'n, 'o, 'g, 'h, 'l, 'p) t
+```
+```ocaml
+val coservice' : 
+  on_na:(Common.na_key_serv -> 'a) ->
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'b, unit) meth ->
+  unit ->
+  ('gp, 'pp, 'm, non_att, 'c, 'd, 'e, 'b, 'gn, 'pn, 'f) t
+```
+```ocaml
+val create : 
+  on_path:(Url.path -> 'a) ->
+  on_na:(Common.na_key_serv -> 'b) ->
+  ?name:string ->
+  ?csrf_safe:bool ->
+  ?csrf_scope:[< Common.user_scope ] ->
+  ?csrf_secure:bool ->
+  ?max_use:int ->
+  ?timeout:float ->
+  ?https:bool ->
+  ?keep_nl_params:[ `All | `None | `Persistent ] ->
+  ?priority:int ->
+  meth:('m, 'gp, 'gn, 'pp, 'pn, [< suff ] as 'c, 'gp') meth ->
+  path:('att_, 'co_, 'gp') path_option ->
+  unit ->
+  ('gp, 'pp, 'm, 'att_, 'co_, 'ext_, 'reg_, 'c, 'gn, 'pn, 'rr) t
+```

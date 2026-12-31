@@ -60,5 +60,5 @@ module Node : sig ... end
 module Container : sig ... end
 ```
 ```ocaml
-val handle_directory : 'a -> Service.result Lwt.t
+val handle_directory : 'a -> 'b Lwt.t
 ```

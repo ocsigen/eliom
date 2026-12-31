@@ -126,6 +126,7 @@
 <li class="ml4" data-wodoc-page="clientserver/react.html"><a href="../../../clientserver/react.html">Shared reactive programming</a></li>
 <li class="ml4" data-wodoc-page="clientserver/cache.html"><a href="../../../clientserver/cache.html">Caching data and off-line applications</a></li>
 <li class="ml4" data-wodoc-page="clientserver/wrapping.html"><a href="../../../clientserver/wrapping.html">Custom wrapping</a></li>
+<li class="ml4" data-wodoc-page="clientserver/standalone.html"><a href="../../../clientserver/standalone.html">Programs without server</a></li>
 </ul>
 <h4 class="ml3">Workflows</h4>
 <ul class="api-section">
@@ -239,6 +240,7 @@
 <li class="ml4" data-wodoc-page="clientserver/react.html"><a href="../../../clientserver/react.html">Shared reactive programming</a></li>
 <li class="ml4" data-wodoc-page="clientserver/cache.html"><a href="../../../clientserver/cache.html">Caching data and off-line applications</a></li>
 <li class="ml4" data-wodoc-page="clientserver/wrapping.html"><a href="../../../clientserver/wrapping.html">Custom wrapping</a></li>
+<li class="ml4" data-wodoc-page="clientserver/standalone.html"><a href="../../../clientserver/standalone.html">Programs without server</a></li>
 </ul>
 <h4 class="ml3">Workflows</h4>
 <ul class="api-section">
@@ -578,7 +580,80 @@
   <span><span><span>(<span class="type-var">'a</span>, <span class="type-var">'b</span>, <span class="type-var">'c</span>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'f</span>, <span class="type-var">'g</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span>, <span class="type-var">'h</span>, <span class="type-var">'i</span>, <span class="type-var">'j</span>)</span> <a href="#type-t">t</a></span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="type-var">'c</span> <a href="#type-which_meth">which_meth</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-which_meth_untyped"><code><span><span class="keyword">val</span> which_meth_untyped : 
   <span><span><span>(<span class="type-var">'a</span>, <span class="type-var">'b</span>, <span class="type-var">'m</span>, <span class="type-var">'c</span>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'f</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span>, <span class="type-var">'g</span>, <span class="type-var">'h</span>, <span class="type-var">'i</span>)</span> <a href="#type-t">t</a></span> <span class="arrow">&#45;&gt;</span></span>
-  <span>[&gt; `Delete <span>| `Get</span> <span>| `Post</span> <span>| `Put</span> ]</span></span></code></div></div></div>
+  <span>[&gt; `Delete <span>| `Get</span> <span>| `Post</span> <span>| `Put</span> ]</span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-plain_service"><code><span><span class="keyword">val</span> plain_service : 
+  <span><span class="label">on_path</span>:<span>(<span><a href="../Lib/Url/index.html#type-path">Url.path</a> <span class="arrow">&#45;&gt;</span></span> <span class="type-var">'a</span>)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">path</span>:<a href="../Lib/Url/index.html#type-path">Url.path</a> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?priority</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">meth</span>:<span><span>(<span class="type-var">'m</span>, <span class="type-var">'gp</span>, <span class="type-var">'gn</span>, <span class="type-var">'pp</span>, <span class="type-var">'pn</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span> <span class="keyword">as</span> 'b, <span class="type-var">'gp'</span>)</span> <a href="#type-meth">meth</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span>unit <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(<span class="type-var">'gp</span>, <span class="type-var">'pp</span>, <span class="type-var">'m</span>, <a href="#type-att">att</a>, <span class="type-var">'c</span>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'b</span>, <span class="type-var">'gn</span>, <span class="type-var">'pn</span>, <span class="type-var">'f</span>)</span> <a href="#type-t">t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-create_attached"><code><span><span class="keyword">val</span> create_attached : 
+  <span><span class="optlabel">?name</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_safe</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_scope</span>:<span>[&lt; <a href="../Common/index.html#type-user_scope">Common.user_scope</a> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_secure</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?max_use</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?timeout</span>:float <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">fallback</span>:<span><span>(<span class="type-var">'a</span>, <span class="type-var">'b</span>, <span class="type-var">'c</span>, <a href="#type-att">att</a>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'f</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span>, <span class="type-var">'g</span>, <span class="type-var">'h</span>, <span class="type-var">'i</span>)</span> <a href="#type-t">t</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">get_params</span>:<span><span>(<span class="type-var">'j</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span> <span class="keyword">as</span> 'k, <span class="type-var">'l</span>)</span> <a href="../Parameter/index.html#type-params_type">Parameter.params_type</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">post_params</span>:<span><span>(<span class="type-var">'m</span>, <span>[ `WithoutSuffix ]</span>, <span class="type-var">'n</span>)</span> <a href="../Parameter/index.html#type-params_type">Parameter.params_type</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">meth</span>:<span><span class="type-var">'o</span> <a href="#type-which_meth">which_meth</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span>unit <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(<span class="type-var">'j</span>, <span class="type-var">'m</span>, <span class="type-var">'o</span>, <a href="#type-att">att</a>, <span class="type-var">'p</span>, <span class="type-var">'q</span>, <span class="type-var">'r</span>, <span class="type-var">'k</span>, <span class="type-var">'l</span>, <span class="type-var">'n</span>, <span class="type-var">'s</span>)</span> <a href="#type-t">t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-create_attached_get"><code><span><span class="keyword">val</span> create_attached_get : 
+  <span><span class="optlabel">?name</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_safe</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_scope</span>:<span>[&lt; <a href="../Common/index.html#type-user_scope">Common.user_scope</a> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_secure</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?max_use</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?timeout</span>:float <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">fallback</span>:<span><span>(<span class="type-var">'a</span>, <span class="type-var">'b</span>, <span class="type-var">'c</span>, <a href="#type-att">att</a>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'f</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span>, <span class="type-var">'g</span>, <span class="type-var">'h</span>, <span class="type-var">'i</span>)</span> <a href="#type-t">t</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">get_params</span>:<span><span>(<span class="type-var">'j</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span> <span class="keyword">as</span> 'k, <span class="type-var">'l</span>)</span> <a href="../Parameter/index.html#type-params_type">Parameter.params_type</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span>unit <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(<span class="type-var">'j</span>, unit, <a href="#type-get">get</a>, <a href="#type-att">att</a>, <span class="type-var">'m</span>, <span class="type-var">'n</span>, <span class="type-var">'o</span>, <span class="type-var">'k</span>, <span class="type-var">'l</span>, unit, <span class="type-var">'p</span>)</span> <a href="#type-t">t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-create_attached_post"><code><span><span class="keyword">val</span> create_attached_post : 
+  <span><span class="optlabel">?name</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_safe</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_scope</span>:<span>[&lt; <a href="../Common/index.html#type-user_scope">Common.user_scope</a> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_secure</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?max_use</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?timeout</span>:float <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">fallback</span>:<span><span>(<span class="type-var">'a</span>, <span class="type-var">'b</span>, <span class="type-var">'c</span>, <a href="#type-att">att</a>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'f</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span> <span class="keyword">as</span> 'g, <span class="type-var">'h</span>, <span class="type-var">'i</span>, <span class="type-var">'j</span>)</span> <a href="#type-t">t</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">post_params</span>:<span><span>(<span class="type-var">'k</span>, <span>[ `WithoutSuffix ]</span>, <span class="type-var">'l</span>)</span> <a href="../Parameter/index.html#type-params_type">Parameter.params_type</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span>unit <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(<span class="type-var">'a</span>, <span class="type-var">'k</span>, <a href="#type-post">post</a>, <a href="#type-att">att</a>, <span class="type-var">'m</span>, <span class="type-var">'n</span>, <span class="type-var">'o</span>, <span class="type-var">'g</span>, <span class="type-var">'h</span>, <span class="type-var">'l</span>, <span class="type-var">'p</span>)</span> <a href="#type-t">t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-coservice'"><code><span><span class="keyword">val</span> coservice' : 
+  <span><span class="label">on_na</span>:<span>(<span><span class="xref-unresolved">Common.na_key_serv</span> <span class="arrow">&#45;&gt;</span></span> <span class="type-var">'a</span>)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?name</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_safe</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_scope</span>:<span>[&lt; <a href="../Common/index.html#type-user_scope">Common.user_scope</a> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_secure</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?max_use</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?timeout</span>:float <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">meth</span>:<span><span>(<span class="type-var">'m</span>, <span class="type-var">'gp</span>, <span class="type-var">'gn</span>, <span class="type-var">'pp</span>, <span class="type-var">'pn</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span> <span class="keyword">as</span> 'b, unit)</span> <a href="#type-meth">meth</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span>unit <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(<span class="type-var">'gp</span>, <span class="type-var">'pp</span>, <span class="type-var">'m</span>, <a href="#type-non_att">non_att</a>, <span class="type-var">'c</span>, <span class="type-var">'d</span>, <span class="type-var">'e</span>, <span class="type-var">'b</span>, <span class="type-var">'gn</span>, <span class="type-var">'pn</span>, <span class="type-var">'f</span>)</span> <a href="#type-t">t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-create"><code><span><span class="keyword">val</span> create : 
+  <span><span class="label">on_path</span>:<span>(<span><a href="../Lib/Url/index.html#type-path">Url.path</a> <span class="arrow">&#45;&gt;</span></span> <span class="type-var">'a</span>)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">on_na</span>:<span>(<span><span class="xref-unresolved">Common.na_key_serv</span> <span class="arrow">&#45;&gt;</span></span> <span class="type-var">'b</span>)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?name</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_safe</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_scope</span>:<span>[&lt; <a href="../Common/index.html#type-user_scope">Common.user_scope</a> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?csrf_secure</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?max_use</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?timeout</span>:float <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?priority</span>:int <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">meth</span>:<span><span>(<span class="type-var">'m</span>, <span class="type-var">'gp</span>, <span class="type-var">'gn</span>, <span class="type-var">'pp</span>, <span class="type-var">'pn</span>, <span>[&lt; <a href="#type-suff">suff</a> ]</span> <span class="keyword">as</span> 'c, <span class="type-var">'gp'</span>)</span> <a href="#type-meth">meth</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="label">path</span>:<span><span>(<span class="type-var">'att_</span>, <span class="type-var">'co_</span>, <span class="type-var">'gp'</span>)</span> <a href="#type-path_option">path_option</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span>unit <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(<span class="type-var">'gp</span>, <span class="type-var">'pp</span>, <span class="type-var">'m</span>, <span class="type-var">'att_</span>, <span class="type-var">'co_</span>, <span class="type-var">'ext_</span>, <span class="type-var">'reg_</span>, <span class="type-var">'c</span>, <span class="type-var">'gn</span>, <span class="type-var">'pn</span>, <span class="type-var">'rr</span>)</span> <a href="#type-t">t</a></span></span></code></div></div></div>
       </article>
     </div>
   </div>

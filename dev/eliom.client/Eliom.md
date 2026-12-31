@@ -176,6 +176,11 @@ module Shared_content : sig ... end
 module Shared_sigs : sig ... end
 ```
 ```ocaml
+module Standalone : sig ... end
+```
+Client programs without Eliom server.
+
+```ocaml
 module Tools : sig ... end
 ```
 Helpers for (hierarchical) menu generation in HTML5. See the Eliom manual for more information about [menu](./../server/widgets.md#basic_menu) or [hierarchical site](./../server/widgets.md#hier_menu).

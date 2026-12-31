@@ -126,6 +126,7 @@
 <li class="ml4" data-wodoc-page="clientserver/react.html"><a href="../../../clientserver/react.html">Shared reactive programming</a></li>
 <li class="ml4" data-wodoc-page="clientserver/cache.html"><a href="../../../clientserver/cache.html">Caching data and off-line applications</a></li>
 <li class="ml4" data-wodoc-page="clientserver/wrapping.html"><a href="../../../clientserver/wrapping.html">Custom wrapping</a></li>
+<li class="ml4" data-wodoc-page="clientserver/standalone.html"><a href="../../../clientserver/standalone.html">Programs without server</a></li>
 </ul>
 <h4 class="ml3">Workflows</h4>
 <ul class="api-section">
@@ -160,6 +161,7 @@
 <li data-wodoc-page="Service"><a href="../../../eliom.client/Eliom/Service/index.html">Service</a></li>
 <li data-wodoc-page="Parameter"><a href="../../../eliom.client/Eliom/Parameter/index.html">Parameter</a></li>
 <li data-wodoc-page="Registration"><a href="../../../eliom.client/Eliom/Registration/index.html">Registration</a></li>
+<li data-wodoc-page="Standalone"><a href="../../../eliom.client/Eliom/Standalone/index.html">Standalone</a></li>
 <li data-wodoc-page="Eliom_uri"><a href="../../../eliom.client/Eliom/Eliom_uri/index.html">Eliom_uri</a></li>
 </ul>
 <h4>Client/server communication</h4>
@@ -225,6 +227,7 @@
 <li class="ml4" data-wodoc-page="clientserver/react.html"><a href="../../../clientserver/react.html">Shared reactive programming</a></li>
 <li class="ml4" data-wodoc-page="clientserver/cache.html"><a href="../../../clientserver/cache.html">Caching data and off-line applications</a></li>
 <li class="ml4" data-wodoc-page="clientserver/wrapping.html"><a href="../../../clientserver/wrapping.html">Custom wrapping</a></li>
+<li class="ml4" data-wodoc-page="clientserver/standalone.html"><a href="../../../clientserver/standalone.html">Programs without server</a></li>
 </ul>
 <h4 class="ml3">Workflows</h4>
 <ul class="api-section">
@@ -259,6 +262,7 @@
 <li data-wodoc-page="Service"><a href="../../../eliom.client/Eliom/Service/index.html">Service</a></li>
 <li data-wodoc-page="Parameter"><a href="../../../eliom.client/Eliom/Parameter/index.html">Parameter</a></li>
 <li data-wodoc-page="Registration"><a href="../../../eliom.client/Eliom/Registration/index.html">Registration</a></li>
+<li data-wodoc-page="Standalone"><a href="../../../eliom.client/Eliom/Standalone/index.html">Standalone</a></li>
 <li data-wodoc-page="Eliom_uri"><a href="../../../eliom.client/Eliom/Eliom_uri/index.html">Eliom_uri</a></li>
 </ul>
 <h4>Client/server communication</h4>
@@ -343,7 +347,7 @@
   unit</span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-call_naservice"><code><span><span class="keyword">val</span> call_naservice : <span><a href="../Common/index.html#type-na_key_serv">Common.na_key_serv</a> <span class="arrow">&#45;&gt;</span></span> <span><a href="A/Container/index.html#type-t">A.Container.t</a> <span class="arrow">&#45;&gt;</span></span> <span><a href="A/index.html#type-result">A.result</a> <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-na_key_of_params"><code><span><span class="keyword">val</span> na_key_of_params : 
   <span><span class="label">get</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span><span>(string * string)</span> list</span> <span class="arrow">&#45;&gt;</span></span>
-  <span><a href="../Common/index.html#type-na_key_serv">Common.na_key_serv</a> option</span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-remove_site_dir"><code><span><span class="keyword">val</span> remove_site_dir : <span><span><span class="type-var">'a</span> list</span> <span class="arrow">&#45;&gt;</span></span> <span><span><span class="type-var">'a</span> list</span> <span class="arrow">&#45;&gt;</span></span> <span><span><span class="type-var">'a</span> list</span> option</span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-call_service"><code><span><span class="keyword">val</span> call_service : <span><a href="#type-info">info</a> <span class="arrow">&#45;&gt;</span></span> <span><a href="A/index.html#type-result">A.result</a> <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span></span></code></div></div></div>
+  <span><a href="../Common/index.html#type-na_key_serv">Common.na_key_serv</a> option</span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-remove_site_dir"><code><span><span class="keyword">val</span> remove_site_dir : <span><span><span class="type-var">'a</span> list</span> <span class="arrow">&#45;&gt;</span></span> <span><span><span class="type-var">'a</span> list</span> <span class="arrow">&#45;&gt;</span></span> <span><span><span class="type-var">'a</span> list</span> option</span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-path_in_site"><code><span><span class="keyword">val</span> path_in_site : <span><span>string list</span> <span class="arrow">&#45;&gt;</span></span> <span>string list</span></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-is_directory"><code><span><span class="keyword">val</span> is_directory : <span><span>string list</span> <span class="arrow">&#45;&gt;</span></span> bool</span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-call_service"><code><span><span class="keyword">val</span> call_service : <span><a href="#type-info">info</a> <span class="arrow">&#45;&gt;</span></span> <span><a href="A/index.html#type-result">A.result</a> <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span></span></code></div></div></div>
       </article>
     </div>
   </div>

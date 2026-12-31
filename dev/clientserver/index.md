@@ -10,3 +10,4 @@ An Eliom application runs partly on the server and partly in the browser or in a
 - [Shared reactive programming](./react.md): reactive values defined on the server and used on the client.
 - [Caching data and off-line applications](./cache.md): a cache of data for the client, and applications that work off-line.
 - [Custom wrapping](./wrapping.md): how server values are sent to the client; useful when working on Eliom itself.
+- [Client programs without Eliom server](./standalone.md): using Eliom's client library in a static page.

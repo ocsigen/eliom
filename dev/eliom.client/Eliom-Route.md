@@ -128,5 +128,11 @@ val na_key_of_params :
 val remove_site_dir : 'a list -> 'a list -> 'a list option
 ```
 ```ocaml
+val path_in_site : string list -> string list
+```
+```ocaml
+val is_directory : string list -> bool
+```
+```ocaml
 val call_service : info -> A.result Lwt.t
 ```
