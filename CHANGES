@@ -194,6 +194,10 @@
 * Distillery templates app and basic.ppx: formatted with the ocsigen
   profile of OCamlformat 0.30.0, which the .ocamlformat of generated
   projects selects.
+* Server: Registration.File and File_ct answer range requests (Range and
+  If-Range) with 206 or 416, and send the ETag, Last-Modified and
+  Accept-Ranges headers. The file is closed if the client leaves during the
+  transfer. Before, it remained open.
 * Remove an unnecessary dependency on cohttp-lwt-unix, now only used by the
   tests.
 * Client: after the last bus or channel of the site is closed, the ones opened
