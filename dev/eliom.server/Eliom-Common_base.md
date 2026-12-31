@@ -415,6 +415,9 @@ val make_actual_path : string list -> string list
 val is_client_app : bool ref
 ```
 ```ocaml
+val has_server : bool ref
+```
+```ocaml
 val prefixlength : int
 ```
 ```ocaml
