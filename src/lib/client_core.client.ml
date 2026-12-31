@@ -608,6 +608,14 @@ let rec rebuild_rattrib node ra =
   | Xml.RAClient (_, _, value) ->
       rebuild_rattrib node (Lib.from_poly (Lib.to_poly value) : Xml.attrib)
 
+(* The value comes last: the browser fits the value of a range input to the
+   minimum, maximum and step it knows at this time *)
+let rebuild_input_rattribs node attribs =
+  let is_value ra = Xml.aname ra = "value" in
+  let value, others = List.partition is_value attribs in
+  List.iter (rebuild_rattrib node) others;
+  List.iter (rebuild_rattrib node) value
+
 (* TODO: Registering a global "onunload" event handler breaks the
    'bfcache' mechanism of Firefox and Safari. We may try to use
    "pagehide" whenever this event exists. See:
@@ -815,7 +823,9 @@ and raw_rebuild_node ?parent ns = function
       (Dom_html.document##(createTextNode entity) :> Dom.node Js.t)
   | Xml.Leaf (name, attribs) ->
       let node = Dom_html.document##(createElement (Js.string name)) in
-      List.iter (rebuild_rattrib node) attribs;
+      if name = "input"
+      then rebuild_input_rattribs node attribs
+      else List.iter (rebuild_rattrib node) attribs;
       (node :> Dom.node Js.t)
   | Xml.Node (name, attribs, children) ->
       let ns = if name = "svg" then `SVG else ns in

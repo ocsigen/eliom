@@ -171,6 +171,9 @@
   messages. And if the client closed the old one, the new one was lost too.
 * Server: the messages that a Comet channel has when the client opens it are sent
   at once. Before, they could wait for the next one, or for 20 s.
+* Client: a range input built by the client starts at its value, even if the
+  default minimum, maximum or step do not allow it. A value of 200 became 100,
+  for example, even with a maximum of 360.
 
 ===== 13.0.0 (2026-11-01) =====
 * Dependencies
