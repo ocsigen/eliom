@@ -106,6 +106,8 @@ type page =
         (** The DOM of the page, when it is cached *)
   ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
   ; mutable visit : visit option  (** While the page is being generated *)
+  ; mutable handlers : unit React.E.t list
+        (** The handlers given to {!Page_status}, until the page is dead *)
   }
 
 val active_page : page ref

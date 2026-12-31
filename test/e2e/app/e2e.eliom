@@ -678,6 +678,7 @@ let client_once = get ["client"; "once"]
 let client_slow = get ["client"; "slow"]
 let client_moved = get ["client"; "moved"]
 let client_failing = get ["client"; "failing"]
+let client_twice = get ["client"; "twice"]
 let client_later = get ["client"; "later"]
 let client_keep = get ["client"; "keep"]
 let client_late = get ["client"; "late"]
@@ -704,6 +705,7 @@ let client_once = ~%client_once
 let client_slow = ~%client_slow
 let client_moved = ~%client_moved
 let client_failing = ~%client_failing
+let client_twice = ~%client_twice
 let client_later = ~%client_later
 let client_keep = ~%client_keep
 let client_late = ~%client_late
@@ -788,6 +790,7 @@ let client_page name =
               ; a ~a:[a_id "to-slow"] ~service:client_slow [txt "slow"] ()
               ; a ~a:[a_id "to-moved"] ~service:client_moved [txt "moved"] ()
               ; a ~a:[a_id "to-failing"] ~service:client_failing [txt "failing"] ()
+              ; a ~a:[a_id "to-twice"] ~service:client_twice [txt "twice"] ()
               ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
               ; a ~a:[a_id "to-keep"] ~service:client_keep [txt "keep"] ()
               ; a ~a:[a_id "to-again"] ~service:again [txt "again"] ()
@@ -868,6 +871,7 @@ let () =
   App.register ~service:client_slow (fun () () -> client_page "slow");
   App.register ~service:client_moved (fun () () -> client_page "moved");
   App.register ~service:client_failing (fun () () -> client_page "failing");
+  App.register ~service:client_twice (fun () () -> client_page "twice");
   App.register ~service:client_later (fun () () -> later_page ());
   App.register ~service:client_keep (fun () () -> client_page "keep");
   App.register ~service:client_late (fun () () -> client_page "late");
@@ -926,6 +930,18 @@ let () =
     let* _ = answer () in
     failwith "on purpose")
 
+(* Displays another page, then itself *)
+let twice_page () =
+  let open Lwt.Syntax in
+  let log message () =
+    Js_of_ocaml.(Console.console##log (Js.string message))
+  in
+  Eliom.Client.Page_status.oninactive (log "left");
+  Eliom.Client.Page_status.ondead (log "dead");
+  let* () = Eliom.Client.change_page ~replace:true ~service:client_b () () in
+  let* page = client_page "twice" in
+  App.send page
+
 (* The first time only, a page *)
 let () =
   let register name service next =
@@ -944,7 +960,39 @@ let () =
   in
   register "once" client_once (redirect client_b);
   register "moved" client_moved (redirect client_slow);
-  register "failing" client_failing (fun () -> failwith "on purpose")
+  register "failing" client_failing (fun () -> failwith "on purpose");
+  register "twice" client_twice twice_page
+
+(* Pages whose handlers use their nodes *)
+
+[%%server.start]
+
+let watched =
+  Eliom.Service.create
+    ~path:(Eliom.Service.Path ["watched"])
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "n"))
+    ()
+
+let () =
+  App.register ~service:watched (fun n () ->
+    let node = Eliom.Content.Html.D.p [] in
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Eliom.Client.onload (fun () ->
+          let open Js_of_ocaml in
+          let node = Eliom.Content.Html.To_dom.of_element ~%node in
+          let show text = node##.textContent := Js.some (Js.string text) in
+          let open Eliom.Client.Page_status in
+          onactive (fun () -> show "active");
+          oninactive (fun () -> show "inactive");
+          while_active (fun () -> show "active"; fst (Lwt.task ()));
+          ondead (fun () ->
+            show "dead";
+            Console.console##log (Js.string (Printf.sprintf "dead %d" ~%n))))]
+    in
+    page
+      (Printf.sprintf "watched %d" n)
+      [node; p [a ~a:[a_id "next"] ~service:watched [txt "next"] (n + 1)]])
 
 (* Comet: the channels that the client opens and closes *)
 
