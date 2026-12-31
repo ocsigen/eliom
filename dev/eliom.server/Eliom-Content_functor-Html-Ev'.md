@@ -18,6 +18,9 @@ val a_onafterprint : string -> [> `OnAfterPrint ] A.attrib
 val a_onbeforeprint : string -> [> `OnBeforePrint ] A.attrib
 ```
 ```ocaml
+val a_onbeforetoggle : string -> [> `OnBeforeToggle ] A.attrib
+```
+```ocaml
 val a_onbeforeunload : string -> [> `OnBeforeUnload ] A.attrib
 ```
 ```ocaml
@@ -136,6 +139,9 @@ val a_onsuspend : string -> [> `OnSuspend ] A.attrib
 ```
 ```ocaml
 val a_ontimeupdate : string -> [> `OnTimeUpdate ] A.attrib
+```
+```ocaml
+val a_ontoggle : string -> [> `OnToggle ] A.attrib
 ```
 ```ocaml
 val a_onundo : string -> [> `OnUndo ] A.attrib

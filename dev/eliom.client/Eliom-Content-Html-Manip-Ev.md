@@ -63,3 +63,9 @@ val onchange : ('a, Js_of_ocaml.Dom_html.event) ev
 ```ocaml
 val onchange_select : ('a, Js_of_ocaml.Dom_html.event) ev
 ```
+```ocaml
+val onbeforetoggle : ('a, Js_of_ocaml.Dom_html.toggleEvent) ev
+```
+```ocaml
+val ontoggle : ('a, Js_of_ocaml.Dom_html.toggleEvent) ev
+```

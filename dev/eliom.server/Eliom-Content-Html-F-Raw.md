@@ -153,9 +153,6 @@ val a_onbeforeinput : Xml.event_handler -> [> `OnBeforeInput ] attrib
 val a_onbeforematch : Xml.event_handler -> [> `OnBeforeMatch ] attrib
 ```
 ```ocaml
-val a_onbeforetoggle : Xml.event_handler -> [> `OnBeforeToggle ] attrib
-```
-```ocaml
 val a_oncancel : Xml.event_handler -> [> `OnCancel ] attrib
 ```
 ```ocaml
@@ -197,9 +194,6 @@ val a_onsecuritypolicyviolation :
 ```
 ```ocaml
 val a_onslotchange : Xml.event_handler -> [> `OnSlotChange ] attrib
-```
-```ocaml
-val a_ontoggle : Xml.event_handler -> [> `OnToggle ] attrib
 ```
 
 ##### Mouse events
@@ -1959,6 +1953,9 @@ val a_onafterprint : string -> [> `OnAfterPrint ] attrib
 val a_onbeforeprint : string -> [> `OnBeforePrint ] attrib
 ```
 ```ocaml
+val a_onbeforetoggle : string -> [> `OnBeforeToggle ] attrib
+```
+```ocaml
 val a_onbeforeunload : string -> [> `OnBeforeUnload ] attrib
 ```
 ```ocaml
@@ -2077,6 +2074,9 @@ val a_onsuspend : string -> [> `OnSuspend ] attrib
 ```
 ```ocaml
 val a_ontimeupdate : string -> [> `OnTimeUpdate ] attrib
+```
+```ocaml
+val a_ontoggle : string -> [> `OnToggle ] attrib
 ```
 ```ocaml
 val a_onundo : string -> [> `OnUndo ] attrib

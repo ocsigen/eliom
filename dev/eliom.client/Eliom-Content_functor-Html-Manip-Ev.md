@@ -113,3 +113,15 @@ val onchange_select :
   (Js_of_ocaml.Dom_html.event Js_of_ocaml.Js.t -> bool) ->
   unit
 ```
+```ocaml
+val onbeforetoggle : 
+  'a F.elt ->
+  (Js_of_ocaml.Dom_html.toggleEvent Js_of_ocaml.Js.t -> bool) ->
+  unit
+```
+```ocaml
+val ontoggle : 
+  'a F.elt ->
+  (Js_of_ocaml.Dom_html.toggleEvent Js_of_ocaml.Js.t -> bool) ->
+  unit
+```
