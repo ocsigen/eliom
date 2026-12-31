@@ -43,9 +43,30 @@ type changepage_event =
 let run_lwt_callbacks : 'a -> ('a -> unit Lwt.t) list -> unit Lwt.t =
  fun ev handlers -> Lwt_list.iter_s (fun h -> h ev) handlers
 
-let ({add = onload; flush = flush_onload; _} : (unit -> unit) Client_core.buffer)
-    =
-  Client_core.create_buffer ()
+(* Each function with the page that was being generated when it was given *)
+let onload, flush_onload =
+  let {Client_core.add; flush; _} = Client_core.create_buffer () in
+  let onload f =
+    let page = get_this_page () in
+    let generating = React.S.value page.page_status = Page_status.Generating in
+    add ((if generating then Some page else None), f)
+  in
+  let flush_onload () =
+    let this_page = get_this_page () in
+    let to_run ((page, f) as elt) =
+      match page with
+      | Some {dropped = true; _} -> None
+      | Some page
+        when Option.is_some page.visit && not (same_navigation page this_page)
+        ->
+          (* Still being generated: it can be displayed later, or dropped. A
+             redirection or an action gives functions for the next page. *)
+          add elt; None
+      | Some _ | None -> Some f
+    in
+    List.filter_map to_run (flush ())
+  in
+  onload, flush_onload
 
 let ({add = onchangepage; flush = flush_onchangepage; _} :
       (changepage_event -> unit Lwt.t) Client_core.buffer
@@ -1163,7 +1184,8 @@ let rec handle_result ~replace ~uri result =
   Logs.debug ~src:section_page (fun fmt ->
       fmt "handle_result: result is %s" (string_of_result result)
   );
-  unless_superseded @@ fun () ->
+  let drop = match result with Service.Dom _ -> true | _ -> false in
+  unless_superseded ~drop @@ fun () ->
   match result with
   | Service.No_contents -> Lwt.return_unit
   | Dom d ->
@@ -1294,8 +1316,10 @@ and change_page :
               ~path:(Url.decoded_path_of_url_string uri)
               ~all_get_params:l ~all_post_params:l'
             @@ fun () ->
+            (* The user can go elsewhere during the onchangepage functions *)
+            let visit = new_visit ~replace in
             let* () = run_onchangepage_for_new_page uri in
-            with_new_page ~replace () @@ fun () ->
+            with_new_page ~visit ~replace () @@ fun () ->
             (* To generate the page again when the user comes back. Without it
                (result of a POST form), the page of the URL is displayed. *)
             Option.iter
@@ -1463,10 +1487,14 @@ let or_default_page find uri =
 let standalone_start ~default =
   Service.check_standalone ();
   default_page := Some (Service.Redirect default);
+  (* The program can ask for another page during the load: this is a later choice
+     than the first page *)
+  let visit = new_visit ~replace:false in
   (* The end of the load runs the pending [onload] functions. It must not run
      the ones of the handler, whose page is not displayed yet. *)
   let* () = Client_core.wait_load_end () in
-  with_new_page ~replace:true () @@ fun () ->
+  with_new_page ~visit:(for_current_entry visit) ~replace:true () @@ fun () ->
+  unless_superseded @@ fun () ->
   let* uri, result =
     or_default_page route_uri (Js.to_string Dom_html.window##.location##.href)
   in
@@ -1475,10 +1503,10 @@ let standalone_start ~default =
 let change_page_uri ?(replace = false) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   (* The same visit for both tries: the user can go elsewhere in between *)
-  let visit = if replace then Some (visit_to_replace ()) else None in
+  let visit = new_visit ~replace in
   Lwt.catch
     (fun () ->
-      with_new_page ?visit ~replace () @@ fun () ->
+      with_new_page ~visit ~replace () @@ fun () ->
       let* uri, result = route_uri full_uri in
       handle_result ~replace ~uri (Lwt.return result)
     )
@@ -1489,19 +1517,20 @@ let change_page_uri ?(replace = false) full_uri =
           (Printf.sprintf "Change page uri: can't find service for %s (%s)"
              full_uri (Printexc.to_string exn)
           )
-      else
-        match visit with
-        | Some visit when not (is_current visit) ->
-            Logs.debug ~src:section (fun fmt ->
-                fmt "Change page uri: the user went elsewhere (%s)"
-                  (Printexc.to_string exn)
-            );
-            Lwt.return_unit
-        | _ ->
-            Logs.debug ~src:section (fun fmt ->
-                fmt "Change page uri: resort to server"
-            );
-            change_page_uri_a ~replace ?visit full_uri
+      else if is_current visit
+      then (
+        Logs.debug ~src:section (fun fmt ->
+            fmt "Change page uri: resort to server"
+        );
+        change_page_uri_a ~replace ~visit full_uri
+      )
+      else (
+        Logs.debug ~src:section (fun fmt ->
+            fmt "Change page uri: the user went elsewhere (%s)"
+              (Printexc.to_string exn)
+        );
+        Lwt.return_unit
+      )
     )
 
 (* Functions used in "onsubmit" event handler of <form>.  *)

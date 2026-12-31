@@ -121,6 +121,14 @@ val change_page :
     POST parameters to send to the service.
     If [window_name] is provided and not "_self" (for example ["_blank"]),
     will behave as [exit_to].
+
+    The new page is not displayed if the user goes back or forward before it is
+    ready, as in a browser, or if a page asked for later is displayed first,
+    even one that replaces the current page. With [~replace:true], it is not
+    displayed either if the browser is in another entry of the history when it
+    is ready: the page of a previous link has been displayed, for example.
+    [change_page] then returns normally. The pages that use templates are not
+    concerned.
 *)
 
 val call_ocaml_service :
@@ -258,6 +266,10 @@ val call_service :
 val onload : (unit -> unit) -> unit
 (** Registers some code to be executed after loading the client
     application, or after changing the page the next time.
+    The code registered by the handler of a page waits for this page, even if
+    another one is displayed before. It does not run if the page is not
+    displayed because the user has gone elsewhere. If the handler redirects to
+    another page, or is an action, the code runs with the next page displayed.
 
     It complements as a toplevel expression in the client
     module with the side effect from client values while
@@ -294,7 +306,8 @@ val onload : (unit -> unit) -> unit
 *)
 
 val lwt_onload : unit -> unit Lwt.t
-(** Returns a Lwt thread that waits until the next page is loaded. *)
+(** Returns a Lwt thread that waits until the next page is loaded. In the handler
+    of a page that is not displayed, it waits forever: see {!onload}. *)
 
 type changepage_event =
   { in_cache : bool
@@ -460,7 +473,10 @@ val change_page_uri : ?replace:bool -> string -> unit Lwt.t
     registered on the client.
 
     If the [replace] flag is set to [true], the current page is not
-    saved in the history. *)
+    saved in the history.
+
+    Like {!change_page}, it returns normally if the new page is not displayed
+    because the user has gone elsewhere. *)
 
 val set_client_html_file : string -> unit
 (** Set the name of the HTML file loading our client app. The default

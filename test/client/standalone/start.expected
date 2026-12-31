@@ -1,8 +1,11 @@
 program loaded
 document loaded
+early page
 error: Failure("onload")
 replaceState: same URL
 main page
+replaceState: ./
+pushState: item?id=6
 http://eliom-test:8080/
 main page
 http://eliom-test:8080/item?id=3

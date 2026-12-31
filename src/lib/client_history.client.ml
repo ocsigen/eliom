@@ -84,18 +84,18 @@ module Page_status_t = struct
     | Dead -> "Dead"
 end
 
-type visit = {state_id : state_id; mutable number : int}
+(* An entry of the browser's history, with the state id of its page. Two entries
+   can have the same state id: compare them with ==. *)
+type entry = {mutable id : state_id}
+
+(* For a page of an entry of the history: [state_id], the one of this page. A new
+   page has no [entry] before it is added to the history. *)
+type visit =
+  {number : int; state_id : state_id option; mutable entry : entry option}
 
 let new_visit_number =
   let last = ref 0 in
   fun () -> incr last; !last
-
-let new_visit state_id = {state_id; number = new_visit_number ()}
-
-(* The visits with a smaller number are superseded *)
-let first_current_visit = ref 0
-let supersede_before visit = first_current_visit := visit.number
-let is_current visit = visit.number >= !first_current_visit
 
 type page =
   { page_unique_id : int
@@ -108,6 +108,7 @@ type page =
   ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
   ; mutable visit : visit option
   ; mutable handlers : unit React.E.t list
+  ; mutable dropped : bool
   }
 
 let string_of_page p =
@@ -168,6 +169,7 @@ let mk_page ?(state_id = next_state_id ()) ?url ?previous_page ?visit ~status ()
   ; reload_function = None
   ; visit
   ; handlers = []
+  ; dropped = false
   }
 
 let active_page = ref @@ mk_page ~status:Active ()
@@ -201,29 +203,53 @@ let get_this_page () =
       Logs.debug ~src:section_page (fun fmt -> fmt "No page in context");
       !active_page
 
-(* The state id of the current entry of the browser's history. It is not the one
-   of the active page while the page of another entry is being generated. *)
-let current_entry = ref !active_page.page_id
+(* It is not the entry of the active page while the page of another one is being
+   generated. *)
+let current_entry = ref {id = !active_page.page_id}
+
+(* The visits with a smaller number are superseded *)
+let first_current_visit = ref 0
+let supersede_before visit = first_current_visit := visit.number
+
+let is_current visit =
+  visit.number >= !first_current_visit
+  && Option.fold visit.entry ~none:true ~some:(( == ) !current_entry)
+
+let for_current_entry visit =
+  {visit with state_id = Some !current_entry.id; entry = Some !current_entry}
+
+let new_page_visit () =
+  {number = new_visit_number (); state_id = None; entry = None}
 
 let visit_entry state_id =
-  current_entry := state_id;
-  let visit = new_visit state_id in
+  current_entry := {id = state_id};
+  let visit = for_current_entry (new_page_visit ()) in
   supersede_before visit; visit
 
 let set_entry ~replace =
   let page = get_this_page () in
+  let previous = !current_entry.id in
   if replace
-  then Option.iter supersede_before page.visit
+  then !current_entry.id <- page.page_id
   else (
-    if page.page_id <> !current_entry
-    then page.previous_page <- Some !current_entry.state_index;
-    first_current_visit := new_visit_number ();
-    Option.iter (fun visit -> visit.number <- !first_current_visit) page.visit
+    if page.page_id <> previous
+    then page.previous_page <- Some previous.state_index;
+    current_entry := {id = page.page_id}
   );
-  current_entry := page.page_id
+  Option.iter
+    (fun visit ->
+      supersede_before visit;
+      visit.entry <- Some !current_entry
+    )
+    page.visit
 
 let is_superseded page =
   match page.visit with Some visit -> not (is_current visit) | None -> false
+
+let same_navigation page page' =
+  match page.visit, page'.visit with
+  | Some visit, Some visit' -> visit.number = visit'.number
+  | _ -> false
 
 let is_left page =
   page != !active_page && React.S.value page.page_status <> Generating
@@ -233,37 +259,54 @@ let this_page_is_superseded () = is_superseded (get_this_page ())
 (* Request cannot depend on this module: cycle through Mod_dom *)
 let () = Request.is_superseded := this_page_is_superseded
 
-let unless_superseded f =
-  if this_page_is_superseded () then Lwt.return_unit else f ()
+let unless_superseded ?(drop = true) f =
+  let page = get_this_page () in
+  if is_superseded page
+  then (
+    if drop then page.dropped <- true;
+    Lwt.return_unit
+  )
+  else f ()
 
-let visit_to_replace () =
+let new_visit ~replace =
   let page = get_this_page () in
   match page.visit with
   | Some visit when React.S.value page.page_status = Generating ->
-      (* A redirection, for example *)
-      visit
-  | Some _ | None -> new_visit !current_entry
+      (* A redirection, for example: it is not a later choice of the user *)
+      if not replace
+      then {visit with state_id = None; entry = None}
+      else if Option.is_some visit.state_id
+      then visit
+      else for_current_entry visit
+  | Some _ | None ->
+      let visit = new_page_visit () in
+      if replace then for_current_entry visit else visit
 
 let with_page page f = Lwt.with_value this_page (Some page) f
 let outside_page f = Lwt.with_value this_page None f
 
 let with_new_page ?old_page ?visit ~replace () f =
   let visit =
-    match visit with
-    | None when replace -> Some (visit_to_replace ())
-    | _ -> visit
+    match visit with Some visit -> visit | None -> new_visit ~replace
   in
-  let state_id = Option.map (fun visit -> visit.state_id) visit in
   let url, previous_page =
     match old_page with
     | Some o -> Some o.url, o.previous_page
     | None -> None, None
   in
   let page =
-    mk_page ?state_id ?url ?previous_page ?visit ~status:Generating ()
+    mk_page ?state_id:visit.state_id ?url ?previous_page ~visit
+      ~status:Generating ()
   in
   Lwt.finalize
-    (fun () -> with_page page f)
+    (fun () ->
+      Lwt.catch
+        (fun () -> with_page page f)
+        (fun exn ->
+          if is_superseded page then page.dropped <- true;
+          Lwt.reraise exn
+        )
+    )
     (fun () ->
       page.visit <- None;
       (* Another page is displayed instead *)
