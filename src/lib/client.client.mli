@@ -326,9 +326,9 @@ type changepage_event =
     takes place during a navigation in history. *)
 
 val onchangepage : (changepage_event -> unit Lwt.t) -> unit
-(** Run some code *before* the next page change, that is, before each
-    call to a page-producing service handler.
-    Just like onpreload, handlers registered with onchangepage only
+(** Run some code {e before} the next page change. If the server sends the new
+    page, this code runs when the answer has arrived.
+    Just like {!onload}, handlers registered with onchangepage only
     apply to the next page change. *)
 
 val outside_page : (unit -> 'a) -> 'a
@@ -549,11 +549,10 @@ val push_history_dom : unit -> unit
     ]}
 *)
 
-(* [set_max_dist_history_doms (Some n)] limits the number of cached DOMs
-   that are kept in memory. Thereby [n] is the maximum distance in history from
-   the active page. Thus if for instance [n = 1] then only the DOMs for the
-   previous and the next page are kept. *)
 val set_max_dist_history_doms : int option -> unit
+(** [set_max_dist_history_doms (Some n)] keeps at most [n] DOMs stored by
+    {!push_history_dom}: the nearest ones in the history, starting with the
+    displayed page. No limit by default ([None]). *)
 
 val section : Logs.src
 (** Logs source for this module. *)

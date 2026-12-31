@@ -66,6 +66,15 @@ val create :
     before (resp. after) other services, put a higher (resp. lower)
     priority.
 
+    If the optional argument [~keep_nl_params:`Persistent]
+    (resp. [~keep_nl_params:`All]) is given, all links towards that
+    service will keep persistent (resp. all) non localized GET
+    arguments of the current service. The default is [`Persistent]. For
+    {!create_attached_get} and {!create_attached_post}, it is the value of
+    [fallback]. See the eliom manual for more information about
+    {{!//server/services/page-parameters.nonlocalizedparameters}non localized
+    parameters}.
+
     The remaining arguments are ignored for services identified by a
     path (constructor [Path]).
 
@@ -75,13 +84,6 @@ val create :
     the service. The default is "no timeout". The optional
     [~max_use] argument specifies that the service can be used only
     a fixed number of times. The default is "no limitation".
-
-    If the optional argument [~keep_nl_params:`Persistent]
-    (resp. [~keep_nl_params:`All]) is given, all links towards that
-    service will keep persistent (resp. all) non localized GET
-    arguments of the current service. The default is [`None]. See
-    the eliom manual for more information about {{!//server/services/page-parameters.nonlocalizedparameters}non localized
-    parameters}.
 
     The optional [~name] argument provides a name for the service;
     otherwise, it will be anonymous (with an auto-generated internal
