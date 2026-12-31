@@ -644,7 +644,8 @@ let () =
    - once: a page the first time, then a redirection to b;
    - moved: the same, to slow;
    - failing: a page the first time, then an error;
-   - later: when it receives the event "answer", changes its URL. *)
+   - later: when it receives the event "answer", opens something and changes
+     its URL. *)
 
 let client_a = get ["client"; "a"]
 let client_b = get ["client"; "b"]
@@ -687,9 +688,13 @@ let wait event =
 let answer () = wait "answer"
 
 let work () =
+  let log message = Js_of_ocaml.(Console.console##log (Js.string message)) in
+  Eliom.Client.Page_status.oninactive (fun () -> log "left");
   Lwt.async (fun () ->
     let open Lwt.Syntax in
     let* _ = answer () in
+    log "opened";
+    Eliom.Client.Page_status.ondead (fun () -> log "closed");
     Eliom.Client.change_url ~replace:true ~service:client_b ();
     Lwt.return_unit)
 
@@ -734,6 +739,12 @@ let client_page name =
                       Lwt.async (fun () ->
                         Eliom.Client.change_page ~service:~%client_action () ())]
               ; button "push" [%client fun () -> push := true]
+              ; button "keep-dom" [%client Eliom.Client.push_history_dom]
+              ; button "no-dom"
+                  [%client
+                    fun () ->
+                      Eliom.Client.set_max_dist_history_doms (Some 0);
+                      Eliom.Client.push_history_dom ()]
               ; button "ask"
                   [%client
                     fun () -> Eliom.Client.onbeforeunload (fun () -> Some "Leave?")]

@@ -512,3 +512,62 @@ test("a page that changes its URL after a while", async ({ page }) => {
   await page.goForward();
   await title(page, "a");
 });
+
+// What the page "later" opens and closes, and when the user leaves it
+const recordLogs = (page) =>
+  page.addInitScript(() => {
+    window.logs = [];
+    console.log = (message) => window.logs.push(message);
+  });
+const logs = (page) =>
+  page.evaluate(() =>
+    window.logs.filter((message) => /^(left|opened|closed)$/.test(message)),
+  );
+
+for (const dom of ["", ", without keeping its DOM"])
+  test(`a page closes what it opens${dom}`, async ({ page }) => {
+    await recordLogs(page);
+    await open(page, "/client/a");
+    await markDocument(page);
+    await page.click("#to-later");
+    await title(page, "later");
+    if (dom) await page.click("#no-dom");
+    await answer(page);
+    expect(await logs(page)).toEqual(["opened"]);
+    await page.click("#to-a");
+    await title(page, "a");
+    expect(await logs(page)).toEqual(["opened", "closed", "left"]);
+  });
+
+test("a page is left only once, even if its DOM is then removed", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-later");
+  await title(page, "later");
+  await page.click("#keep-dom");
+  await answer(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  expect(await logs(page)).toEqual(["opened", "left"]);
+  // The one of the page "later"
+  await page.click("#no-dom");
+  expect(await logs(page)).toEqual(["opened", "left", "closed"]);
+});
+
+test("a page closes what it opens after the user has left it", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-later");
+  await title(page, "later");
+  await page.click("#to-a");
+  await title(page, "a");
+  expect(await logs(page)).toEqual(["left"]);
+  await answer(page);
+  expect(await logs(page)).toEqual(["left", "opened", "closed"]);
+});
