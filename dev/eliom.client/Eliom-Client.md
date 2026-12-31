@@ -154,7 +154,7 @@ val change_url :
   'get ->
   unit
 ```
-Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history. Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the user has left the page that calls it: a thread started by a page can still run once another page is displayed.
+Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history. Otherwise, the back button displays the page of the previous URL. But a page kept with [`push_history_dom`](./#val-push_history_dom) has a single DOM, for both URLs. Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the user has left the page that calls it: a thread started by a page can still run once another page is displayed.
 
 ```ocaml
 val call_service : 
@@ -226,12 +226,14 @@ type changepage_event = {
   target_id : int option;
 }
 ```
-`changepage_event` is a record of some parameters related to page changes. `in_cache` is true if the dom of the page is cached by `push_history_dom`. `origin_uri` is the uri of the current page and `target_uri` is the uri of the next page. `origin_id` is the state\_id of the current page and `target_id` is the state\_id of the next page. `target_id` is not `None` if and only if the onchangepage event takes place during a navigation in history.
+`changepage_event` is a record of some parameters related to page changes. `in_cache` is true if the dom of the page is cached by `push_history_dom`: the next page during a navigation in history, the current page otherwise. `origin_uri` is the uri of the current page and `target_uri` is the uri of the next page. `origin_id` is the state\_id of the current page and `target_id` is the state\_id of the next page. `target_id` is not `None` if and only if the onchangepage event takes place during a navigation in history.
 
 ```ocaml
 val onchangepage : (changepage_event -> unit Lwt.t) -> unit
 ```
-Run some code \*before\* the next page change, that is, before each call to a page-producing service handler. Just like onpreload, handlers registered with onchangepage only apply to the next page change.
+Run some code *before* the next page change. If the server sends the new page, this code runs when the answer has arrived. Just like [`onload`](./#val-onload), handlers registered with onchangepage only apply to the next page change.
+
+If the user refuses to leave the page (see [`onbeforeunload`](./#val-onbeforeunload)), they do not run, and wait for the next page change. There is one exception: when [`change_page`](./#val-change_page), a link or a form calls a service implemented on the client, they have already run, because the question is asked once the page is generated. If one of them calls [`onbeforeunload`](./#val-onbeforeunload), the user can be asked twice.
 
 ```ocaml
 val outside_page : (unit -> 'a) -> 'a

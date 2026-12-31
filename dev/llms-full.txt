@@ -4537,7 +4537,7 @@ val change_url :
   'get ->
   unit
 ```
-Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history. Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the user has left the page that calls it: a thread started by a page can still run once another page is displayed.
+Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history. Otherwise, the back button displays the page of the previous URL. But a page kept with [`push_history_dom`](./#val-push_history_dom) has a single DOM, for both URLs. Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the user has left the page that calls it: a thread started by a page can still run once another page is displayed.
 
 ```ocaml
 val call_service : 
@@ -4609,12 +4609,14 @@ type changepage_event = {
   target_id : int option;
 }
 ```
-`changepage_event` is a record of some parameters related to page changes. `in_cache` is true if the dom of the page is cached by `push_history_dom`. `origin_uri` is the uri of the current page and `target_uri` is the uri of the next page. `origin_id` is the state\_id of the current page and `target_id` is the state\_id of the next page. `target_id` is not `None` if and only if the onchangepage event takes place during a navigation in history.
+`changepage_event` is a record of some parameters related to page changes. `in_cache` is true if the dom of the page is cached by `push_history_dom`: the next page during a navigation in history, the current page otherwise. `origin_uri` is the uri of the current page and `target_uri` is the uri of the next page. `origin_id` is the state\_id of the current page and `target_id` is the state\_id of the next page. `target_id` is not `None` if and only if the onchangepage event takes place during a navigation in history.
 
 ```ocaml
 val onchangepage : (changepage_event -> unit Lwt.t) -> unit
 ```
-Run some code \*before\* the next page change, that is, before each call to a page-producing service handler. Just like onpreload, handlers registered with onchangepage only apply to the next page change.
+Run some code *before* the next page change. If the server sends the new page, this code runs when the answer has arrived. Just like [`onload`](./#val-onload), handlers registered with onchangepage only apply to the next page change.
+
+If the user refuses to leave the page (see [`onbeforeunload`](./#val-onbeforeunload)), they do not run, and wait for the next page change. There is one exception: when [`change_page`](./#val-change_page), a link or a form calls a service implemented on the client, they have already run, because the question is asked once the page is generated. If one of them calls [`onbeforeunload`](./#val-onbeforeunload), the user can be asked twice.
 
 ```ocaml
 val outside_page : (unit -> 'a) -> 'a
@@ -4982,7 +4984,10 @@ val do_next_client_section_data :
 val register_unwrapped_elt : Xml.elt -> unit
 ```
 ```ocaml
-val force_unwrapped_elts : unit -> unit
+val iter_unwrapped_elts : (Xml.elt -> unit) -> unit
+```
+```ocaml
+val drop_unwrapped_elts : unit -> unit
 ```
 ```ocaml
 val register_process_node : 
@@ -5015,6 +5020,11 @@ val find_request_node :
 ```ocaml
 val reset_request_nodes : unit -> unit
 ```
+```ocaml
+val with_request_nodes : (unit -> 'a) -> 'a
+```
+`with_request_nodes f` runs `f`, which initialises the data of a page or of an answer, then forces the unwrapped elements and resets the request nodes: the table must be empty when the next ones are unwrapped. If there is an error, only the elements whose node already exists are forced, which cannot fail. The other ones are dropped, and created only if the program uses them: otherwise, the next page or answer would fail too.
+
 ```ocaml
 val load_mutex : Lwt_mutex.t
 ```
@@ -5184,6 +5194,12 @@ val rebuild_rattrib :
   unit
 ```
 ```ocaml
+val rebuild_input_rattribs : 
+  Js_of_ocaml__Dom_html.element Js_of_ocaml.Js.t ->
+  Xml.attrib list ->
+  unit
+```
+```ocaml
 module ReactState : sig ... end
 ```
 ```ocaml
@@ -5261,7 +5277,7 @@ val find_by_state_index : int -> page option
 ```ocaml
 val replace : page -> unit
 ```
-Replaces the page with the same state index.
+Replaces the page with the same state index. The new page, whose URL must be set, gets its other entries.
 
 ```ocaml
 val past : unit -> string list
@@ -5272,12 +5288,12 @@ val future : unit -> string list
 ```ocaml
 val max_num_doms : int option ref
 ```
-The maximum distance from the active page of the pages whose DOM is kept in the cache.
+The maximum number of pages whose DOM is kept in the cache. No limit with `None`.
 
 ```ocaml
 val garbage_collect_doms : unit -> unit
 ```
-Removes the DOMs too far from the active page from the cache.
+Keeps in the cache the `max_num_doms` DOMs nearest to the active page, and removes the other ones.
 
 
 ---
@@ -5385,6 +5401,11 @@ val session_id : int
 A random number identifying the current session of the browser tab.
 
 ```ocaml
+val location : unit -> string * string option
+```
+The URL of the browser without its fragment, and the fragment
+
+```ocaml
 val next_state_id : unit -> state_id
 ```
 A new state id in the current session
@@ -5398,9 +5419,24 @@ val history_state :
 `history_state id uri` is the `history.state` value of the page with state `id` at `uri`.
 
 ```ocaml
-val get_state : state_id -> state
+val read_history_state : 'a Js_of_ocaml.Js.t -> saved_state option
 ```
-Reads the data of a state from the session storage. Raises `Not_found` if there is none.
+`None` if this value of `history.state` was not made by `history_state`
+
+```ocaml
+val set_entry_state : state_id -> string -> unit
+```
+`set_entry_state id uri` sets the state of the current entry of the browser (see `history_state`).
+
+```ocaml
+val adopt_entry : state_id -> string -> state_id
+```
+`adopt_entry id uri` returns the state id of the page of the current entry of the browser, whose state is `(id, uri)`. If it comes from a former session, before the document was loaded again, the entry gets a new state.
+
+```ocaml
+val get_state : state_id -> string option -> state option
+```
+`get_state id fragment` reads the data of the entry of the page `id` with this fragment from the session storage.
 
 ```ocaml
 val update_state : unit -> unit
@@ -5433,15 +5469,20 @@ val is_current : visit -> bool
 `false` if the page of the visit must not be displayed: since then, the browser went to another entry, or the page of a later visit is displayed. A page that replaces another one can only be displayed in the same entry.
 
 ```ocaml
+type reload_function = unit -> unit -> Service.result Lwt.t
+```
+```ocaml
 type page = {
   page_unique_id : int;
   page_id : state_id;
-  mutable url : string;
+  mutable url : string; (* Without fragment *)
+  mutable fragment : string option; (* The one of the current entry, if the page is displayed *)
   page_status : Page_status.t React.S.t;
   mutable previous_page : int option;
   set_page_status : ?step:React.step -> Page_status.t -> unit;
   mutable dom : Js_of_ocaml.Dom_html.bodyElement Js_of_ocaml.Js.t option; (* The DOM of the page, when it is cached *)
-  mutable reload_function : (unit -> unit -> Service.result Lwt.t) option;
+  mutable reload_function : reload_function option; (* Generates the page again, for url *)
+  mutable other_entries : (string * reload_function option) list; (* The other entries of the browser's history with the same state id (see keep_entry): their URL and their reload function. The URL of an entry that was replaced can remain. *)
   mutable visit : visit option; (* While the page is being generated *)
   mutable handlers : unit React.E.t list; (* The handlers given to Page_status, until the page is dead *)
   mutable dropped : bool; (* It must not be displayed: see unless_superseded *)
@@ -5505,6 +5546,21 @@ Whether the page is neither displayed nor being generated: the user has gone to 
 val set_entry : replace:bool -> unit
 ```
 To call when `get_this_page ()` gets a new entry in the browser's history, or replaces the current one
+
+```ocaml
+val keep_entry : page -> unit
+```
+To call before the URL of a page changes, if its current entry stays in the browser's history
+
+```ocaml
+val entry_reload_function : page -> string -> reload_function option
+```
+The function that generates again the page of an entry, given by its URL
+
+```ocaml
+val set_displayed_entry : page -> string -> unit
+```
+To call when a page is displayed again for one of its entries, given by its URL
 
 ```ocaml
 val with_page : page -> (unit -> 'a) -> 'a
@@ -113864,6 +113920,11 @@ val html_document :
 Assuming `d` has a body and head element, `html_document d` will return the same document as html
 
 ```ocaml
+val replace_document_element : Js_of_ocaml.Dom.element Js_of_ocaml.Js.t -> unit
+```
+`replace_document_element page` displays the `<html>` element `page` instead of the one of the document.
+
+```ocaml
 val preload_css : Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t -> unit Lwt.t
 ```
 `preload_css e` downloads every css included in every link elements that is a descendant of `e` and replace it and its linked css by inline `<style>` elements
@@ -113905,6 +113966,11 @@ val top_position : position
 ```ocaml
 val getDocumentScroll : unit -> position
 ```
+```ocaml
+val refreshDocumentScroll : unit -> unit
+```
+Updates the position that `getDocumentScroll` returns. It is also done for each scroll event, but the program can start after the first ones.
+
 ```ocaml
 val setDocumentScroll : position -> unit
 ```
@@ -232773,11 +232839,11 @@ If `~https:true` is provided, all links towards that service will use HTTPS. By 
 
 The optional argument `~priority` allows one to change the priority order between services that share the same path. The default priority is 0\. If you want the service to be tried before (resp. after) other services, put a higher (resp. lower) priority.
 
+If the optional argument `~keep_nl_params:`Persistent` (resp. `~keep_nl_params:`All`) is given, all links towards that service will keep persistent (resp. all) non localized GET arguments of the current service. The default is ``Persistent`. For [`create_attached_get`](./#val-create_attached_get) and [`create_attached_post`](./#val-create_attached_post), it is the value of `fallback`. See the eliom manual for more information about [non localized parameters](./../server/services/parameters.md#nonlocalizedparameters).
+
 The remaining arguments are ignored for services identified by a path (constructor `Path`).
 
 The optional `~timeout` argument specifies a timeout (in seconds) after which the coservice will disappear. This amount of time is computed from the creation or from the last call to the service. The default is "no timeout". The optional `~max_use` argument specifies that the service can be used only a fixed number of times. The default is "no limitation".
-
-If the optional argument `~keep_nl_params:`Persistent` (resp. `~keep_nl_params:`All`) is given, all links towards that service will keep persistent (resp. all) non localized GET arguments of the current service. The default is ``None`. See the eliom manual for more information about [non localized parameters](./../server/services/parameters.md#nonlocalizedparameters).
 
 The optional `~name` argument provides a name for the service; otherwise, it will be anonymous (with an auto-generated internal name).
 

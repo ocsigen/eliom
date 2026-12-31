@@ -70,6 +70,11 @@ val html_document :
 Assuming `d` has a body and head element, `html_document d` will return the same document as html
 
 ```ocaml
+val replace_document_element : Js_of_ocaml.Dom.element Js_of_ocaml.Js.t -> unit
+```
+`replace_document_element page` displays the `<html>` element `page` instead of the one of the document.
+
+```ocaml
 val preload_css : Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t -> unit Lwt.t
 ```
 `preload_css e` downloads every css included in every link elements that is a descendant of `e` and replace it and its linked css by inline `<style>` elements
@@ -111,6 +116,11 @@ val top_position : position
 ```ocaml
 val getDocumentScroll : unit -> position
 ```
+```ocaml
+val refreshDocumentScroll : unit -> unit
+```
+Updates the position that `getDocumentScroll` returns. It is also done for each scroll event, but the program can start after the first ones.
+
 ```ocaml
 val setDocumentScroll : position -> unit
 ```

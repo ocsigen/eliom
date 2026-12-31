@@ -51,7 +51,10 @@ val do_next_client_section_data :
 val register_unwrapped_elt : Xml.elt -> unit
 ```
 ```ocaml
-val force_unwrapped_elts : unit -> unit
+val iter_unwrapped_elts : (Xml.elt -> unit) -> unit
+```
+```ocaml
+val drop_unwrapped_elts : unit -> unit
 ```
 ```ocaml
 val register_process_node : 
@@ -84,6 +87,11 @@ val find_request_node :
 ```ocaml
 val reset_request_nodes : unit -> unit
 ```
+```ocaml
+val with_request_nodes : (unit -> 'a) -> 'a
+```
+`with_request_nodes f` runs `f`, which initialises the data of a page or of an answer, then forces the unwrapped elements and resets the request nodes: the table must be empty when the next ones are unwrapped. If there is an error, only the elements whose node already exists are forced, which cannot fail. The other ones are dropped, and created only if the program uses them: otherwise, the next page or answer would fail too.
+
 ```ocaml
 val load_mutex : Lwt_mutex.t
 ```
@@ -250,6 +258,12 @@ val rebuild_reactive_class_rattrib :
 val rebuild_rattrib : 
   Js_of_ocaml__Dom_html.element Js_of_ocaml.Js.t ->
   Xml.attrib ->
+  unit
+```
+```ocaml
+val rebuild_input_rattribs : 
+  Js_of_ocaml__Dom_html.element Js_of_ocaml.Js.t ->
+  Xml.attrib list ->
   unit
 ```
 ```ocaml

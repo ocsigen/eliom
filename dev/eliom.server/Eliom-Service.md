@@ -424,11 +424,11 @@ If `~https:true` is provided, all links towards that service will use HTTPS. By 
 
 The optional argument `~priority` allows one to change the priority order between services that share the same path. The default priority is 0\. If you want the service to be tried before (resp. after) other services, put a higher (resp. lower) priority.
 
+If the optional argument `~keep_nl_params:`Persistent` (resp. `~keep_nl_params:`All`) is given, all links towards that service will keep persistent (resp. all) non localized GET arguments of the current service. The default is ``Persistent`. For [`create_attached_get`](./#val-create_attached_get) and [`create_attached_post`](./#val-create_attached_post), it is the value of `fallback`. See the eliom manual for more information about [non localized parameters](./../server/services/parameters.md#nonlocalizedparameters).
+
 The remaining arguments are ignored for services identified by a path (constructor `Path`).
 
 The optional `~timeout` argument specifies a timeout (in seconds) after which the coservice will disappear. This amount of time is computed from the creation or from the last call to the service. The default is "no timeout". The optional `~max_use` argument specifies that the service can be used only a fixed number of times. The default is "no limitation".
-
-If the optional argument `~keep_nl_params:`Persistent` (resp. `~keep_nl_params:`All`) is given, all links towards that service will keep persistent (resp. all) non localized GET arguments of the current service. The default is ``None`. See the eliom manual for more information about [non localized parameters](./../server/services/parameters.md#nonlocalizedparameters).
 
 The optional `~name` argument provides a name for the service; otherwise, it will be anonymous (with an auto-generated internal name).
 
