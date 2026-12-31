@@ -50,6 +50,8 @@
   unit. PUT and DELETE services with a path can now be called from the client.
   Eliom.Request.send takes ~contents instead of ~post_args, and http_post,
   http_put and http_delete are removed.
+* Client: Eliom.Request.redirect_put and redirect_delete are removed. They
+  always failed: a browser cannot leave a page with PUT or DELETE.
 * Client: new parameter ~headers of Eliom.Client.call_service, for one request
   only (Eliom.Client.Additional_headers are sent to all servers). They are not
   sent again if Eliom redirects the request to another origin.
