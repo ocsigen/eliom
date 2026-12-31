@@ -65,8 +65,7 @@ let () =
   let data = Eliom.Request_info.get_request_data () in
   Lwt.async (fun () ->
       Eliom.Request_info.set_session_info
-        ~uri:
-          (String.concat "/" (Eliom.Request_info.get_csp_original_full_path ()))
+        ~path:(Eliom.Request_info.get_csp_original_full_path ())
         data.ejs_sess_info Lwt.return
   )
 

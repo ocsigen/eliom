@@ -411,7 +411,18 @@ let init_client_app ~app_name ?(ssl = false) ~hostname ?(port = 80) ~site_dir ()
 
 let is_client_app () = !Common.is_client_app
 let has_server () = !Common.has_server
+
+(* Whether the address bar shows the URL of the current service: not in a
+   mobile app, nor in a local page, whose URL browsers refuse to change. *)
+let page_has_service_url () =
+  (not (is_client_app ()))
+  || ((not (has_server ())) && List.mem Url.Current.protocol ["http:"; "https:"])
+
 let default_standalone_app_name = "eliom"
+
+(* The host of pages opened from the file system: we need one to compute the
+   URLs of the services, and this one never exists (RFC 2606). *)
+let file_page_hostname = "file.invalid"
 
 (* Standalone mode: no Eliom server sent the page and none is given. Process
    info comes from the page URL, and Eliom nodes are usable before the load
@@ -421,13 +432,15 @@ let init_standalone ~app_name ~site_dir =
       fmt "No Eliom server: running in standalone mode"
   );
   Common.has_server := false;
-  (* As on the server: no leading "", and [""] for the root. *)
   let original_full_path =
-    match Url.Current.path with [] -> [""] | "" :: (_ :: _ as p) -> p | p -> p
+    Js.to_string Dom_html.window##.location##.href
+    |> Url.decoded_path_of_url_string |> Url.change_empty_list
   in
-  set_client_app_info ~app_name ~ssl:Request_info.ssl_
-    ~hostname:Request_info.host_ ~port:Request_info.port_ ~site_dir
-    ~original_full_path;
+  let hostname =
+    match Request_info.host_ with "" -> file_page_hostname | host -> host
+  in
+  set_client_app_info ~app_name ~ssl:Request_info.ssl_ ~hostname
+    ~port:Request_info.port_ ~site_dir ~original_full_path;
   (* Session info is set at load time for pages sent by a server. Here, links
      and forms may need it before. *)
   Request_info.init_session_info ~path:original_full_path
@@ -570,8 +583,7 @@ let init () =
           if has_server ()
           then
             Request_info.set_session_info
-              ~uri:
-                (String.concat "/" (Request_info.get_csp_original_full_path ()))
+              ~path:(Request_info.get_csp_original_full_path ())
               js_data.Common.ejs_sess_info Lwt.return
           else Lwt.return_unit
         in
@@ -595,12 +607,13 @@ let init () =
         in
         Client_core.reset_request_nodes ();
         if not (is_client_app ()) then dom_history_ready := true;
-        let load_callbacks =
-          flush_onload ()
-          @ [onload_closure_nodes; Client_core.broadcast_load_end]
-        in
+        let load_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
-        run_callbacks load_callbacks;
+        (* Even if a callback fails: Comet and the first page of a standalone
+           program wait for it *)
+        Fun.protect ~finally:Client_core.broadcast_load_end (fun () ->
+            run_callbacks load_callbacks
+        );
         Config.debug_time_end "onload";
         Lwt.return_unit
     );
@@ -698,18 +711,23 @@ let call_ocaml_service
 *)
 
 let path_and_args_of_uri uri =
-  let path_of_string s =
-    match Url.path_of_path_string s with "." :: path -> path | path -> path
+  let path =
+    match Url.decoded_path_of_url_string uri with
+    | "." :: path -> path
+    | path -> path
+  and args =
+    match Url.url_of_string uri with
+    | Some (Url.Http url | Url.Https url) -> url.Url.hu_arguments
+    | Some (Url.File url) -> url.Url.fu_arguments
+    | None -> (
+      match String.index_opt uri '?' with
+      | Some n ->
+          Url.decode_arguments
+            (String.sub uri (n + 1) (String.length uri - n - 1))
+      | None -> []
+    )
   in
-  match Url.url_of_string uri with
-  | Some (Url.Http url | Url.Https url) -> url.Url.hu_path, url.Url.hu_arguments
-  | _ -> (
-    match try Some (String.index uri '?') with Not_found -> None with
-    | Some n ->
-        ( path_of_string String.(sub uri 0 n)
-        , Url.decode_arguments String.(sub uri (n + 1) (length uri - n - 1)) )
-    | None -> path_of_string uri, []
-  )
+  path, args
 
 let set_current_uri, get_current_uri =
   let set_current_uri uri =
@@ -761,9 +779,15 @@ let stash_reload_function f =
   );
   page.reload_function <- Some f
 
+(* Whether the program has set the state of the current history entry *)
+let history_state_set = ref false
+
 let change_url_string ~replace uri =
+  history_state_set := true;
   Logs.debug ~src:section_page (fun fmt -> fmt "Change url string: %s" uri);
-  let full_uri = if !Common.is_client_app then uri else Url.resolve uri in
+  let has_url = page_has_service_url () in
+  let full_uri = if has_url then Url.resolve uri else uri
+  and url = if has_url then Js.Opt.return (Js.string uri) else Js.null in
   set_current_uri full_uri;
   let this_page = get_this_page () in
   if replace
@@ -771,16 +795,14 @@ let change_url_string ~replace uri =
     Option.iter stash_reload_function !current_reload_function;
     Dom_html.window##.history##replaceState
       (history_state this_page.page_id full_uri)
-      (Js.string "")
-      (if !Common.is_client_app then Js.null else Js.Opt.return (Js.string uri))
+      (Js.string "") url
   )
   else (
     update_state ();
     Option.iter stash_reload_function !current_reload_function;
     Dom_html.window##.history##pushState
       (history_state this_page.page_id full_uri)
-      (Js.string "")
-      (if !Common.is_client_app then Js.null else Js.Opt.return (Js.string uri))
+      (Js.string "") url
   )
 
 (* == Function [change_url] changes the URL, without doing a request.
@@ -870,6 +892,7 @@ let set_content_local ?offset ?fragment new_page =
   Client_core.with_load_mutex (fun unlock ->
       let recover () =
         unlock ();
+        Client_core.broadcast_load_end ();
         Config.debug_time_end "set_content_local"
       and really_set () =
         (* Inline CSS in the header to avoid the "flashing effect".
@@ -972,7 +995,10 @@ let set_content ~replace ~uri ?offset ?fragment content =
            handler.  Relinking closure nodes must take place after
            initializing the client values *)
             let nodes = Client_relink.relink_page_but_client_values fake_page in
-            Request_info.set_session_info ~uri js_data.Common.ejs_sess_info
+            let path =
+              Url.decoded_path_of_url_string (if uri = "./" then "" else uri)
+            in
+            Request_info.set_session_info ~path js_data.Common.ejs_sess_info
             @@ fun () ->
             (* Really change page contents *)
             replace_page ~do_insert_base:false fake_page;
@@ -1009,6 +1035,7 @@ let set_content ~replace ~uri ?offset ?fragment content =
             Lwt.return_unit
           and recover () =
             unlock ();
+            Client_core.broadcast_load_end ();
             Config.debug_time_end "set_content"
           in
           Lwt.catch
@@ -1032,10 +1059,13 @@ let ocamlify_params =
 
 let make_uri subpath params =
   let base =
-    if is_client_app ()
-    then match subpath with _ :: _ -> String.concat "/" subpath | [] -> "/"
+    if not (page_has_service_url ())
+    then
+      match subpath with
+      | _ :: _ -> Url.string_of_url_path ~encode:true subpath
+      | [] -> "/"
     else
-      let path = String.concat "/" subpath
+      let path = Url.string_of_url_path ~encode:true subpath
       and port =
         match Url.Current.port with
         | Some port -> Printf.sprintf ":%d" port
@@ -1046,7 +1076,7 @@ let make_uri subpath params =
   and params = List.map (fun (s, s') -> s, `String (Js.string s')) params in
   Eliom_uri.make_string_uri_from_components (base, params, None)
 
-let route ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
+let route_path ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
   Logs.debug ~src:section_page (fun fmt -> fmt "Route");
   let info, i_subpath =
     match i_subpath with
@@ -1065,6 +1095,17 @@ let route ({Route.i_subpath; i_get_params; i_post_params; _} as info) =
       }
   in
   Lwt.return (uri, result)
+
+(* For the path of a directory, the server redirects to the same path with a
+   slash at the end *)
+let route info =
+  Lwt.catch
+    (fun () -> route_path info)
+    (function
+      | Common.Eliom_404 when Route.is_directory info.Route.i_subpath ->
+          route_path {info with i_subpath = info.i_subpath @ [""]}
+      | exn -> Lwt.reraise exn
+      )
 
 let switch_to_https () =
   let info = Process.get_info () in
@@ -1210,7 +1251,7 @@ and change_page :
             in
             let l = ocamlify_params l in
             Request_info.update_session_info
-              ~path:(Url.path_of_url_string uri)
+              ~path:(Url.decoded_path_of_url_string uri)
               ~all_get_params:l ~all_post_params:l'
             @@ fun () ->
             let* () = run_onchangepage_for_new_page uri in
@@ -1220,10 +1261,18 @@ and change_page :
             Logs.debug ~src:section_page (fun fmt ->
                 fmt "change page: client_fun service is None and is_client_app"
             );
-            Lwt.return
-            @@ Client_call.exit_to ?absolute ?absolute_path ?https ~service
-                 ?hostname ?port ?fragment ?keep_nl_params ~nl_params
-                 ?keep_get_na_params get_params post_params
+            if has_server ()
+            then
+              Lwt.return
+              @@ Client_call.exit_to ?absolute ?absolute_path ?https ~service
+                   ?hostname ?port ?fragment ?keep_nl_params ~nl_params
+                   ?keep_get_na_params get_params post_params
+            else
+              (* The URL of the service would load this program again *)
+              Lwt.fail_with
+                (Printf.sprintf "No handler is registered for the service %s"
+                   (Eliom_uri.make_string_uri_ ~service get_params)
+                )
         | _ ->
             Logs.debug ~src:section_page (fun fmt ->
                 fmt "change page: client_fun service is anything else"
@@ -1278,13 +1327,16 @@ and change_page_unknown
   in
   handle_result ~replace ~uri (Lwt.return result)
 
-(* Load the page at [path] with GET parameters [args], or the [fallback]
-   service if that fails *)
+(* Load the page at [path] with GET parameters [args]. If that fails, ask the
+   server for the [fallback] service, except in a client app, whose pages do
+   not come from the server. *)
 and reload_path ~replace ~fallback path args =
   Lwt.catch
     (fun () -> change_page_unknown ~replace path args [])
-    (fun _ ->
-      change_page ~replace ~ignore_client_fun:true ~service:fallback () ()
+    (fun exn ->
+      if is_client_app ()
+      then Lwt.reraise exn
+      else change_page ~replace ~ignore_client_fun:true ~service:fallback () ()
     )
 
 and reload ~replace ~uri ~fallback =
@@ -1329,23 +1381,44 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
      )
     )
 
+(* Display the page of the client-side service of this URL *)
+let route_uri ?replace full_uri =
+  let display () =
+    let path, args = path_and_args_of_uri full_uri in
+    change_page_unknown ?replace path args []
+  in
+  match Url.url_of_string full_uri with
+  | Some (Url.Http _ | Url.Https _) -> display ()
+  | Some (Url.File _) when is_client_app () -> display ()
+  | _ -> Lwt.fail Common.Eliom_404
+
+let standalone_start ~default =
+  Service.check_standalone ();
+  (* The end of the load runs the pending [onload] functions. It must not run
+     the ones of the handler, whose page is not displayed yet. *)
+  let* () = Client_core.wait_load_end () in
+  Lwt.catch
+    (fun () ->
+      route_uri ~replace:true (Js.to_string Dom_html.window##.location##.href)
+    )
+    (function
+      | Common.Eliom_404 | Common.Eliom_Wrong_parameter
+      | Common.Eliom_Typing_Error _ ->
+          change_page ~replace:true ~service:default () ()
+      | exn -> Lwt.reraise exn
+      )
+
 let change_page_uri ?replace full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   Lwt.catch
-    (fun () ->
-      match Url.url_of_string full_uri with
-      | Some (Url.Http url | Url.Https url) ->
-          Logs.debug ~src:section_page (fun fmt ->
-              fmt "change page uri: url is http or https"
-          );
-          change_page_unknown ?replace url.Url.hu_path url.Url.hu_arguments []
-      | _ -> failwith "invalid url"
-    )
-    (fun _ ->
+    (fun () -> route_uri ?replace full_uri)
+    (fun exn ->
       if is_client_app ()
       then
         failwith
-          (Printf.sprintf "Change page uri: can't find service for %s" full_uri)
+          (Printf.sprintf "Change page uri: can't find service for %s (%s)"
+             full_uri (Printexc.to_string exn)
+          )
       else (
         Logs.debug ~src:section (fun fmt ->
             fmt "Change page uri: resort to server"
@@ -1496,12 +1569,6 @@ let revisit full_uri state_id =
       Lwt.return_unit
     with Not_found -> (
       let session_changed = state_id.session_id <> session_id in
-      if session_changed && is_client_app ()
-      then
-        failwith
-          (Printf.sprintf "revisit: session changed on client: %d => %d (%s)"
-             state_id.session_id session_id full_uri
-          );
       try
         (* same session *)
         if session_changed then raise Not_found;
@@ -1545,13 +1612,46 @@ let revisit full_uri state_id =
             let* () = set_template_content content ~replace:true ~uri in
             scroll_to_fragment ~offset:state.position fragment;
             Lwt.return_unit
+        | _ when is_client_app () ->
+            Logs.debug ~src:section_page (fun fmt ->
+                fmt "revisit: generate the page from its URL"
+            );
+            let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+            with_new_page
+              ?state_id:(if session_changed then None else Some state_id)
+              ~replace:false ()
+            @@ fun () ->
+            current_reload_function := None;
+            set_current_uri uri;
+            History.replace (get_this_page ());
+            let i_subpath, i_get_params = path_and_args_of_uri uri in
+            let* _, result =
+              Lwt.catch
+                (fun () ->
+                  route
+                    { Route.i_sess_info = Request_info.get_sess_info ()
+                    ; i_subpath
+                    ; i_meth = `Get
+                    ; i_get_params
+                    ; i_post_params = []
+                    }
+                )
+                (function
+                  | Common.Eliom_404 | Common.Eliom_Wrong_parameter ->
+                      failwith
+                        (Printf.sprintf
+                           "revisit: could not generate page client-side (%s)"
+                           full_uri
+                        )
+                  | exn -> Lwt.reraise exn
+                  )
+            in
+            let* () =
+              handle_result ~replace:true ~uri:full_uri (Lwt.return result)
+            in
+            scroll_to_fragment ~offset:state.position fragment;
+            Lwt.return_unit
         | _ ->
-            if is_client_app ()
-            then
-              failwith
-                (Printf.sprintf
-                   "revisit: could not generate page client-side (%s)" full_uri
-                );
             Logs.debug ~src:section_page (fun fmt ->
                 fmt "revisit: template is anything else"
             );
@@ -1584,14 +1684,17 @@ let () =
       Logs.debug ~src:section_page (fun fmt ->
           fmt "revisit_wrapper: replaceState"
       );
-      Dom_html.window##.history##(replaceState
-                                    (history_state !active_page.page_id
-                                       (Js.to_string
-                                          Dom_html.window##.location##.href
-                                       )
-                                    )
-                                    (Js.string "") Js.null
-                                 );
+      (* The program may have displayed another page already *)
+      if not !history_state_set
+      then
+        Dom_html.window##.history##(replaceState
+                                      (history_state !active_page.page_id
+                                         (Js.to_string
+                                            Dom_html.window##.location##.href
+                                         )
+                                      )
+                                      (Js.string "") Js.null
+                                   );
       Lwt.return_unit
   );
   Dom_html.window##.onpopstate

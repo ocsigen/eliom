@@ -53,8 +53,7 @@ let set_default_ri path si =
   default_ri := ri;
   ri
 
-let set_session_info ~uri si f =
-  let path = Url.path_of_url_string (if uri = "./" then "" else uri) in
+let set_session_info ~path si f =
   Lwt.with_value ri_key (set_default_ri path si) f
 
 let matches_regexp name re = Re.execp re name
@@ -100,7 +99,7 @@ let get_original_full_path_sp _sp =
   (get_ri ()).path
 
 let get_original_full_path_string () =
-  String.concat "/" (get_original_full_path_sp sp)
+  Url.string_of_url_path ~encode:true (get_original_full_path_sp sp)
 
 let get_original_full_path_string_sp = get_original_full_path_string
 let get_nl_get_params () = (get_sess_info ()).Common.si_nl_get_params

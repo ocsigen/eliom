@@ -61,6 +61,28 @@ test("signal of the server in two browsers", async ({ browser }) => {
   });
 });
 
+test("a user who refuses to leave the page still gets the events", async ({
+  browser,
+}) => {
+  await inTwoBrowsers(browser, async (a, b) => {
+    const counter = b.locator("#counter-down");
+    await expect(counter).toHaveText(/^\d+$/);
+    await run(b, "ask", "will ask");
+    await Promise.all([
+      b.waitForEvent("dialog").then((dialog) => dialog.dismiss()),
+      b.click("#to-main"),
+    ]);
+    // The request that waits for the first event was sent before the refusal
+    for (let i = 0; i < 2; i++) {
+      const before = Number(await counter.textContent());
+      await run(a, "increment", "sent");
+      await expect
+        .poll(async () => Number(await counter.textContent()))
+        .toBeGreaterThan(before);
+    }
+  });
+});
+
 test("event sent up to the server", async ({ page }) => {
   await open(page, "/client-server");
   await run(page, "up", "sent");

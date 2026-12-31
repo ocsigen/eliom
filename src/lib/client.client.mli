@@ -79,9 +79,13 @@ val has_server : unit -> bool
     Define these variables with [var]: [let] and [const] do not make them
     visible to Eliom.
 
-    Eliom computes absolute URLs from the URL of the page, so they are only
-    valid if the page has an [http] or [https] URL, not [file://] nor the
-    protocol of a wrapper, such as [capacitor://].
+    Eliom computes absolute URLs from the URL of the page. If the page has no
+    [http] or [https] URL, they are only usable inside the program, and the
+    URL in the address bar never changes: this is the case of a page opened
+    from the file system ([file://] URL), or by a wrapper with its own
+    protocol ([capacitor://localhost], for example). In a [file://] page, the
+    relative URLs that Eliom computes start from the root of the file system,
+    unless [__eliom_path] is set.
 
     Always [true] on server side. *)
 
@@ -500,3 +504,21 @@ module Additional_headers : sig
   val add : string -> string -> unit
   val remove : string -> unit
 end
+
+(* [Standalone.start] *)
+val standalone_start :
+     default:
+       ( unit
+       , unit
+       , Service.get
+       , _
+       , _
+       , Service.non_ext
+       , _
+       , [`WithoutSuffix]
+       , unit
+       , unit
+       , Service.non_ocaml
+       )
+       Service.t
+  -> unit Lwt.t
