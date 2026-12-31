@@ -116,7 +116,7 @@ val exit_to :
   'b ->
   unit
 ```
-Stop current program and load a new page. Note that for string arguments, sole line feed or sole carriage return characters are substituted by the string `"\r\n"`. If `window_name` is specified (for example `"_blank"`), open in new window by calling Javascript function `window.open`. In that case, you can add `window_features` parameter (as in Javascript function `window.open`). Warning: opening in other window may not work on mobile apps if `window.open` is not implemented.
+Stop current program and load a new page. Note that for string arguments, sole line feed or sole carriage return characters are substituted by the string `"\r\n"`. It fails for PUT and DELETE services, and for raw POST data, as a browser can leave a page only with GET, or with POST from a form: see [`call_service`](./#val-call_service). If `window_name` is specified (for example `"_blank"`), open in new window by calling Javascript function `window.open`. In that case, you can add `window_features` parameter (as in Javascript function `window.open`). Warning: opening in other window may not work on mobile apps if `window.open` is not implemented.
 
 ```ocaml
 val window_open : 
@@ -152,7 +152,7 @@ val change_url :
   'get ->
   unit
 ```
-Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history.
+Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history. Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the user has left the page that calls it: a thread started by a page can still run once another page is displayed.
 
 ```ocaml
 val call_service : 
@@ -166,6 +166,7 @@ val call_service :
   ?keep_nl_params:[ `All | `None | `Persistent ] ->
   ?nl_params:Parameter.nl_params_set ->
   ?keep_get_na_params:bool ->
+  ?headers:(string * string) list ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?override_mime_type:string ->
@@ -175,7 +176,9 @@ val call_service :
 ```
 (low level) Call a server side service and return the content of the resulting HTTP frame as a string.
 
-It is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
+`~headers` are HTTP headers for this request only: `Additional_headers` are sent to all servers, and `~headers` replace the ones with the same name. They are not sent again if Eliom redirects the request to another origin, but the browser can send some of them again when it follows an HTTP redirection (3xx). Raises `Invalid_argument` if they contain the content type, which comes with [`Parameter.raw_post_data`](./Eliom-Parameter.md#type-raw_post_data).
+
+The result is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
 
 ### Misc
 
@@ -228,6 +231,16 @@ val onchangepage : (changepage_event -> unit Lwt.t) -> unit
 ```
 Run some code \*before\* the next page change, that is, before each call to a page-producing service handler. Just like onpreload, handlers registered with onchangepage only apply to the next page change.
 
+```ocaml
+val outside_page : (unit -> 'a) -> 'a
+```
+`outside_page f` runs `f`, and the threads that it starts, outside of any page: [`change_url`](./#val-change_url), [`push_history_dom`](./#val-push_history_dom), [`Page_status`](./Eliom-Client-Page_status.md) and the widgets that use them (popups and drawers of Ocsigen Toolkit, for example) then apply to the page displayed. Use it when a page starts a loop for the whole program, on a channel of the server for example:
+
+```ocaml
+  [%client
+    Eliom.Client.outside_page (fun () ->
+        Lwt.async (fun () -> Lwt_stream.iter_s notify ~%channel))]
+```
 ```ocaml
 module Page_status : sig ... end
 ```

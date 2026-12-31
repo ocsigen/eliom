@@ -27,20 +27,6 @@ val redirect_post :
   unit
 ```
 ```ocaml
-val redirect_put : 
-  ?window_name:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  unit
-```
-```ocaml
-val redirect_delete : 
-  ?window_name:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  unit
-```
-```ocaml
 type 'a result
 ```
 ```ocaml
@@ -63,12 +49,21 @@ val unlock : unit -> unit
 module Additional_headers : sig ... end
 ```
 ```ocaml
+type contents = [ 
+  | `Form of (string * Mod_parameters.param) list
+  | `Raw of Parameter.raw_post_data
+ ]
+```
+The body of a request
+
+```ocaml
 val send : 
   ?with_credentials:bool ->
   ?expecting_process_page:bool ->
   ?cookies_info:(bool * string list) ->
   ?get_args:(string * string) list ->
-  ?post_args:(string * Mod_parameters.param) list ->
+  ?contents:contents ->
+  ?headers:(string * string) list ->
   ?override_method:
     [ `GET | `POST | `HEAD | `PUT | `DELETE | `OPTIONS | `PATCH ] ->
   ?progress:(int -> int -> unit) ->
@@ -78,6 +73,8 @@ val send :
   'a result ->
   (string * 'a option) Lwt.t
 ```
+`~headers` replace the [`Additional_headers`](./Eliom-Request-Additional_headers.md) with the same name; they cannot contain the content type. If the Eliom server redirects the request to another origin, they are not sent there. The browser alone handles the ordinary HTTP redirections (3xx).
+
 ```ocaml
 val send_get_form : 
   ?with_credentials:bool ->
@@ -115,6 +112,26 @@ val send_post_form :
 `send_post_form form url result` is like [`send_get_form`](./#val-send_get_form) but sends the fields of `form` in the body of a POST request, before `~post_args`. `~get_args` go in the query string.
 
 ```ocaml
+val submitter : 
+  Js_of_ocaml.Dom_html.event Js_of_ocaml.Js.t ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t option
+```
+The button that submitted a form, if any, from the submit event.
+
+```ocaml
+val submitter_args : 
+  (Js_of_ocaml.Js.js_string Js_of_ocaml.Js.t -> 'a) ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t option ->
+  (string * 'a) list
+```
+The parameters that a button adds to the form it submits. See [`send_get_form`](./#val-send_get_form).
+
+```ocaml
+val forget_image_button_click : unit -> unit
+```
+Forgets the point of the last click on an image button, once the form is submitted. [`send_get_form`](./#val-send_get_form) and [`send_post_form`](./#val-send_post_form) do it.
+
+```ocaml
 val http_get : 
   ?with_credentials:bool ->
   ?expecting_process_page:bool ->
@@ -126,50 +143,6 @@ val http_get :
   (string * string) list ->
   'a result ->
   (string * 'a option) Lwt.t
-```
-```ocaml
-val http_post : 
-  ?with_credentials:bool ->
-  ?expecting_process_page:bool ->
-  ?cookies_info:(bool * string list) ->
-  ?progress:(int -> int -> unit) ->
-  ?upload_progress:(int -> int -> unit) ->
-  ?override_mime_type:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  'a result ->
-  (string * 'a option) Lwt.t
-```
-```ocaml
-val http_put : 
-  ?with_credentials:bool ->
-  ?expecting_process_page:bool ->
-  ?cookies_info:(bool * string list) ->
-  ?progress:(int -> int -> unit) ->
-  ?upload_progress:(int -> int -> unit) ->
-  ?override_mime_type:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  'a result ->
-  (string * 'a option) Lwt.t
-```
-```ocaml
-val http_delete : 
-  ?with_credentials:bool ->
-  ?expecting_process_page:bool ->
-  ?cookies_info:(bool * string list) ->
-  ?progress:(int -> int -> unit) ->
-  ?upload_progress:(int -> int -> unit) ->
-  ?override_mime_type:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  'a result ->
-  (string * 'a option) Lwt.t
-```
-```ocaml
-val get_cookie_info_for_uri_js : 
-  Js_of_ocaml.Js.js_string Js_of_ocaml.Js.t ->
-  bool * string list
 ```
 ```ocaml
 val max_redirection_level : int

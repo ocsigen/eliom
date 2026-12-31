@@ -95,7 +95,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#standalone-mode">Standalone mode</a></li><li><a href="#services">Services</a><ul><li><a href="#the-first-page">The first page</a></li><li><a href="#the-web-server">The Web server</a></li></ul></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#standalone-mode">Standalone mode</a></li><li><a href="#web_apis">Calling a Web API</a></li><li><a href="#services">Services</a><ul><li><a href="#the-first-page">The first page</a></li><li><a href="#the-web-server">The Web server</a></li></ul></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Eliom&#x27;s Reference manual</h3>
@@ -209,7 +209,7 @@
 </div>
 <div class="page-toc">
   <h3>On this page</h3>
-  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#standalone-mode">Standalone mode</a></li><li><a href="#services">Services</a><ul><li><a href="#the-first-page">The first page</a></li><li><a href="#the-web-server">The Web server</a></li></ul></li></ul></nav>
+  <nav class="odoc-toc odoc-local-toc"><ul><li><a href="#standalone-mode">Standalone mode</a></li><li><a href="#web_apis">Calling a Web API</a></li><li><a href="#services">Services</a><ul><li><a href="#the-first-page">The first page</a></li><li><a href="#the-web-server">The Web server</a></li></ul></li></ul></nav>
 </div>
 <nav class="api-nav manual-nav">
 <h3>Eliom&#x27;s Reference manual</h3>
@@ -315,7 +315,29 @@
   &lt;body&gt;&lt;/body&gt;
 &lt;/html&gt;</code></pre><pre class="language-ocaml"><code>open Eliom.Content.Html
 
-let () = Manip.appendToBody (F.p [F.txt &quot;Hello!&quot;])</code></pre><p>Two JavaScript variables, defined before loading the program, are optional:</p><ul><li><code>__eliom_path</code> is the directory of the application on the Web server, if it is not the root;</li><li><code>__eliom_app_name</code> is the name of the application.</li></ul><p>Features that need an Eliom server are not available: server functions, notifications, sessions, etc. To call other servers, define their services with <a href="../eliom.server/Eliom/Service/index.html#val-extern"><code>Eliom.Service.extern</code></a>.</p><h2 id="services">Services</h2><p>In a client-server application, services are created <a href="services.html" title="services">on the server</a>. Without server, use <a href="../eliom.client/Eliom/Standalone/Service/index.html"><code>Eliom.Standalone.Service</code></a> to create them on the client:</p><pre class="language-ocaml"><code>let item =
+let () = Manip.appendToBody (F.p [F.txt &quot;Hello!&quot;])</code></pre><p>Two JavaScript variables, defined before loading the program, are optional:</p><ul><li><code>__eliom_path</code> is the directory of the application on the Web server, if it is not the root;</li><li><code>__eliom_app_name</code> is the name of the application.</li></ul><p>Features that need an Eliom server are not available: server functions, notifications, sessions, etc. But the program can <a href="#web_apis" title="web_apis">call other servers</a>.</p><h2 id="web_apis">Calling a Web API</h2><p>Define the services of the other server with <a href="../eliom.server/Eliom/Service/index.html#val-extern"><code>Eliom.Service.extern</code></a>, and call them with <a href="../eliom.client/Eliom/Client/index.html#val-call_service"><code>Eliom.Client.call_service</code></a>, which returns the content of the response:</p><pre class="language-ocaml"><code>let get_item =
+  Eliom.Service.extern ~prefix:&quot;https://api.example.org&quot; ~path:[&quot;items&quot;]
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int &quot;id&quot;))
+    ()
+
+let item id = Eliom.Client.call_service ~service:get_item id ()</code></pre><p>To send JSON, or any other content, use the parameter type <code>Eliom.Parameter.raw_post_data</code>. Its value is the content type and the content, or <code>None</code> to send no body. The PUT and DELETE services always have a parameter of this type:</p><pre class="language-ocaml"><code>let create_item =
+  Eliom.Service.extern ~prefix:&quot;https://api.example.org&quot; ~path:[&quot;items&quot;]
+    ~meth:Eliom.(Service.Post (Parameter.unit, Parameter.raw_post_data))
+    ()
+
+let create json =
+  Eliom.Client.call_service ~service:create_item ()
+    (Some (&quot;application/json&quot;, json))
+
+let delete_item =
+  Eliom.Service.extern ~prefix:&quot;https://api.example.org&quot; ~path:[&quot;items&quot;]
+    ~meth:(Eliom.Service.Delete (Eliom.Parameter.int &quot;id&quot;))
+    ()
+
+let delete id = Eliom.Client.call_service ~service:delete_item id None</code></pre><p>If the id is in the path (<code>/items/12</code>), use <code>~path:[&quot;items&quot;; &quot;&quot;]</code> and a suffix: <code>Eliom.Parameter.(suffix (int &quot;id&quot;))</code>.</p><p>The parameter <code>~headers</code> adds HTTP headers to one request, for example to authenticate:</p><pre class="language-ocaml"><code>let item token id =
+  Eliom.Client.call_service ~service:get_item
+    ~headers:[&quot;Authorization&quot;, &quot;Bearer &quot; ^ token]
+    id ()</code></pre><p>The headers of <code>Eliom.Client.Additional_headers</code>, on the contrary, are sent to all servers: do not put credentials there. If the other server answers with an HTTP redirection, the browser follows it, and can send some of the headers to the new address.</p><p>If the status code is not a success (2xx), <code>call_service</code> fails with <code>Eliom.Request.Failed_request</code>. The other server must accept requests from the origin of the page, with their method and headers (CORS).</p><h2 id="services">Services</h2><p>In a client-server application, services are created <a href="services.html" title="services">on the server</a>. Without server, use <a href="../eliom.client/Eliom/Standalone/Service/index.html"><code>Eliom.Standalone.Service</code></a> to create them on the client:</p><pre class="language-ocaml"><code>let item =
   Eliom.Standalone.Service.create
     ~path:(Eliom.Service.Path [&quot;item&quot;])
     ~meth:(Eliom.Service.Get (Eliom.Parameter.int &quot;id&quot;))
@@ -327,7 +349,7 @@ let () =
         Eliom.Content.Html.F.(
           html
             (head (title (txt &quot;Item&quot;)) [])
-            (body [h1 [txt (Printf.sprintf &quot;Item %d&quot; id)]])))</code></pre><p>Links and forms to these services, and <code>Eliom.Client.change_page</code>, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. A link or a form to a service without handler raises an error.</p><p>To go to a fragment, use a typed link with <code>~fragment</code>. Eliom adds a <code>&lt;base&gt;</code> element with the URL of the first page, so a link written by hand such as <code>&lt;a href=&quot;#bottom&quot;&gt;</code> goes back to the first page.</p><p><code>Eliom.Standalone</code> exists only on the client: using it in a shared section is a compile-time error. Its functions raise <code>Eliom.Standalone.Not_standalone</code> if the program has an Eliom server.</p><h3 id="the-first-page">The first page</h3><p>Once the services are registered, call <code>Eliom.Standalone.start</code>. It displays the page of the service corresponding to the URL, or of a default service if there is none (if the URL has a parameter that the service does not expect, for example). The address bar then shows the URL of the default service.</p><pre class="language-ocaml"><code>let () = Lwt.async (fun () -&gt; Eliom.Standalone.start ~default:main)</code></pre><h3 id="the-web-server">The Web server</h3><p>When the user reloads the page of a service, or opens its URL directly, the browser sends that URL to the Web server. Configure the Web server to answer all the URLs of the application with the HTML page of the program. Use an absolute URL for the program in that page, as above, because the page is then served on several paths.</p><p>Give a <code>~name</code> to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the default page is then displayed.</p><p>A page can also be opened from the file system, or by a wrapper with its own protocol. Services work, but the URL in the address bar does not change, so reloading the page displays the default page. Browsers do not load WebAssembly programs from the file system.</p></div>
+            (body [h1 [txt (Printf.sprintf &quot;Item %d&quot; id)]])))</code></pre><p>Links and forms to these services, and <code>Eliom.Client.change_page</code>, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. The result of a POST service has no URL of its own: going back to it displays the page of its path. A link or a form to a service without handler raises an error.</p><p>To go to a fragment, use a typed link with <code>~fragment</code>. Eliom adds a <code>&lt;base&gt;</code> element with the URL of the first page, so a link written by hand such as <code>&lt;a href=&quot;#bottom&quot;&gt;</code> goes back to the first page.</p><p><code>Eliom.Standalone</code> exists only on the client: using it in a shared section is a compile-time error. Its functions raise <code>Eliom.Standalone.Not_standalone</code> if the program has an Eliom server.</p><h3 id="the-first-page">The first page</h3><p>Once the services are registered, call <code>Eliom.Standalone.start</code>. It displays the page of the service corresponding to the URL, or of a default service if there is none (if the URL has a parameter that the service does not expect, for example). The address bar then shows the URL of the default service.</p><pre class="language-ocaml"><code>let () = Lwt.async (fun () -&gt; Eliom.Standalone.start ~default:main)</code></pre><h3 id="the-web-server">The Web server</h3><p>When the user reloads the page of a service, or opens its URL directly, the browser sends that URL to the Web server. Configure the Web server to answer all the URLs of the application with the HTML page of the program. Use an absolute URL for the program in that page, as above, because the page is then served on several paths.</p><p>Give a <code>~name</code> to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the default page is then displayed.</p><p>A page can also be opened from the file system, or by a wrapper with its own protocol. Services work, but the URL in the address bar does not change, so reloading the page displays the default page. Browsers do not load WebAssembly programs from the file system.</p></div>
       </article>
     </div>
   </div>

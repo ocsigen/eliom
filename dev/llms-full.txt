@@ -1750,6 +1750,8 @@ let () = Eliom.Registration.Html.register ~service:upload
 
 By specifying `~meth:(Eliom.Service.Post (g, Eliom.Parameter.raw_post_data))`, it is possible to create a service that takes as parameter any POST data, as a stream. The only restriction is that it does not work if the content-type corresponds to URL encoded form data or multipart data (because in these cases, there are POST parameters, which are decoded by Eliom to find the service).
 
+A client program calls such a service with `Eliom.Client.call_service ~service g (Some (content_type, content))`, where the content type and the content are strings, or with `None` to send no body. The service must have a path: the name of a service without path would be in the body.
+
 See the API reference for more information.
 
 
@@ -3551,7 +3553,52 @@ Two JavaScript variables, defined before loading the program, are optional:
 
 - `__eliom_path` is the directory of the application on the Web server, if it is not the root;
 - `__eliom_app_name` is the name of the application.
-Features that need an Eliom server are not available: server functions, notifications, sessions, etc. To call other servers, define their services with [`Eliom.Service.extern`](./../eliom.server/Eliom-Service.md#val-extern).
+Features that need an Eliom server are not available: server functions, notifications, sessions, etc. But the program can [call other servers](./#web_apis).
+
+## Calling a Web API
+
+Define the services of the other server with [`Eliom.Service.extern`](./../eliom.server/Eliom-Service.md#val-extern), and call them with [`Eliom.Client.call_service`](../eliom.client/Eliom/Client/index.html#val-call_service), which returns the content of the response:
+
+```ocaml
+let get_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
+    ()
+
+let item id = Eliom.Client.call_service ~service:get_item id ()
+```
+To send JSON, or any other content, use the parameter type `Eliom.Parameter.raw_post_data`. Its value is the content type and the content, or `None` to send no body. The PUT and DELETE services always have a parameter of this type:
+
+```ocaml
+let create_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:Eliom.(Service.Post (Parameter.unit, Parameter.raw_post_data))
+    ()
+
+let create json =
+  Eliom.Client.call_service ~service:create_item ()
+    (Some ("application/json", json))
+
+let delete_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:(Eliom.Service.Delete (Eliom.Parameter.int "id"))
+    ()
+
+let delete id = Eliom.Client.call_service ~service:delete_item id None
+```
+If the id is in the path (`/items/12`), use `~path:["items"; ""]` and a suffix: `Eliom.Parameter.(suffix (int "id"))`.
+
+The parameter `~headers` adds HTTP headers to one request, for example to authenticate:
+
+```ocaml
+let item token id =
+  Eliom.Client.call_service ~service:get_item
+    ~headers:["Authorization", "Bearer " ^ token]
+    id ()
+```
+The headers of `Eliom.Client.Additional_headers`, on the contrary, are sent to all servers: do not put credentials there. If the other server answers with an HTTP redirection, the browser follows it, and can send some of the headers to the new address.
+
+If the status code is not a success (2xx), `call_service` fails with `Eliom.Request.Failed_request`. The other server must accept requests from the origin of the page, with their method and headers (CORS).
 
 ## Services
 
@@ -3572,7 +3619,7 @@ let () =
             (head (title (txt "Item")) [])
             (body [h1 [txt (Printf.sprintf "Item %d" id)]])))
 ```
-Links and forms to these services, and `Eliom.Client.change_page`, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. A link or a form to a service without handler raises an error.
+Links and forms to these services, and `Eliom.Client.change_page`, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. The result of a POST service has no URL of its own: going back to it displays the page of its path. A link or a form to a service without handler raises an error.
 
 To go to a fragment, use a typed link with `~fragment`. Eliom adds a `<base>` element with the URL of the first page, so a link written by hand such as `<a href="#bottom">` goes back to the first page.
 
@@ -4286,11 +4333,11 @@ a page can be in one of the following states:
 - `Generating`: page is currently being generated and not yet instated as the active page
 - `Active`: page is currently being displayed
 - `Cached`: page is in the browser history with its DOM stashed in the cache
-- `Dead`: page is in the browser history without its DOM being cached
+- `Dead`: page is in the browser history without its DOM being cached, or it will never be displayed (because the user has gone to another page, for example)
 ```ocaml
 val signal : unit -> t React.S.t
 ```
-retrieves a react signal for the status of the current page; note that the \`current page' is not necessarily the page currently being displayed, but rather the page in whose context the current code is executed.
+retrieves a react signal for the status of the current page; note that the \`current page' is not necessarily the page currently being displayed, but rather the page in whose context the current code is executed. A thread belongs to the page that has started it, `Lwt_js_events` loops included. The handlers of DOM events, the React events and signals of the server, and what the modules start at load time belong to no page: the current page is then the one displayed. See also [`outside_page`](./Eliom-Client.md#val-outside_page).
 
 ```ocaml
 module Events : sig ... end
@@ -4305,7 +4352,7 @@ val onactive :
   (unit -> unit) ->
   unit
 ```
-`onactive` is convenience function that attaches a handler to `Events.active`, which behaves exactly like `fun f -> React.E.map f Events.active`. If `now` is `true` (default) and the page is currently active the function is also invoked right away. This is useful to ensure that the function is invoked also on server-generated pages which are active right from the start and thus have no transition to the active state. If `once` is `true` (`false` by default) the action is executed only once. By `stop` one can supply an event that will deinstall the handler when triggered.
+`onactive f` calls `f` each time the page becomes active. As for the other functions of this module, an error in `f` is given to `Lwt.async_exception_hook`: the other handlers run, and the page changes. If `now` is `true` (default) and the page is currently active the function is also invoked right away. This is useful to ensure that the function is invoked also on the first page, which is active right from the start and thus has no transition to the active state. If `once` is `true` (`false` by default) the action is executed only once. By `stop` one can supply an event that will deinstall the handler when triggered.
 
 Typical use cases for this function are processes that need to run continually while a page is being viewed. Such processes (for example event listeners of `Dom_html.window` or `Dom_html.document`, or timers) are not tied to the page: a page change does not stop them. If you start them with `onactive`, stop them with [`oninactive`](./#val-oninactive), or use [`while_active`](./#val-while_active), which cancels them when the page becomes inactive if they are written as a cancelable Lwt thread (for example a `Lwt_js_events` loop or `Lwt_js.sleep`).
 
@@ -4315,9 +4362,13 @@ val oncached : ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
 ```ocaml
 val ondead : ?stop:unit React.E.t -> (unit -> unit) -> unit
 ```
+`ondead f` calls `f` when the page becomes `Dead`, or right away if it already is. So a thread of the page can free what it has created, even if the user has left the page in the meantime.
+
 ```ocaml
 val oninactive : ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
 ```
+`oninactive f` calls `f` each time the page stops being displayed, but not right away if the user has already left it: to free what a thread creates, use [`ondead`](./#val-ondead).
+
 ```ocaml
 val while_active : 
   ?now:bool ->
@@ -4448,7 +4499,7 @@ val exit_to :
   'b ->
   unit
 ```
-Stop current program and load a new page. Note that for string arguments, sole line feed or sole carriage return characters are substituted by the string `"\r\n"`. If `window_name` is specified (for example `"_blank"`), open in new window by calling Javascript function `window.open`. In that case, you can add `window_features` parameter (as in Javascript function `window.open`). Warning: opening in other window may not work on mobile apps if `window.open` is not implemented.
+Stop current program and load a new page. Note that for string arguments, sole line feed or sole carriage return characters are substituted by the string `"\r\n"`. It fails for PUT and DELETE services, and for raw POST data, as a browser can leave a page only with GET, or with POST from a form: see [`call_service`](./#val-call_service). If `window_name` is specified (for example `"_blank"`), open in new window by calling Javascript function `window.open`. In that case, you can add `window_features` parameter (as in Javascript function `window.open`). Warning: opening in other window may not work on mobile apps if `window.open` is not implemented.
 
 ```ocaml
 val window_open : 
@@ -4484,7 +4535,7 @@ val change_url :
   'get ->
   unit
 ```
-Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history.
+Changes the URL, without doing a request. It takes a GET (co-)service as parameter and its parameters. If the `replace` flag is set, the current page is not saved in the history. Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the user has left the page that calls it: a thread started by a page can still run once another page is displayed.
 
 ```ocaml
 val call_service : 
@@ -4498,6 +4549,7 @@ val call_service :
   ?keep_nl_params:[ `All | `None | `Persistent ] ->
   ?nl_params:Parameter.nl_params_set ->
   ?keep_get_na_params:bool ->
+  ?headers:(string * string) list ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?override_mime_type:string ->
@@ -4507,7 +4559,9 @@ val call_service :
 ```
 (low level) Call a server side service and return the content of the resulting HTTP frame as a string.
 
-It is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
+`~headers` are HTTP headers for this request only: `Additional_headers` are sent to all servers, and `~headers` replace the ones with the same name. They are not sent again if Eliom redirects the request to another origin, but the browser can send some of them again when it follows an HTTP redirection (3xx). Raises `Invalid_argument` if they contain the content type, which comes with [`Parameter.raw_post_data`](./Eliom-Parameter.md#type-raw_post_data).
+
+The result is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
 
 ### Misc
 
@@ -4560,6 +4614,16 @@ val onchangepage : (changepage_event -> unit Lwt.t) -> unit
 ```
 Run some code \*before\* the next page change, that is, before each call to a page-producing service handler. Just like onpreload, handlers registered with onchangepage only apply to the next page change.
 
+```ocaml
+val outside_page : (unit -> 'a) -> 'a
+```
+`outside_page f` runs `f`, and the threads that it starts, outside of any page: [`change_url`](./#val-change_url), [`push_history_dom`](./#val-push_history_dom), [`Page_status`](./Eliom-Client-Page_status.md) and the widgets that use them (popups and drawers of Ocsigen Toolkit, for example) then apply to the page displayed. Use it when a page starts a loop for the whole program, on a channel of the server for example:
+
+```ocaml
+  [%client
+    Eliom.Client.outside_page (fun () ->
+        Lwt.async (fun () -> Lwt_stream.iter_s notify ~%channel))]
+```
 ```ocaml
 module Page_status : sig ... end
 ```
@@ -4648,6 +4712,16 @@ type ('a, 'b) server_function_service =
 Low-level calls to services: building the request, sending it, and leaving the application for another page. Internal module.
 
 ```ocaml
+type request = [ 
+  | `Get of string * (string * Mod_parameters.param) list
+  | `Post of string * (string * Mod_parameters.param) list * Request.contents
+  | `Put of string * (string * Mod_parameters.param) list * Request.contents
+  | `Delete of string * (string * Mod_parameters.param) list * Request.contents
+ ]
+```
+The URI, the GET parameters and the body of a request, tagged with its HTTP method
+
+```ocaml
 val create_request_ : 
   ?absolute:bool ->
   ?absolute_path:bool ->
@@ -4663,21 +4737,22 @@ val create_request_ :
   ?keep_get_na_params:bool ->
   'a ->
   'b ->
-  [ `Get of string * (string * Mod_parameters.param) list
-  | `Post of
-    string
-    * (string * Mod_parameters.param) list
-    * (string * Mod_parameters.param) list
-  | `Put of
-    string
-    * (string * Mod_parameters.param) list
-    * (string * Mod_parameters.param) list
-  | `Delete of
-    string
-    * (string * Mod_parameters.param) list
-    * (string * Mod_parameters.param) list ]
+  request
 ```
-The URI and the parameters of a request to a service, tagged with its HTTP method. For a ``Get`, the parameters are the GET ones; otherwise they are the GET and the POST ones.
+```ocaml
+val send_request : 
+  ?with_credentials:bool ->
+  ?expecting_process_page:bool ->
+  ?cookies_info:(bool * string list) ->
+  ?headers:(string * string) list ->
+  ?progress:(int -> int -> unit) ->
+  ?upload_progress:(int -> int -> unit) ->
+  ?override_mime_type:string ->
+  request ->
+  'a Request.result ->
+  (string * 'a option) Lwt.t
+```
+Sends a request. See [`Request.send`](./Eliom-Request.md#val-send).
 
 ```ocaml
 val raw_call_service : 
@@ -4693,6 +4768,7 @@ val raw_call_service :
   ?keep_nl_params:[ `All | `None | `Persistent ] ->
   ?nl_params:Parameter.nl_params_set ->
   ?keep_get_na_params:bool ->
+  ?headers:(string * string) list ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?override_mime_type:string ->
@@ -4716,6 +4792,7 @@ val call_service :
   ?keep_nl_params:[ `All | `None | `Persistent ] ->
   ?nl_params:Parameter.nl_params_set ->
   ?keep_get_na_params:bool ->
+  ?headers:(string * string) list ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?override_mime_type:string ->
@@ -4940,7 +5017,7 @@ val load_mutex : Lwt_mutex.t
 ```ocaml
 val with_load_mutex : ((unit -> unit) -> 'a Lwt.t) -> 'a Lwt.t
 ```
-`with_load_mutex f` takes `load_mutex` and runs `f unlock`. `f` calls `unlock` once the page is in place, before running the load callbacks. If `f` fails before that, the mutex is released anyway.
+`with_load_mutex f` takes `load_mutex` and runs `f unlock`. `f` calls `unlock` once the page is in place, before running the load callbacks. Otherwise, the mutex is released at the end of `f`.
 
 ```ocaml
 val in_onload : unit -> bool
@@ -5000,8 +5077,8 @@ val raw_form_handler :
   [< `Form_get | `Form_post ] ->
   (bool * string list) option ->
   string option ->
-  'a Js_of_ocaml__Js.t ->
-  ('a Js_of_ocaml__Js.t -> bool Lwt.t) ->
+  (Js_of_ocaml.Dom_html.event as 'a) Js_of_ocaml.Js.t ->
+  ('a Js_of_ocaml.Js.t -> bool Lwt.t) ->
   bool
 ```
 ```ocaml
@@ -5304,6 +5381,11 @@ val session_id : int
 A random number identifying the current session of the browser tab.
 
 ```ocaml
+val next_state_id : unit -> state_id
+```
+A new state id in the current session
+
+```ocaml
 val history_state : 
   state_id ->
   string ->
@@ -5332,15 +5414,32 @@ module Page_status : sig ... end
 See [`Client.Page_status`](./Eliom-Client-Page_status.md).
 
 ```ocaml
+type visit
+```
+The generation of a page for an entry that the browser's history already contains: after a popstate event, or to replace a page. A redirection continues the same visit.
+
+```ocaml
+val visit_entry : state_id -> visit
+```
+To call when the browser goes to another entry (popstate event), with the state id of its page
+
+```ocaml
+val is_current : visit -> bool
+```
+`false` if the browser went to another entry since then, or if a later page is displayed in this entry: the page must not be displayed.
+
+```ocaml
 type page = {
   page_unique_id : int;
-  mutable page_id : state_id;
+  page_id : state_id;
   mutable url : string;
   page_status : Page_status.t React.S.t;
   mutable previous_page : int option;
   set_page_status : ?step:React.step -> Page_status.t -> unit;
   mutable dom : Js_of_ocaml.Dom_html.bodyElement Js_of_ocaml.Js.t option; (* The DOM of the page, when it is cached *)
   mutable reload_function : (unit -> unit -> Service.result Lwt.t) option;
+  mutable visit : visit option; (* While the page is being generated *)
+  mutable handlers : unit React.E.t list; (* The handlers given to Page_status, until the page is dead *)
 }
 ```
 ```ocaml
@@ -5349,30 +5448,63 @@ val active_page : page ref
 The page being displayed.
 
 ```ocaml
-val set_active_page : page -> unit
+val set_active_page : ?before_active:(unit -> unit) -> page -> unit
 ```
-Makes a page the active one, and retires the previous one.
+Makes a page the active one, and retires the previous one. `before_active` runs in between: after the handlers of the previous page for its end of activity, and before the ones of the new page. If it displays another page, the first one does not become active.
 
 ```ocaml
 val get_this_page : unit -> page
 ```
-The page the running code is generating, or the active page outside of a page generation.
+The page in whose context the code runs: the one it is generating, or that has started its thread. The active page if there is none.
 
 ```ocaml
 val with_new_page : 
-  ?state_id:state_id ->
   ?old_page:page ->
+  ?visit:visit ->
   replace:bool ->
   unit ->
-  (unit -> 'a) ->
-  'a
+  (unit -> 'a Lwt.t) ->
+  'a Lwt.t
 ```
-`with_new_page ~replace () f` runs `f` in the context of a new page, which `get_this_page` returns. With `~replace:true`, the new page takes the state id of the active page.
+`with_new_page ~replace () f` runs `f` in the context of a new page, which `get_this_page` returns. If `f` does not display it, the page is then `Dead`. `visit` is for a page generated after a popstate event, or for another try of the same replacement. With `~replace:true`, it is `visit_to_replace ()` by default.
 
 ```ocaml
-val advance_page : unit -> unit
+val visit_to_replace : unit -> visit
 ```
-Makes the page being generated the active one, and adds it to the history if it is not already there.
+The visit of a page that replaces the current one
+
+```ocaml
+val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
+```
+Runs a function that displays `get_this_page ()`, unless its visit is not the current one anymore.
+
+```ocaml
+val is_superseded : page -> bool
+```
+```ocaml
+val is_left : page -> bool
+```
+Whether the page is neither displayed nor being generated: the user has gone to another page.
+
+```ocaml
+val set_entry : replace:bool -> unit
+```
+To call when `get_this_page ()` gets a new entry in the browser's history, or replaces the current one
+
+```ocaml
+val with_page : page -> (unit -> 'a) -> 'a
+```
+Runs a function, and the threads that it starts, in the context of a page.
+
+```ocaml
+val outside_page : (unit -> 'a) -> 'a
+```
+Runs a function, and the threads that it starts, outside of any page: each time, they apply to the page then active.
+
+```ocaml
+val advance_page : ?before_active:(unit -> unit) -> unit -> unit
+```
+Makes the page being generated the active one, and adds it to the history, or replaces the page with the same state index. See `set_active_page` for `before_active`.
 
 ### History
 
@@ -111478,6 +111610,11 @@ val decoded_path_of_url_string : string -> string list
 ```
 The path of an absolute or relative URL, without leading `""`. Its segments are decoded as on the server: the value of a segment can contain a slash.
 
+```ocaml
+val decode_segment : string -> string
+```
+Decodes a segment of a path, or a fragment: `+` is not a space there.
+
 
 ---
 
@@ -114083,9 +114220,11 @@ val ocaml :
 `ocaml s` tells that the service is expecting some caml (client side) program to send some value of type 'a, marshaled. As usual `s` is the name of the parameter.
 
 ```ocaml
-type raw_post_data = unit
+type raw_post_data = (string * string) option
 ```
 When the content type is neither URLencoded form data nor multipart data, it is possible to get it as a stream of strings. The first element of the pair is the content-type. This kind of parameter cannot be combined with others. It is not possible to create a form towards a service taking such a parameter.
+
+On the client, it is an optional pair of strings: the content type and the content, for example `Some ("application/json", json)`. The bytes of the content are sent unchanged. If the content type is empty, it is not sent. With `None`, the request has no body. If the service has a client-side handler, only `Client.change_page` calls it.
 
 ```ocaml
 val raw_post_data : 
@@ -114140,6 +114279,11 @@ Given a parameter type, get the two functions that converts from and to strings.
 - unit
 - string
 - bool
+```ocaml
+val raw_post_data_opt : ('a, _, _) params_type -> 'a -> raw_post_data option
+```
+The value of a parameter of type [`raw_post_data`](./#val-raw_post_data), `None` for the other types.
+
 ```ocaml
 val user_type : 
   of_string:(string -> 'a) ->
@@ -114258,7 +114402,7 @@ val to_from_of_atom : 'a atom -> 'a to_and_of
 type 'a filter = ('a -> unit) option
 ```
 ```ocaml
-type raw = unit
+type raw = (string * string) option
 ```
 ```ocaml
 type 'a ocaml = string
@@ -114921,6 +115065,8 @@ val ocaml :
 type raw_post_data
 ```
 When the content type is neither URLencoded form data nor multipart data, it is possible to get it as a stream of strings. The first element of the pair is the content-type. This kind of parameter cannot be combined with others. It is not possible to create a form towards a service taking such a parameter.
+
+On the client, it is an optional pair of strings: the content type and the content, for example `Some ("application/json", json)`. The bytes of the content are sent unchanged. If the content type is empty, it is not sent. With `None`, the request has no body. If the service has a client-side handler, only `Client.change_page` calls it.
 
 ```ocaml
 val raw_post_data : 
@@ -116421,20 +116567,6 @@ val redirect_post :
   unit
 ```
 ```ocaml
-val redirect_put : 
-  ?window_name:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  unit
-```
-```ocaml
-val redirect_delete : 
-  ?window_name:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  unit
-```
-```ocaml
 type 'a result
 ```
 ```ocaml
@@ -116457,12 +116589,21 @@ val unlock : unit -> unit
 module Additional_headers : sig ... end
 ```
 ```ocaml
+type contents = [ 
+  | `Form of (string * Mod_parameters.param) list
+  | `Raw of Parameter.raw_post_data
+ ]
+```
+The body of a request
+
+```ocaml
 val send : 
   ?with_credentials:bool ->
   ?expecting_process_page:bool ->
   ?cookies_info:(bool * string list) ->
   ?get_args:(string * string) list ->
-  ?post_args:(string * Mod_parameters.param) list ->
+  ?contents:contents ->
+  ?headers:(string * string) list ->
   ?override_method:
     [ `GET | `POST | `HEAD | `PUT | `DELETE | `OPTIONS | `PATCH ] ->
   ?progress:(int -> int -> unit) ->
@@ -116472,6 +116613,8 @@ val send :
   'a result ->
   (string * 'a option) Lwt.t
 ```
+`~headers` replace the [`Additional_headers`](./Eliom-Request-Additional_headers.md) with the same name; they cannot contain the content type. If the Eliom server redirects the request to another origin, they are not sent there. The browser alone handles the ordinary HTTP redirections (3xx).
+
 ```ocaml
 val send_get_form : 
   ?with_credentials:bool ->
@@ -116509,6 +116652,26 @@ val send_post_form :
 `send_post_form form url result` is like [`send_get_form`](./#val-send_get_form) but sends the fields of `form` in the body of a POST request, before `~post_args`. `~get_args` go in the query string.
 
 ```ocaml
+val submitter : 
+  Js_of_ocaml.Dom_html.event Js_of_ocaml.Js.t ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t option
+```
+The button that submitted a form, if any, from the submit event.
+
+```ocaml
+val submitter_args : 
+  (Js_of_ocaml.Js.js_string Js_of_ocaml.Js.t -> 'a) ->
+  Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t option ->
+  (string * 'a) list
+```
+The parameters that a button adds to the form it submits. See [`send_get_form`](./#val-send_get_form).
+
+```ocaml
+val forget_image_button_click : unit -> unit
+```
+Forgets the point of the last click on an image button, once the form is submitted. [`send_get_form`](./#val-send_get_form) and [`send_post_form`](./#val-send_post_form) do it.
+
+```ocaml
 val http_get : 
   ?with_credentials:bool ->
   ?expecting_process_page:bool ->
@@ -116520,50 +116683,6 @@ val http_get :
   (string * string) list ->
   'a result ->
   (string * 'a option) Lwt.t
-```
-```ocaml
-val http_post : 
-  ?with_credentials:bool ->
-  ?expecting_process_page:bool ->
-  ?cookies_info:(bool * string list) ->
-  ?progress:(int -> int -> unit) ->
-  ?upload_progress:(int -> int -> unit) ->
-  ?override_mime_type:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  'a result ->
-  (string * 'a option) Lwt.t
-```
-```ocaml
-val http_put : 
-  ?with_credentials:bool ->
-  ?expecting_process_page:bool ->
-  ?cookies_info:(bool * string list) ->
-  ?progress:(int -> int -> unit) ->
-  ?upload_progress:(int -> int -> unit) ->
-  ?override_mime_type:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  'a result ->
-  (string * 'a option) Lwt.t
-```
-```ocaml
-val http_delete : 
-  ?with_credentials:bool ->
-  ?expecting_process_page:bool ->
-  ?cookies_info:(bool * string list) ->
-  ?progress:(int -> int -> unit) ->
-  ?upload_progress:(int -> int -> unit) ->
-  ?override_mime_type:string ->
-  string ->
-  (string * Mod_parameters.param) list ->
-  'a result ->
-  (string * 'a option) Lwt.t
-```
-```ocaml
-val get_cookie_info_for_uri_js : 
-  Js_of_ocaml.Js.js_string Js_of_ocaml.Js.t ->
-  bool * string list
 ```
 ```ocaml
 val max_redirection_level : int
@@ -121682,7 +121801,7 @@ val start :
       Service.t ->
   unit Lwt.t
 ```
-`start ~default` displays the first page of the program: the one of the service whose URL is the URL of the page, or the one of `default`, with its URL, if there is no such service. Call it once, after the registration of the services (`default` included). The handler is called once the document is parsed, after the functions that the program gave to [`Client.onload`](./Eliom-Client.md#val-onload).
+`start ~default` displays the first page of the program: the one of the service whose URL is the URL of the page, or the one of `default`, with its URL, if there is no such service. The page of `default` is also displayed when the user goes back to such a URL. Call it once, after the registration of the services (`default` included). The handler is called once the document is parsed, after the functions that the program gave to [`Client.onload`](./Eliom-Client.md#val-onload).
 
 The promise is resolved once the page is displayed. It fails if the handler fails.
 
@@ -224886,6 +225005,8 @@ type raw_post_data =
 ```
 When the content type is neither URLencoded form data nor multipart data, it is possible to get it as a stream of strings. The first element of the pair is the content-type. This kind of parameter cannot be combined with others. It is not possible to create a form towards a service taking such a parameter.
 
+On the client, it is an optional pair of strings: the content type and the content, for example `Some ("application/json", json)`. The bytes of the content are sent unchanged. If the content type is empty, it is not sent. With `None`, the request has no body. If the service has a client-side handler, only `Client.change_page` calls it.
+
 ```ocaml
 val raw_post_data : 
   (raw_post_data, [ `WithoutSuffix ], no_param_name) params_type
@@ -225753,6 +225874,8 @@ val ocaml :
 type raw_post_data
 ```
 When the content type is neither URLencoded form data nor multipart data, it is possible to get it as a stream of strings. The first element of the pair is the content-type. This kind of parameter cannot be combined with others. It is not possible to create a form towards a service taking such a parameter.
+
+On the client, it is an optional pair of strings: the content type and the content, for example `Some ("application/json", json)`. The bytes of the content are sent unchanged. If the content type is empty, it is not sent. With `None`, the request has no body. If the service has a client-side handler, only `Client.change_page` calls it.
 
 ```ocaml
 val raw_post_data : 

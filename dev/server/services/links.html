@@ -775,7 +775,7 @@ let () = Eliom.Registration.Html.register ~service:upload
            (head (title (txt &quot;form&quot;)) [])
            (body [f])))
 
-</code></pre><h3 id="raw-post-data-(advanced-use)">Raw POST data (advanced use)</h3><p>By specifying <code>~meth:(Eliom.Service.Post (g, Eliom.Parameter.raw_post_data))</code>, it is possible to create a service that takes as parameter any POST data, as a stream. The only restriction is that it does not work if the content-type corresponds to URL encoded form data or multipart data (because in these cases, there are POST parameters, which are decoded by Eliom to find the service).</p><p>See the API reference for more information.</p></div>
+</code></pre><h3 id="raw-post-data-(advanced-use)">Raw POST data (advanced use)</h3><p>By specifying <code>~meth:(Eliom.Service.Post (g, Eliom.Parameter.raw_post_data))</code>, it is possible to create a service that takes as parameter any POST data, as a stream. The only restriction is that it does not work if the content-type corresponds to URL encoded form data or multipart data (because in these cases, there are POST parameters, which are decoded by Eliom to find the service).</p><p>A client program calls such a service with <code>Eliom.Client.call_service ~service g (Some (content_type, content))</code>, where the content type and the content are strings, or with <code>None</code> to send no body. The service must have a path: the name of a service without path would be in the body.</p><p>See the API reference for more information.</p></div>
       </article>
     </div>
   </div>

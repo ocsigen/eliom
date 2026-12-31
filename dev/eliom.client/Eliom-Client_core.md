@@ -90,7 +90,7 @@ val load_mutex : Lwt_mutex.t
 ```ocaml
 val with_load_mutex : ((unit -> unit) -> 'a Lwt.t) -> 'a Lwt.t
 ```
-`with_load_mutex f` takes `load_mutex` and runs `f unlock`. `f` calls `unlock` once the page is in place, before running the load callbacks. If `f` fails before that, the mutex is released anyway.
+`with_load_mutex f` takes `load_mutex` and runs `f unlock`. `f` calls `unlock` once the page is in place, before running the load callbacks. Otherwise, the mutex is released at the end of `f`.
 
 ```ocaml
 val in_onload : unit -> bool
@@ -150,8 +150,8 @@ val raw_form_handler :
   [< `Form_get | `Form_post ] ->
   (bool * string list) option ->
   string option ->
-  'a Js_of_ocaml__Js.t ->
-  ('a Js_of_ocaml__Js.t -> bool Lwt.t) ->
+  (Js_of_ocaml.Dom_html.event as 'a) Js_of_ocaml.Js.t ->
+  ('a Js_of_ocaml.Js.t -> bool Lwt.t) ->
   bool
 ```
 ```ocaml

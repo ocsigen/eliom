@@ -281,9 +281,11 @@ val ocaml :
 `ocaml s` tells that the service is expecting some caml (client side) program to send some value of type 'a, marshaled. As usual `s` is the name of the parameter.
 
 ```ocaml
-type raw_post_data = unit
+type raw_post_data = (string * string) option
 ```
 When the content type is neither URLencoded form data nor multipart data, it is possible to get it as a stream of strings. The first element of the pair is the content-type. This kind of parameter cannot be combined with others. It is not possible to create a form towards a service taking such a parameter.
+
+On the client, it is an optional pair of strings: the content type and the content, for example `Some ("application/json", json)`. The bytes of the content are sent unchanged. If the content type is empty, it is not sent. With `None`, the request has no body. If the service has a client-side handler, only `Client.change_page` calls it.
 
 ```ocaml
 val raw_post_data : 
@@ -338,6 +340,11 @@ Given a parameter type, get the two functions that converts from and to strings.
 - unit
 - string
 - bool
+```ocaml
+val raw_post_data_opt : ('a, _, _) params_type -> 'a -> raw_post_data option
+```
+The value of a parameter of type [`raw_post_data`](./#val-raw_post_data), `None` for the other types.
+
 ```ocaml
 val user_type : 
   of_string:(string -> 'a) ->

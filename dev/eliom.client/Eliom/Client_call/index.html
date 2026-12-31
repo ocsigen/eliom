@@ -283,7 +283,7 @@
 <p>This page has no equivalent in the <a href="../../../eliom.server/Eliom/index.html">Server API</a>.</p>
 </div>
 <header class="odoc-preamble"><h1>Module <code><span>Eliom.Client_call</span></code></h1><p>Low-level calls to services: building the request, sending it, and leaving the application for another page. Internal module.</p></header>
-        <div class="odoc-content"><div class="odoc-spec"><div class="spec value anchored" id="val-create_request_"><code><span><span class="keyword">val</span> create_request_ : 
+        <div class="odoc-content"><div class="odoc-spec"><div class="spec type anchored" id="type-request"><code><span><span class="keyword">type</span> request</span><span> = </span><span>[ </span></code><ol><li id="type-request.Get" class="def variant constructor anchored"><code><span>| </span><span>`Get <span class="keyword">of</span> string * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span></span></code></li><li id="type-request.Post" class="def variant constructor anchored"><code><span>| </span><span>`Post <span class="keyword">of</span> string * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span> * <a href="../Request/index.html#type-contents">Request.contents</a></span></code></li><li id="type-request.Put" class="def variant constructor anchored"><code><span>| </span><span>`Put <span class="keyword">of</span> string * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span> * <a href="../Request/index.html#type-contents">Request.contents</a></span></code></li><li id="type-request.Delete" class="def variant constructor anchored"><code><span>| </span><span>`Delete <span class="keyword">of</span> string * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span> * <a href="../Request/index.html#type-contents">Request.contents</a></span></code></li></ol><code><span> ]</span></code></div><div class="spec-doc"><p>The URI, the GET parameters and the body of a request, tagged with its HTTP method</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-create_request_"><code><span><span class="keyword">val</span> create_request_ : 
   <span><span class="optlabel">?absolute</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?absolute_path</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
@@ -298,19 +298,17 @@
   <span><span class="optlabel">?keep_get_na_params</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="type-var">'a</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="type-var">'b</span> <span class="arrow">&#45;&gt;</span></span>
-  <span>[ <span>`Get of string * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span></span>
-  <span><span>| `Post</span> of
-    string
-    * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span>
-    * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span></span>
-  <span><span>| `Put</span> of
-    string
-    * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span>
-    * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span></span>
-  <span><span>| `Delete</span> of
-    string
-    * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span>
-    * <span><span>(string * <a href="../Mod_parameters/index.html#type-param">Mod_parameters.param</a>)</span> list</span></span> ]</span></span></code></div><div class="spec-doc"><p>The URI and the parameters of a request to a service, tagged with its HTTP method. For a <code>`Get</code>, the parameters are the GET ones; otherwise they are the GET and the POST ones.</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-raw_call_service"><code><span><span class="keyword">val</span> raw_call_service : 
+  <a href="#type-request">request</a></span></code></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-send_request"><code><span><span class="keyword">val</span> send_request : 
+  <span><span class="optlabel">?with_credentials</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?expecting_process_page</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?cookies_info</span>:<span>(bool * <span>string list</span>)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?headers</span>:<span><span>(string * string)</span> list</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?upload_progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?override_mime_type</span>:string <span class="arrow">&#45;&gt;</span></span>
+  <span><a href="#type-request">request</a> <span class="arrow">&#45;&gt;</span></span>
+  <span><span><span class="type-var">'a</span> <a href="../Request/index.html#type-result">Request.result</a></span> <span class="arrow">&#45;&gt;</span></span>
+  <span><span>(string * <span><span class="type-var">'a</span> option</span>)</span> <a href="../../../../../lwt/dev/lwt/Lwt/index.html#type-t">Lwt.t</a></span></span></code></div><div class="spec-doc"><p>Sends a request. See <a href="../Request/index.html#val-send"><code>Request.send</code></a>.</p></div></div><div class="odoc-spec"><div class="spec value anchored" id="val-raw_call_service"><code><span><span class="keyword">val</span> raw_call_service : 
   <span><span class="optlabel">?absolute</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?absolute_path</span>:bool <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?https</span>:bool <span class="arrow">&#45;&gt;</span></span>
@@ -323,6 +321,7 @@
   <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?nl_params</span>:<a href="../Parameter/index.html#type-nl_params_set">Parameter.nl_params_set</a> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?keep_get_na_params</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?headers</span>:<span><span>(string * string)</span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?upload_progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?override_mime_type</span>:string <span class="arrow">&#45;&gt;</span></span>
@@ -341,6 +340,7 @@
   <span><span class="optlabel">?keep_nl_params</span>:<span>[ `All <span>| `None</span> <span>| `Persistent</span> ]</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?nl_params</span>:<a href="../Parameter/index.html#type-nl_params_set">Parameter.nl_params_set</a> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?keep_get_na_params</span>:bool <span class="arrow">&#45;&gt;</span></span>
+  <span><span class="optlabel">?headers</span>:<span><span>(string * string)</span> list</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?upload_progress</span>:<span>(<span>int <span class="arrow">&#45;&gt;</span></span> <span>int <span class="arrow">&#45;&gt;</span></span> unit)</span> <span class="arrow">&#45;&gt;</span></span>
   <span><span class="optlabel">?override_mime_type</span>:string <span class="arrow">&#45;&gt;</span></span>

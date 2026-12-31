@@ -83,7 +83,7 @@ val to_from_of_atom : 'a atom -> 'a to_and_of
 type 'a filter = ('a -> unit) option
 ```
 ```ocaml
-type raw = unit
+type raw = (string * string) option
 ```
 ```ocaml
 type 'a ocaml = string

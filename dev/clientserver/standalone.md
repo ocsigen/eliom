@@ -26,7 +26,52 @@ Two JavaScript variables, defined before loading the program, are optional:
 
 - `__eliom_path` is the directory of the application on the Web server, if it is not the root;
 - `__eliom_app_name` is the name of the application.
-Features that need an Eliom server are not available: server functions, notifications, sessions, etc. To call other servers, define their services with [`Eliom.Service.extern`](./../eliom.server/Eliom-Service.md#val-extern).
+Features that need an Eliom server are not available: server functions, notifications, sessions, etc. But the program can [call other servers](./#web_apis).
+
+## Calling a Web API
+
+Define the services of the other server with [`Eliom.Service.extern`](./../eliom.server/Eliom-Service.md#val-extern), and call them with [`Eliom.Client.call_service`](../eliom.client/Eliom/Client/index.html#val-call_service), which returns the content of the response:
+
+```ocaml
+let get_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:(Eliom.Service.Get (Eliom.Parameter.int "id"))
+    ()
+
+let item id = Eliom.Client.call_service ~service:get_item id ()
+```
+To send JSON, or any other content, use the parameter type `Eliom.Parameter.raw_post_data`. Its value is the content type and the content, or `None` to send no body. The PUT and DELETE services always have a parameter of this type:
+
+```ocaml
+let create_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:Eliom.(Service.Post (Parameter.unit, Parameter.raw_post_data))
+    ()
+
+let create json =
+  Eliom.Client.call_service ~service:create_item ()
+    (Some ("application/json", json))
+
+let delete_item =
+  Eliom.Service.extern ~prefix:"https://api.example.org" ~path:["items"]
+    ~meth:(Eliom.Service.Delete (Eliom.Parameter.int "id"))
+    ()
+
+let delete id = Eliom.Client.call_service ~service:delete_item id None
+```
+If the id is in the path (`/items/12`), use `~path:["items"; ""]` and a suffix: `Eliom.Parameter.(suffix (int "id"))`.
+
+The parameter `~headers` adds HTTP headers to one request, for example to authenticate:
+
+```ocaml
+let item token id =
+  Eliom.Client.call_service ~service:get_item
+    ~headers:["Authorization", "Bearer " ^ token]
+    id ()
+```
+The headers of `Eliom.Client.Additional_headers`, on the contrary, are sent to all servers: do not put credentials there. If the other server answers with an HTTP redirection, the browser follows it, and can send some of the headers to the new address.
+
+If the status code is not a success (2xx), `call_service` fails with `Eliom.Request.Failed_request`. The other server must accept requests from the origin of the page, with their method and headers (CORS).
 
 ## Services
 
@@ -47,7 +92,7 @@ let () =
             (head (title (txt "Item")) [])
             (body [h1 [txt (Printf.sprintf "Item %d" id)]])))
 ```
-Links and forms to these services, and `Eliom.Client.change_page`, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. A link or a form to a service without handler raises an error.
+Links and forms to these services, and `Eliom.Client.change_page`, call the handler and display its result, without leaving the program. The URL in the address bar changes, and the back button works. The result of a POST service has no URL of its own: going back to it displays the page of its path. A link or a form to a service without handler raises an error.
 
 To go to a fragment, use a typed link with `~fragment`. Eliom adds a `<base>` element with the URL of the first page, so a link written by hand such as `<a href="#bottom">` goes back to the first page.
 

@@ -38,6 +38,11 @@ val session_id : int
 A random number identifying the current session of the browser tab.
 
 ```ocaml
+val next_state_id : unit -> state_id
+```
+A new state id in the current session
+
+```ocaml
 val history_state : 
   state_id ->
   string ->
@@ -66,15 +71,32 @@ module Page_status : sig ... end
 See [`Client.Page_status`](./Eliom-Client-Page_status.md).
 
 ```ocaml
+type visit
+```
+The generation of a page for an entry that the browser's history already contains: after a popstate event, or to replace a page. A redirection continues the same visit.
+
+```ocaml
+val visit_entry : state_id -> visit
+```
+To call when the browser goes to another entry (popstate event), with the state id of its page
+
+```ocaml
+val is_current : visit -> bool
+```
+`false` if the browser went to another entry since then, or if a later page is displayed in this entry: the page must not be displayed.
+
+```ocaml
 type page = {
   page_unique_id : int;
-  mutable page_id : state_id;
+  page_id : state_id;
   mutable url : string;
   page_status : Page_status.t React.S.t;
   mutable previous_page : int option;
   set_page_status : ?step:React.step -> Page_status.t -> unit;
   mutable dom : Js_of_ocaml.Dom_html.bodyElement Js_of_ocaml.Js.t option; (* The DOM of the page, when it is cached *)
   mutable reload_function : (unit -> unit -> Service.result Lwt.t) option;
+  mutable visit : visit option; (* While the page is being generated *)
+  mutable handlers : unit React.E.t list; (* The handlers given to Page_status, until the page is dead *)
 }
 ```
 ```ocaml
@@ -83,30 +105,63 @@ val active_page : page ref
 The page being displayed.
 
 ```ocaml
-val set_active_page : page -> unit
+val set_active_page : ?before_active:(unit -> unit) -> page -> unit
 ```
-Makes a page the active one, and retires the previous one.
+Makes a page the active one, and retires the previous one. `before_active` runs in between: after the handlers of the previous page for its end of activity, and before the ones of the new page. If it displays another page, the first one does not become active.
 
 ```ocaml
 val get_this_page : unit -> page
 ```
-The page the running code is generating, or the active page outside of a page generation.
+The page in whose context the code runs: the one it is generating, or that has started its thread. The active page if there is none.
 
 ```ocaml
 val with_new_page : 
-  ?state_id:state_id ->
   ?old_page:page ->
+  ?visit:visit ->
   replace:bool ->
   unit ->
-  (unit -> 'a) ->
-  'a
+  (unit -> 'a Lwt.t) ->
+  'a Lwt.t
 ```
-`with_new_page ~replace () f` runs `f` in the context of a new page, which `get_this_page` returns. With `~replace:true`, the new page takes the state id of the active page.
+`with_new_page ~replace () f` runs `f` in the context of a new page, which `get_this_page` returns. If `f` does not display it, the page is then `Dead`. `visit` is for a page generated after a popstate event, or for another try of the same replacement. With `~replace:true`, it is `visit_to_replace ()` by default.
 
 ```ocaml
-val advance_page : unit -> unit
+val visit_to_replace : unit -> visit
 ```
-Makes the page being generated the active one, and adds it to the history if it is not already there.
+The visit of a page that replaces the current one
+
+```ocaml
+val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
+```
+Runs a function that displays `get_this_page ()`, unless its visit is not the current one anymore.
+
+```ocaml
+val is_superseded : page -> bool
+```
+```ocaml
+val is_left : page -> bool
+```
+Whether the page is neither displayed nor being generated: the user has gone to another page.
+
+```ocaml
+val set_entry : replace:bool -> unit
+```
+To call when `get_this_page ()` gets a new entry in the browser's history, or replaces the current one
+
+```ocaml
+val with_page : page -> (unit -> 'a) -> 'a
+```
+Runs a function, and the threads that it starts, in the context of a page.
+
+```ocaml
+val outside_page : (unit -> 'a) -> 'a
+```
+Runs a function, and the threads that it starts, outside of any page: each time, they apply to the page then active.
+
+```ocaml
+val advance_page : ?before_active:(unit -> unit) -> unit -> unit
+```
+Makes the page being generated the active one, and adds it to the history, or replaces the page with the same state index. See `set_active_page` for `before_active`.
 
 ### History
 
