@@ -93,13 +93,33 @@ let onbeforeunload, run_onbeforeunload, flush_onbeforeunload =
   in
   add, (fun () -> run (get ())), flush
 
-let run_onunload_wrapper set_content cancel =
+(* Asks the user whether to leave the page. If they accept, the onbeforeunload
+   handlers are returned, and not registered anymore. *)
+let ask_to_leave () =
   match run_onbeforeunload () with
-  | Some s when not (confirm "%s" s) -> cancel ()
-  | _ ->
-      ignore (flush_onbeforeunload ());
+  | Some s when not (confirm "%s" s) -> None
+  | _ -> Some (flush_onbeforeunload ())
+
+let run_onunload_wrapper set_content cancel =
+  match ask_to_leave () with
+  | None -> cancel ()
+  | Some _ ->
       run_callbacks (flush_onunload ());
       set_content ()
+
+(* Runs [before], then [f], unless the user refuses to leave the page. If
+   [before] fails, the page remains, with its onbeforeunload handlers. *)
+let when_leaving ~before f =
+  match ask_to_leave () with
+  | None -> Lwt.return_unit
+  | Some handlers ->
+      let* () =
+        Lwt.catch before (fun exn ->
+            List.iter onbeforeunload handlers;
+            Lwt.reraise exn
+        )
+      in
+      f ()
 
 let lwt_onload () =
   let t, u = Lwt.wait () in
@@ -897,6 +917,7 @@ let change_url
     )
   else (
     Logs.debug ~src:section_page (fun fmt -> fmt "Change url");
+    if not replace then keep_entry (get_this_page ());
     ( match Service.xhr_with_cookies service with
     | Service.No_xhr when Client_core.changes_protocol https -> ()
     | Service.Xhr_template t when Some t = Request_info.get_request_template ()
@@ -962,7 +983,7 @@ let replace_page ~do_insert_base new_page =
   Config.debug_time_end "replace_page"
 
 (* Function to be called for client side services: *)
-let set_content_local ?offset ?fragment new_page =
+let set_content_local ~replace ~uri new_page =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content local");
   Client_core.with_load_mutex (fun unlock ->
       unless_superseded @@ fun () ->
@@ -971,6 +992,7 @@ let set_content_local ?offset ?fragment new_page =
         Client_core.broadcast_load_end ();
         Config.debug_time_end "set_content_local"
       and really_set () =
+        change_url_string ~replace uri;
         (* Inline CSS in the header to avoid the "flashing effect".
          Otherwise, the browser start to display the page before
          loading the CSS. *)
@@ -992,7 +1014,7 @@ let set_content_local ?offset ?fragment new_page =
            position: scroll after them. *)
         advance_page
           ~before_active:(fun () ->
-            scroll_to_fragment ~new_page:true ?offset fragment
+            scroll_to_fragment ~new_page:true (snd (Url.split_fragment uri))
           )
           ();
         run_callbacks load_callbacks;
@@ -1015,28 +1037,29 @@ let set_content_local ?offset ?fragment new_page =
         )
   )
 
-(* Run the onchangepage handlers before leaving the current page for a new
-   page at [target_uri] *)
-let run_onchangepage_for_new_page target_uri =
+(* Run the onchangepage handlers before leaving the current page for
+   [target_uri]: a new page, or the page [target] of the history *)
+let run_onchangepage ?target target_uri =
   outside_page @@ fun () ->
   run_lwt_callbacks
-    { in_cache = is_in_cache !active_page.page_id
+    { in_cache = is_in_cache (Option.value target ~default:!active_page.page_id)
     ; origin_uri = get_current_uri ()
     ; target_uri
     ; origin_id = !active_page.page_id.state_index
-    ; target_id = None
+    ; target_id = Option.map (fun {state_index; _} -> state_index) target
     }
     (flush_onchangepage ())
 
 (* Function to be called for server side services: *)
-let set_content ~replace ~uri ?offset ?fragment content =
+let set_content ~replace ?target ~uri ?offset ?fragment content =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content");
   unless_superseded @@ fun () ->
   match content with
   | None -> Lwt.return_unit
   | Some content ->
-      (* Too early if the user then refuses to leave the page (onbeforeunload) *)
-      let* () = run_onchangepage_for_new_page uri in
+      (* The onchangepage handlers cannot run in [really_set]: they can need the
+         mutex, for a server function *)
+      when_leaving ~before:(fun () -> run_onchangepage ?target uri) @@ fun () ->
       Client_core.with_load_mutex (fun unlock ->
           unless_superseded @@ fun () ->
           let really_set () =
@@ -1215,9 +1238,7 @@ let rec handle_result ~replace ~uri result =
   unless_superseded ~drop @@ fun () ->
   match result with
   | Service.No_contents -> Lwt.return_unit
-  | Dom d ->
-      change_url_string ~replace uri;
-      set_content_local ?fragment:(snd (Url.split_fragment uri)) d
+  | Dom d -> set_content_local ~replace ~uri d
   | Redirect service -> change_page ~replace ~service () ()
   | Reload_action {hidden; https} -> (
     match hidden, https with
@@ -1345,7 +1366,7 @@ and change_page :
             @@ fun () ->
             (* The user can go elsewhere during the onchangepage functions *)
             let visit = new_visit ~replace in
-            let* () = run_onchangepage_for_new_page uri in
+            let* () = run_onchangepage uri in
             with_new_page ~visit ~replace () @@ fun () ->
             (* To generate the page again when the user comes back. Without it
                (result of a POST form), the page of the URL is displayed. *)
@@ -1626,9 +1647,9 @@ let _ =
 
 (* == Navigating through the history... *)
 
-(* Given a state_id, [restore_history_dom] replaces the current DOM with a
-   DOM from the DOM cache. *)
-let restore_history_dom id =
+(* Given a state_id and the URL of its entry, [restore_history_dom] replaces
+   the current DOM with a DOM from the DOM cache. *)
+let restore_history_dom id uri =
   match History.find_by_state_index id with
   | Some page ->
       ( match page.dom with
@@ -1641,6 +1662,7 @@ let restore_history_dom id =
           else Mod_dom.replace_document_element dom
       | None -> Logs.err ~src:section (fun fmt -> fmt "DOM not actually cached")
       );
+      set_displayed_entry page uri;
       set_active_page page
   | _ -> Logs.err ~src:section (fun fmt -> fmt "cannot find DOM in history")
 
@@ -1665,14 +1687,7 @@ let revisit ~visit full_uri state_id =
         None, None
   in
   let target_id = state_id.state_index in
-  let ev =
-    { in_cache = is_in_cache state_id
-    ; origin_uri = get_current_uri ()
-    ; target_uri = full_uri
-    ; origin_id = !active_page.page_id.state_index
-    ; target_id = Some target_id
-    }
-  in
+  let run_onchangepage () = run_onchangepage ~target:state_id full_uri in
   let restore_position () =
     if is_current visit then scroll_to_fragment ?offset fragment
   in
@@ -1680,7 +1695,7 @@ let revisit ~visit full_uri state_id =
     Logs.debug ~src:section_page (fun fmt ->
         fmt "revisit: the page is in the cache"
     );
-    restore_history_dom target_id;
+    restore_history_dom target_id uri;
     set_current_uri full_uri;
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
     restore_position ();
@@ -1702,14 +1717,14 @@ let revisit ~visit full_uri state_id =
       | _ -> None
     in
     let reload_function =
-      Option.bind old_page (fun page -> page.reload_function)
+      Option.bind old_page (fun page -> entry_reload_function page uri)
     in
     match reload_function, template with
     | Some f, _ ->
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page again"
         );
-        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        let* () = run_onchangepage () in
         if_current @@ fun () ->
         with_new_page ?old_page ~visit ~replace:false () @@ fun () ->
         set_current_uri full_uri;
@@ -1738,7 +1753,7 @@ let revisit ~visit full_uri state_id =
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: generate the page from its URL"
         );
-        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        let* () = run_onchangepage () in
         if_current @@ fun () ->
         with_new_page ~visit ~replace:false () @@ fun () ->
         set_current_uri full_uri;
@@ -1758,13 +1773,14 @@ let revisit ~visit full_uri state_id =
           Request.http_get ~expecting_process_page:true uri []
             Request.xml_result
         in
-        set_content ~uri ~replace:true ?offset ?fragment content
+        set_content ~uri ~replace:true ~target:state_id ?offset ?fragment
+          content
   in
   Lwt.async @@ fun () ->
   with_progress_cursor
     ( if is_in_cache state_id
       then
-        let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
+        let* () = run_onchangepage () in
         (* A page being loaded would replace the restored one, or remove it from
            the cache *)
         let* () = Lwt_mutex.with_lock Client_core.load_mutex Lwt.return in

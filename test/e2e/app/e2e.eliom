@@ -934,8 +934,19 @@ let client_page name =
               ; button "on-change"
                   [%client
                     fun () ->
-                      Eliom.Client.onchangepage (fun _ ->
-                        Js_of_ocaml.(Console.console##log (Js.string "changed"));
+                      Eliom.Client.onchangepage (fun ev ->
+                        let log message =
+                          Js_of_ocaml.(
+                            Console.console##log (Js.string message))
+                        in
+                        log "changed";
+                        log
+                          (Printf.sprintf
+                             "origin_id: %d, target_id: %s, in_cache: %b"
+                             ev.Eliom.Client.origin_id
+                             (Option.fold ~none:"none" ~some:string_of_int
+                                ev.target_id)
+                             ev.in_cache);
                         Lwt.return_unit)]
               ; button "url-on-change"
                   [%client
@@ -948,6 +959,14 @@ let client_page name =
                     fun () ->
                       Eliom.Client.onchangepage (fun _ ->
                         Lwt.map (fun _ -> ()) (answer ()))]
+              ; button "on-change-failing"
+                  [%client
+                    fun () ->
+                      Eliom.Client.onchangepage (fun _ ->
+                        Lwt.fail_with "on purpose")]
+              ; button "add-entry"
+                  [%client
+                    fun () -> Eliom.Client.change_url ~service:~%client_b ()]
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"

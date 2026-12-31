@@ -823,6 +823,29 @@ test("back to a slow page, then forward and an action", async ({ page }) => {
   expect(new URL((await request).url()).pathname).toBe("/client/a");
 });
 
+test("a link to a client page, refused by the user", async ({ page }) => {
+  let leave = false;
+  page.on("dialog", (dialog) => (leave ? dialog.accept() : dialog.dismiss()));
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#ask");
+  const entries = await page.evaluate(() => history.length);
+  const asked = page.waitForEvent("dialog");
+  await page.click("#to-b");
+  await asked;
+  await title(page, "a");
+  await expect(page).toHaveURL(/\/client\/a$/);
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+  leave = true;
+  await page.click("#to-b");
+  await title(page, "b");
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await page.goBack();
+  await title(page, "a");
+});
+
 test("back refused by the user, then a replacement", async ({ page }) => {
   let leave = false;
   page.on("dialog", (dialog) => (leave ? dialog.accept() : dialog.dismiss()));
@@ -843,6 +866,61 @@ test("back refused by the user, then a replacement", async ({ page }) => {
   await page.goForward();
   await title(page, "a");
   await expect(page).toHaveURL(/\/a$/);
+});
+
+// Page a, which adds an entry for the URL of b
+async function addEntry(page) {
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#add-entry");
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await title(page, "a");
+}
+
+test("back and forward after change_url: the page of each URL", async ({
+  page,
+}) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await addEntry(page);
+  const requests = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client\/a$/);
+  // Another page can be displayed after a while
+  await page.waitForTimeout(500);
+  await title(page, "a");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await title(page, "b");
+  await page.click("#to-once");
+  await title(page, "once");
+  await page.goBack();
+  await title(page, "b");
+  await page.goBack();
+  await title(page, "a");
+  await expect(page).toHaveURL(/\/client\/a$/);
+  // The client generates all of them
+  expect(requests).toEqual([]);
+});
+
+test("back after change_url, with a DOM that is then removed", async ({
+  page,
+}) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#keep-dom");
+  await page.click("#add-entry");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client\/a$/);
+  await page.click("#no-dom");
+  await page.click("#to-once");
+  await title(page, "once");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/client\/a$/);
+  await title(page, "a");
 });
 
 // The page "later" waits for this event
@@ -1373,6 +1451,95 @@ test("an action without page: the page displayed is not left", async ({
   await page.click("#to-b");
   await title(page, "b");
   expect(await logs(page)).toEqual(["answered", "changed"]);
+});
+
+test("a page of the server refused by the user: the page is not left", async ({
+  page,
+}) => {
+  let leave = false;
+  page.on("dialog", (dialog) => (leave ? dialog.accept() : dialog.dismiss()));
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#on-change");
+  await page.click("#ask");
+  const asked = page.waitForEvent("dialog");
+  await page.click("#to-again");
+  await asked;
+  await title(page, "a");
+  await expect(page).toHaveURL(/\/client\/a$/);
+  expect(await logs(page)).toEqual([]);
+  leave = true;
+  await page.click("#to-again");
+  await title(page, "again");
+  expect(await logs(page)).toEqual(["changed"]);
+});
+
+test("the page remains because onchangepage fails: it asks again", async ({
+  page,
+}) => {
+  let questions = 0;
+  page.on("dialog", (dialog) => {
+    questions++;
+    return dialog.accept();
+  });
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#on-change-failing");
+  await page.click("#ask");
+  await page.click("#to-again");
+  await expect.poll(() => questions).toBe(1);
+  await page.waitForTimeout(200);
+  await title(page, "a");
+  await page.click("#to-again");
+  await title(page, "again");
+  expect(questions).toBe(2);
+});
+
+// The server generates the first page again
+test("back to a page of the server: the event of onchangepage", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-b");
+  await title(page, "b");
+  // in_cache is not about this page
+  await page.click("#keep-dom");
+  await page.click("#on-change");
+  await page.goBack();
+  await title(page, "a");
+  expect(await page.evaluate(() => window.logs)).toContain(
+    "origin_id: 2, target_id: 1, in_cache: false",
+  );
+});
+
+test("back to a page from before a reload: the event of onchangepage", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await page.click("#to-b");
+  await expect(page.locator("#title")).toHaveText("b");
+  await page.reload();
+  await ready(page);
+  await markDocument(page);
+  await page.click("#on-change");
+  await page.goBack();
+  await title(page, "a");
+  await page.click("#on-change");
+  await page.click("#to-b");
+  await title(page, "b");
+  // The page a has a new id, the same in both events
+  expect(
+    await page.evaluate(() =>
+      window.logs.filter((message) => message.startsWith("origin_id")),
+    ),
+  ).toEqual([
+    "origin_id: 1, target_id: 2, in_cache: false",
+    "origin_id: 2, target_id: none, in_cache: false",
+  ]);
 });
 
 const outside = { contentType: "text/html", body: "outside" };

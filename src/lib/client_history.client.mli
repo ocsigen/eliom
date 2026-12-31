@@ -110,6 +110,8 @@ val is_current : visit -> bool
     browser went to another entry, or the page of a later visit is displayed. A
     page that replaces another one can only be displayed in the same entry. *)
 
+type reload_function = unit -> unit -> Service.result Lwt.t
+
 type page =
   { page_unique_id : int
   ; page_id : state_id
@@ -121,7 +123,12 @@ type page =
   ; set_page_status : ?step:React.step -> Page_status.t -> unit
   ; mutable dom : Dom_html.bodyElement Js.t option
         (** The DOM of the page, when it is cached *)
-  ; mutable reload_function : (unit -> unit -> Service.result Lwt.t) option
+  ; mutable reload_function : reload_function option
+        (** Generates the page again, for [url] *)
+  ; mutable other_entries : (string * reload_function option) list
+        (** The other entries of the browser's history with the same state id
+            (see [keep_entry]): their URL and their reload function. The URL of
+            an entry that was replaced can remain. *)
   ; mutable visit : visit option  (** While the page is being generated *)
   ; mutable handlers : unit React.E.t list
         (** The handlers given to {!Page_status}, until the page is dead *)
@@ -180,6 +187,17 @@ val set_entry : replace:bool -> unit
 (** To call when [get_this_page ()] gets a new entry in the browser's history,
     or replaces the current one *)
 
+val keep_entry : page -> unit
+(** To call before the URL of a page changes, if its current entry stays in the
+    browser's history *)
+
+val entry_reload_function : page -> string -> reload_function option
+(** The function that generates again the page of an entry, given by its URL *)
+
+val set_displayed_entry : page -> string -> unit
+(** To call when a page is displayed again for one of its entries, given by its
+    URL *)
+
 val with_page : page -> (unit -> 'a) -> 'a
 (** Runs a function, and the threads that it starts, in the context of a page. *)
 
@@ -198,7 +216,8 @@ module History : sig
   val find_by_state_index : int -> page option
 
   val replace : page -> unit
-  (** Replaces the page with the same state index. *)
+  (** Replaces the page with the same state index. The new page, whose URL must
+      be set, gets its other entries. *)
 
   val past : unit -> string list
   val future : unit -> string list
