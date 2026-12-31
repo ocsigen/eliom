@@ -79,7 +79,7 @@ val ssl_ : bool
 val host_ : string
 val port_ : int
 
-type raw_post_data = unit
+type raw_post_data = (string * string) option
 
 val raw_post_data : unit -> _ Lwt.t
 val client_app_initialised : bool ref

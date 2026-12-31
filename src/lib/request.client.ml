@@ -141,9 +141,36 @@ module Additional_headers = struct
         (fun _ -> Some value)
         !headers
 
-  let remove header = headers := Headers.remove header !headers
+  let remove header =
+    headers := Headers.remove (String.lowercase_ascii header) !headers
+
   let to_list () = Headers.bindings !headers
 end
+
+type contents =
+  [ `Form of (string * Mod_parameters.param) list
+  | `Raw of Parameter.raw_post_data ]
+
+(* A blob: a JavaScript string would be encoded again in UTF-8 *)
+let blob_of_string s =
+  File.blob_from_any
+    [ `arrayBufferView
+        ( Typed_array.Bytes.to_uint8Array (Bytes.of_string s)
+          :> Typed_array.arrayBufferView Js.t
+        )
+    ]
+
+(* Same scheme, host and port? [false] if one of the URLs is not understood,
+   for example because of an underscore in the name of the host. *)
+let same_origin url url' =
+  let origin url =
+    match Url.url_of_string (Url.resolve url) with
+    | Some (Url.Http {Url.hu_host; hu_port; _}) -> Some (`Http, hu_host, hu_port)
+    | Some (Url.Https {Url.hu_host; hu_port; _}) ->
+        Some (`Https, hu_host, hu_port)
+    | Some (Url.File _) | None -> None
+  in
+  match origin url, origin url' with Some o, Some o' -> o = o' | _ -> false
 
 let locked, set_locked = React.S.create false
 let lock () = set_locked true
@@ -167,14 +194,27 @@ let send
     ?(expecting_process_page = false)
     ?cookies_info
     ?get_args
-    ?post_args
+    ?contents
+    ?(headers = [])
     ?override_method
     ?progress
     ?upload_progress
     ?override_mime_type
     url
     result =
-  let rec aux i ?cookies_info ?(get_args = []) ?post_args ?override_method url =
+  if
+    List.exists
+      (fun (name, _) -> String.lowercase_ascii name = "content-type")
+      headers
+  then invalid_arg "~headers cannot contain the content type: use raw_post_data";
+  let rec aux
+      i
+      ?cookies_info
+      ?(get_args = [])
+      ?contents
+      ?override_method
+      ~headers:request_headers
+      url =
     let https, path =
       match cookies_info with
       | Some c -> c
@@ -226,7 +266,16 @@ let send
         :: headers
       else headers
     in
-    let headers = Additional_headers.to_list () @ headers in
+    let headers =
+      let names =
+        List.map (fun (name, _) -> String.lowercase_ascii name) request_headers
+      in
+      request_headers
+      @ List.filter
+          (fun (name, _) -> not (List.mem name names))
+          (Additional_headers.to_list ())
+      @ headers
+    in
     (* CCC *
        For now we assume that an eliom application is not distributed
        among different server with different hostnames:
@@ -280,13 +329,16 @@ let send
     Lwt.catch
       (fun () ->
         let* r =
-          let contents =
-            match post_args with
-            | Some post_args -> Some (`POST_form post_args)
-            | None -> None
+          let content_type, contents =
+            match contents with
+            | None | Some (`Raw None) -> None, None
+            | Some (`Form args) -> None, Some (`POST_form args)
+            | Some (`Raw (Some (content_type, content))) ->
+                ( (if content_type = "" then None else Some content_type)
+                , Some (`Blob (blob_of_string content)) )
           in
           XmlHttpRequest.perform_raw_url ?with_credentials
-            ?headers:(Some headers) ?content_type:None ?contents ~get_args
+            ?headers:(Some headers) ?content_type ?contents ~get_args
             ~check_headers ?progress ?upload_progress ?override_mime_type
             ?override_method url
         in
@@ -327,12 +379,23 @@ let send
             match eliom_header Common.half_xhr_redir_header with
             | None | Some "" -> Lwt.return (r.XmlHttpRequest.url, None)
             | Some _uri ->
-                redirect_post url (Option.value post_args ~default:[]);
+                ( match contents with
+                | None -> redirect_post url []
+                | Some (`Form args) -> redirect_post url args
+                | Some (`Raw _) ->
+                    raise_error ~section
+                      "can't redirect a PUT, DELETE or raw POST request"
+                );
                 Lwt.fail Program_terminated
           )
           | Some uri ->
               if i < max_redirection_level
-              then aux (i + 1) (Url.resolve uri)
+              then
+                (* The headers can contain credentials for this server *)
+                let headers =
+                  if same_origin uri url then request_headers else []
+                in
+                aux (i + 1) ~headers (Url.resolve uri)
               else Lwt.fail Looping_redirection
         else if expecting_process_page
         then
@@ -358,9 +421,9 @@ let send
           match headers Common.appl_name_header_name with
           | None | Some "" ->
               (* No application name header. *)
-              ( match post_args with
+              ( match contents with
               | None -> redirect_get url
-              | _ ->
+              | Some _ ->
                   raise_error ~section
                     "can't silently redirect a Post request to non application \
                      content"
@@ -387,7 +450,7 @@ let send
         )
   in
   let* url, content =
-    aux 0 ?cookies_info ?get_args ?post_args ?override_method url
+    aux 0 ?cookies_info ?get_args ?contents ?override_method ~headers url
   in
   let filter_url url =
     { url with
@@ -447,18 +510,19 @@ let track_image_button_clicks () =
       : Dom_html.event_listener_id
     )
 
-(* The point that [image] sends when it submits a form. The click is
-   forgotten once used, so that a later submission without a click sends
-   (0, 0), and the image button, maybe no longer in the page, is not kept
-   alive. *)
+(* The click is forgotten once the form is submitted, so that a later submission
+   without a click sends (0, 0), and the image button, maybe no longer in the
+   page, is not kept alive. *)
+let forget_image_button_click () = image_button_click := None
+
+(* The point that [image] sends when it submits a form *)
 let selected_point image =
-  let point =
-    match !image_button_click with
-    | Some (clicked, point) when clicked == image -> point
-    | _ -> 0, 0
-  in
-  image_button_click := None;
-  point
+  match !image_button_click with
+  | Some (clicked, point) when clicked == image -> point
+  | _ -> 0, 0
+
+let submitter (ev : #Dom_html.event Js.t) =
+  Js.Opt.to_option (Js.Unsafe.coerce ev : Dom_html.submitEvent Js.t)##.submitter
 
 (* The name and value of the button that submitted a form. Eliom sends
    forms through XHR, serializing their fields with
@@ -504,8 +568,10 @@ let send_get_form
     @ get_args
     @ Form.get_form_contents form
   in
+  forget_image_button_click ();
+  let contents = Option.map (fun args -> `Form args) post_args in
   send ?with_credentials ?expecting_process_page ?cookies_info ~get_args
-    ?post_args ?progress ?upload_progress ?override_mime_type url
+    ?contents ?progress ?upload_progress ?override_mime_type url
 
 let send_post_form
     ?with_credentials
@@ -523,8 +589,10 @@ let send_post_form
     submitter_args (fun x -> `String x) submitter
     @ Form.form_elements form @ post_args
   in
+  forget_image_button_click ();
   send ?with_credentials ?expecting_process_page ?cookies_info ?get_args
-    ~post_args ?progress ?upload_progress ?override_mime_type url
+    ~contents:(`Form post_args) ?progress ?upload_progress ?override_mime_type
+    url
 
 let http_get
     ?with_credentials
@@ -537,39 +605,3 @@ let http_get
     get_args =
   send ?with_credentials ?expecting_process_page ?cookies_info ?progress
     ?upload_progress ?override_mime_type ~get_args url
-
-let http_post
-    ?with_credentials
-    ?expecting_process_page
-    ?cookies_info
-    ?progress
-    ?upload_progress
-    ?override_mime_type
-    url
-    post_args =
-  send ?with_credentials ?expecting_process_page ?cookies_info ~post_args
-    ?progress ?upload_progress ?override_mime_type url
-
-let http_put
-    ?with_credentials
-    ?expecting_process_page
-    ?cookies_info
-    ?progress
-    ?upload_progress
-    ?override_mime_type
-    url
-    post_args =
-  send ?with_credentials ?expecting_process_page ?cookies_info ~post_args
-    ~override_method:`PUT ?progress ?upload_progress ?override_mime_type url
-
-let http_delete
-    ?with_credentials
-    ?expecting_process_page
-    ?cookies_info
-    ?progress
-    ?upload_progress
-    ?override_mime_type
-    url
-    post_args =
-  send ?with_credentials ?expecting_process_page ?cookies_info ~post_args
-    ~override_method:`DELETE ?progress ?upload_progress ?override_mime_type url

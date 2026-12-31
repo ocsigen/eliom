@@ -24,8 +24,13 @@ open%shared Js_of_ocaml
 
 open Lwt.Syntax
 
-let read_params form y =
-  Parameter.reconstruct_params_form (Form.form_elements form) y
+(* The fields of the form, and the button that submitted it, as when the form
+   is sent to the server *)
+let read_params ev form y =
+  Parameter.reconstruct_params_form
+    (Request.submitter_args (fun s -> `String s) (Request.submitter ev)
+    @ Form.form_elements form)
+    y
 
 let error_handler =
   ref @@ fun _ -> Lwt.fail_with "Cannot parse params for client-side service"
@@ -36,7 +41,9 @@ let iter_contents y ev f =
   let fls () = Lwt.return_false in
   Js.Opt.case ev##.target fls @@ fun target ->
   Js.Opt.case (Dom_html.CoerceTo.form target) fls @@ fun target ->
-  match read_params target y with
+  let params = read_params ev target y in
+  Request.forget_image_button_click ();
+  match params with
   | Some v ->
       let* () = f v in
       Lwt.return_true
