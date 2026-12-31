@@ -24,6 +24,16 @@ const scrollTo = (page, y) =>
     y,
   );
 
+// page.reload does not keep the scroll position in WebKit if the page has just
+// been scrolled, even without Eliom
+const reload = async (page) => {
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.evaluate(() => location.reload()),
+  ]);
+  await ready(page);
+};
+
 test("a page and the result of its form on the same URL", async ({ page }) => {
   await open(page, "/same");
   await markDocument(page);
@@ -494,8 +504,7 @@ test("the position of a page left without scrolling, after a reload", async ({
     page.evaluate((id) => document.getElementById(id).click(), id);
   await open(page, "/client/b");
   await scrollTo(page, 300);
-  await page.reload();
-  await ready(page);
+  await reload(page);
   await expect.poll(scroll).toBe(300);
   await markDocument(page);
   await click("to-a");
@@ -557,8 +566,7 @@ test("ordinary links to an anchor, after a reload", async ({ page }) => {
   await click("anchor");
   await expect(page.locator("#bottom")).toBeInViewport();
   await scrollTo(page, 1000);
-  await page.reload();
-  await ready(page);
+  await reload(page);
   await markDocument(page);
   await addAnchorLink(page);
   await page.goBack();
@@ -570,8 +578,7 @@ test("ordinary links to an anchor, after a reload", async ({ page }) => {
   await expect(page.locator("#anchor")).toBeAttached();
   await click("to-b");
   await title(page, "b");
-  await page.reload();
-  await ready(page);
+  await reload(page);
   await markDocument(page);
   await page.goBack();
   await title(page, "a");
