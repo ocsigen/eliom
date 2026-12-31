@@ -71,8 +71,9 @@ let () =
 
 Links and forms to these services, and [Eliom.Client.change_page], call the
 handler and display its result, without leaving the program. The URL in the
-address bar changes, and the back button works. A link or a form to a service
-without handler raises an error.
+address bar changes, and the back button works. The result of a POST service
+has no URL of its own: going back to it displays the page of its path. A link or
+a form to a service without handler raises an error.
 
 To go to a fragment, use a typed link with [~fragment]. Eliom adds a [<base>]
 element with the URL of the first page, so a link written by hand such as

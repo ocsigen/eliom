@@ -212,6 +212,10 @@ val change_url :
     It takes a GET (co-)service as parameter and its parameters.
     If the [replace] flag is set, the current page is not saved
     in the history.
+    Call it once the page is displayed, in a function given to {!onload} for
+    example.
+    It does nothing if the user has left the page that calls it: a thread
+    started by a page can still run once another page is displayed.
  *)
 
 val call_service :
@@ -309,7 +313,9 @@ module Page_status : sig
                       the active page
       - [Active]: page is currently being displayed
       - [Cached]: page is in the browser history with its DOM stashed in the cache
-      - [Dead]: page is in the browser history without its DOM being cached *)
+      - [Dead]: page is in the browser history without its DOM being cached, or
+                it will never be displayed (because the user has gone to
+                another page, for example) *)
   type t = Generating | Active | Cached | Dead
 
   val signal : unit -> t React.S.t
@@ -330,13 +336,14 @@ module Page_status : sig
 
   val onactive :
     ?now:bool -> ?once:bool -> ?stop:unit React.E.t -> (unit -> unit) -> unit
-  (** [onactive] is convenience function that attaches a handler to
-      [Events.active], which behaves exactly like [fun f -> React.E.map f
-      Events.active].
+  (** [onactive f] calls [f] each time the page becomes active. As for the
+      other functions of this module, an error in [f] is given to
+      [Lwt.async_exception_hook]: the other handlers run, and the page
+      changes.
       If [now] is [true] (default) and the page is currently active the function
       is also invoked right away. This is useful to ensure that the function
-      is invoked also on server-generated pages which are active right from
-      the start and thus have no transition to the active state.
+      is invoked also on the first page, which is active right from the start
+      and thus has no transition to the active state.
       If [once] is [true] ([false] by default) the action is executed only once.
       By [stop] one can supply an event that will deinstall the handler when
       triggered.
@@ -462,6 +469,7 @@ val push_history_dom : unit -> unit
     that the next time when we encounter the page while navigating through the
     history, the DOM will be recovered from the cache instead of recharging or
     regenerating the page. Also the original scroll position is restored.
+    Call it once the page is displayed: it stores the current document.
 
     You can define a limit on the number of stored DOMs using
     [set_max_dist_history_doms].

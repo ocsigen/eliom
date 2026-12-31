@@ -73,6 +73,9 @@ module Url : sig
   (** The path of an absolute or relative URL, without leading [""]. Its
       segments are decoded as on the server: the value of a segment can contain
       a slash. *)
+
+  val decode_segment : string -> string
+  (** Decodes a segment of a path, or a fragment: [+] is not a space there. *)
 end
 
 (** Extension of {!Ocsigen_lib_base.String_base}. *)

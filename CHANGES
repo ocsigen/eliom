@@ -15,6 +15,33 @@
 * Client: requests accept all the success status codes (2xx), such as 201,
   and not only 200. Eliom.Client.call_service returns an empty string if there
   is no content (204), instead of failing with Failed_request 204.
+* Client: an error in a handler of Page_status does not prevent the other ones
+  from running, nor the page change.
+* Client: Page_status.oninactive runs only when a page stops being displayed,
+  and not again when its DOM is removed from the cache.
+* Client: fix the history (back and forward buttons):
+** Entries with the same URL (a page and the result of its form, for
+   example) display their own page (before, nothing happened), except with
+   templates.
+** An entry whose page the client cannot generate again, such as the result of
+   a POST form, displays the page of its URL. Before, it displayed the previous
+   page, or failed. If no service matches the URL, a standalone program displays
+   its default page.
+** The pages sent by the server after a link, a form or change_page_uri are new
+   pages: each one has its own scroll position, status and cached DOM
+   (push_history_dom), and Page_status.oninactive runs on the previous one.
+** Another navigation, a redirection or change_page ~replace:true while a page
+   is loading no longer mixes up the entries.
+** A page that will never be displayed (the user has gone elsewhere, for
+   example) becomes Dead.
+** For a page sent by the server, Page_status.oninactive runs on the previous
+   page before the onload functions of the new one, and not after.
+* Client: change_page_uri keeps the fragment of the URL, and the pages generated
+  by the client are scrolled to the fragment of their URL.
+* Client: change_url does nothing if it is called by a thread of a page that the
+  user has left. Before, it changed the URL of the page now displayed.
+* Client: links to a fragment work if its name contains accents or spaces. A
+  new page without this element is displayed from its top.
 * Client: Comet does not stop anymore after an error in an onload function,
   or when the user refuses to leave the page (onbeforeunload).
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
@@ -26,8 +53,6 @@
   Eliom.Request_info.get_original_full_path_string.
 * Client: the URL of a directory without slash at the end displays the page of
   the directory, or goes to the server. Before, nothing happened.
-* Client: with the back button, a client app generates a page from its URL if
-  it cannot do it otherwise, instead of failing.
 * Client: in a client app, the error of the page displayed after an action is
   not replaced by "no client-side service" anymore.
 * Distillery: without -template, use the template app. The default was
