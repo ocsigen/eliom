@@ -47,6 +47,12 @@ let ({add = onload; flush = flush_onload; _} : (unit -> unit) Client_core.buffer
     =
   Client_core.create_buffer ()
 
+(* [page_onload load] is [load ()], which initialises the data of a page and
+   returns its onload functions. If there is an error, the ones already
+   registered are dropped: otherwise, they would run with the next page. *)
+let page_onload load =
+  Fun.protect load ~finally:(fun () -> ignore (flush_onload ()))
+
 let ({add = onchangepage; flush = flush_onchangepage; _} :
       (changepage_event -> unit Lwt.t) Client_core.buffer
       ) =
@@ -624,12 +630,11 @@ let init () =
           flush_onload () @ [onload_closure_nodes]
         in
         let page_callbacks =
-          try load_page ()
+          try page_onload load_page
           with exn ->
             (* A client value fails, for example. The program goes on, without
                the event handlers and the onload functions of this page. *)
             !Lwt.async_exception_hook exn;
-            ignore (flush_onload ());
             []
         in
         Lwt_mutex.unlock Client_core.load_mutex;
@@ -897,8 +902,11 @@ let set_template_content ~replace ~uri ?fragment =
     set_uri ~replace ?fragment uri;
     Client_core.with_load_mutex (fun unlock ->
         let* (), request_data = unwrap_caml_content content in
-        Client_core.with_request_nodes (fun () -> do_request_data request_data);
-        let load_callbacks = flush_onload () in
+        let load_callbacks =
+          page_onload @@ fun () ->
+          Client_core.with_request_nodes (fun () -> do_request_data request_data);
+          flush_onload ()
+        in
         unlock ();
         run_callbacks load_callbacks;
         Lwt.return_unit
@@ -1054,24 +1062,25 @@ let set_content ~replace ~uri ?offset ?fragment content =
             (* Really change page contents *)
             replace_page ~do_insert_base:false fake_page;
             let load () =
-              let onload_closure_nodes =
-                Client_core.with_request_nodes @@ fun () ->
-                (* Initialize and provide client values. May need to access to
-                 new DOM. Necessary for relinking closure nodes *)
-                do_request_data js_data.Common.ejs_request_data;
-                (* Replace closure ids in document with event handlers (from
-                 client values) *)
-                Client_relink.relink_attribs
-                  Dom_html.document##.documentElement
-                  js_data.Common.ejs_client_attrib_table
-                  nodes.Mod_dom.attrib_nodes;
-                Client_relink.relink_closure_nodes
-                  Dom_html.document##.documentElement
-                  js_data.Common.ejs_event_handler_table
-                  nodes.Mod_dom.closure_nodes
-              in
-              dom_history_ready := true;
               let load_callbacks =
+                page_onload @@ fun () ->
+                let onload_closure_nodes =
+                  Client_core.with_request_nodes @@ fun () ->
+                  (* Initialize and provide client values. May need to access to
+                 new DOM. Necessary for relinking closure nodes *)
+                  do_request_data js_data.Common.ejs_request_data;
+                  (* Replace closure ids in document with event handlers (from
+                 client values) *)
+                  Client_relink.relink_attribs
+                    Dom_html.document##.documentElement
+                    js_data.Common.ejs_client_attrib_table
+                    nodes.Mod_dom.attrib_nodes;
+                  Client_relink.relink_closure_nodes
+                    Dom_html.document##.documentElement
+                    js_data.Common.ejs_event_handler_table
+                    nodes.Mod_dom.closure_nodes
+                in
+                dom_history_ready := true;
                 flush_onload ()
                 @ [onload_closure_nodes; Client_core.broadcast_load_end]
               in
