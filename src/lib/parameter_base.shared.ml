@@ -611,6 +611,42 @@ let end_of_list lp pref =
   in
   not (List.exists f lp)
 
+(* An element without parameter (a box not checked) is known only from the index
+   of the next one, which the client chooses: their number must be limited. *)
+let max_absent_elements = 10_000
+
+(* The index of the list element that parameter [name] belongs to: the first
+   "[digits]" after [pref] that ends the name or is followed by a dot. *)
+let list_index name ~pref =
+  let length = String.length name in
+  let rec end_of_digits i =
+    if i < length && name.[i] >= '0' && name.[i] <= '9'
+    then end_of_digits (i + 1)
+    else i
+  in
+  let rec find start =
+    match String.index_from_opt name start '[' with
+    | None -> None
+    | Some bracket ->
+        let start = bracket + 1 in
+        let stop = end_of_digits start in
+        if
+          stop > start && stop < length
+          && name.[stop] = ']'
+          && (stop + 1 = length || name.[stop + 1] = '.')
+        then int_of_string_opt (String.sub name start (stop - start))
+        else find stop
+  in
+  if String.starts_with ~prefix:pref name
+  then find (String.length pref)
+  else None
+
+module Int_set = Set.Make (Stdlib.Int)
+
+let list_indexes params files ~pref =
+  let indexes l = List.filter_map (fun (name, _) -> list_index name ~pref) l in
+  Int_set.of_list (indexes params @ indexes files)
+
 (* The end of a path taken as a whole (all_suffix...): the segments are split
    again on the slashes they contain after decoding, and the ".." segments are
    removed, so that joining them cannot walk up a tree. *)
@@ -620,6 +656,11 @@ let split_suffix l =
 (* The following function reconstructs the value of parameters from
    expected type and GET or POST parameters *)
 let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
+  let absent_left = ref max_absent_elements in
+  let take_absent n =
+    if n > !absent_left then raise Common.Eliom_Wrong_parameter;
+    absent_left := !absent_left - n
+  in
   let rec parse_suffix : type a c.
       (a, 'b, c) params_type -> string list -> a * string list =
    fun typ suff ->
@@ -720,20 +761,41 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
       -> string
       -> a list res_reconstr_param =
    fun t params files name pref suff ->
-    let rec loop_list i lp fl pref =
+    let pref = pref ^ name ^ suff ^ "." in
+    let indexes = lazy (list_indexes params files ~pref) in
+    let add elements = function
+      | Res_ (l, lp, fl) -> Res_ (elements @ l, lp, fl)
+      | err -> err
+    in
+    let element i lp fl = aux t lp fl pref (make_list_suffix i) in
+    let rec loop_list i lp fl =
       if
         match t with TFile _ -> end_of_list fl pref | _ -> end_of_list lp pref
       then Res_ ([], lp, fl)
       else
-        match aux t lp fl pref (make_list_suffix i) with
-        | Res_ (v, lp2, f) -> (
-          match loop_list (i + 1) lp2 f pref with
-          | Res_ (v2, lp3, f2) -> Res_ (v :: v2, lp3, f2)
-          | err -> err
+        match element i lp fl with
+        | Res_ (absent, lp2, fl2) when lp2 == lp && fl2 == fl -> (
+          match
+            Int_set.find_first_opt (fun j -> j > i) (Lazy.force indexes)
+          with
+          | None -> Res_ ([], lp, fl)
+          | Some j -> (
+            match element j lp fl with
+            | Res_ (_, lp2, fl2) when lp2 == lp && fl2 == fl ->
+                (* Trying all the indexes would be quadratic *)
+                Res_ ([], lp, fl)
+            | res ->
+                (* At once: looking for each absent element is linear *)
+                take_absent (j - i);
+                add (List.init (j - i) (fun _ -> absent)) (next j res)
+          )
         )
-        | Errors_ errs -> Errors_ errs
+        | res -> next i res
+    and next i = function
+      | Res_ (v, lp, fl) -> add [v] (loop_list (i + 1) lp fl)
+      | Errors_ _ as err -> err
     in
-    loop_list 0 params files (pref ^ name ^ suff ^ ".")
+    loop_list 0 params files
   and aux : type a c.
          (a, 'b, c) params_type
       -> params'
@@ -790,12 +852,16 @@ let reconstruct_params_ typ params files nosuffixversion urlsuffix : 'a =
         let rec aux_set params files =
           try
             match aux t params files pref suff with
+            | Res_ (_, ll, ff) when ll == params && ff == files ->
+                (* An absent element, such as an option: stop. Physical equality,
+                   as a structural one would be quadratic. *)
+                Res_ ([], params, files)
             | Res_ (vv, ll, ff) -> (
               match aux_set ll ff with
               | Res_ (vv2, ll2, ff2) -> Res_ (vv :: vv2, ll2, ff2)
               | err -> err
             )
-            | Errors_ (_errs, ll, ff) when ll = params && ff = files ->
+            | Errors_ (_errs, ll, ff) when ll == params && ff == files ->
                 Res_ ([], params, files)
             | Errors_ (errs, ll, ff) -> (
               match aux_set ll ff with

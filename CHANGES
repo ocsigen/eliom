@@ -117,6 +117,15 @@
   the directory, or goes to the server. Before, nothing happened.
 * Client: in a client app, the error of the page displayed after an action is
   not replaced by "no client-side service" anymore.
+* Server: decoding no longer loops on a set whose elements can be absent, such
+  as set (fun n -> opt (int n)) "i", nor on a list of such elements if the
+  request has an unexpected parameter such as l.x: one request could block the
+  server.
+* Server: at most 10,000 absent elements, such as boxes not checked, are
+  accepted in the lists of a request, and the names of the parameters have
+  restrictions (see Parameter.list).
+* Client: the decoding of a form sent to a client-side service no longer loops
+  on a set whose elements can be absent.
 * Distillery: without -template, use the template app. The default was
   still client-server.basic, which is no longer installed.
 * Distillery: install the dotfiles of the templates (.ocamlformat,
