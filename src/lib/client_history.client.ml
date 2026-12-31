@@ -224,7 +224,6 @@ let is_left page =
 let unless_superseded f =
   if is_superseded (get_this_page ()) then Lwt.return_unit else f ()
 
-(* The visit of a page that replaces the current one *)
 let visit_to_replace () =
   let page = get_this_page () in
   match page.visit with
@@ -233,10 +232,15 @@ let visit_to_replace () =
       visit
   | Some _ | None -> new_visit !current_entry
 
+let with_page page f = Lwt.with_value this_page (Some page) f
 let outside_page f = Lwt.with_value this_page None f
 
 let with_new_page ?old_page ?visit ~replace () f =
-  let visit = if replace then Some (visit_to_replace ()) else visit in
+  let visit =
+    match visit with
+    | None when replace -> Some (visit_to_replace ())
+    | _ -> visit
+  in
   let state_id = Option.map (fun visit -> visit.state_id) visit in
   let url, previous_page =
     match old_page with
@@ -247,7 +251,7 @@ let with_new_page ?old_page ?visit ~replace () f =
     mk_page ?state_id ?url ?previous_page ?visit ~status:Generating ()
   in
   Lwt.finalize
-    (fun () -> Lwt.with_value this_page (Some page) f)
+    (fun () -> with_page page f)
     (fun () ->
       page.visit <- None;
       (* Another page is displayed instead *)

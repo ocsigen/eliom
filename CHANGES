@@ -43,6 +43,24 @@
 * Client: Page_status.ondead runs the function right away if the page is already
   dead, for example in a thread that calls it after the user has left the page.
   Before, the function never ran.
+* Client: push_history_dom does nothing if a thread calls it after the user has
+  left its page. Before, coming back to this page displayed the DOM of another
+  one.
+* Client: in the functions called by the React events and signals of the
+  server, change_url and Page_status apply to the page displayed, as in the
+  event handlers of the DOM. Before, they applied to the page that had
+  received the event or signal, even if the user had left it. Same thing for
+  the function given to Comet.set_handle_exn_function.
+* Client: change_page_uri, and the pages that use templates, start from the page
+  displayed, even if a thread of another page asks for them.
+* Client: the threads started by the first page belong to it, as those of the
+  next pages. Before, change_url and Page_status applied to the page displayed
+  when a thread called them after the user had left the first page. If a client
+  value of the first page starts a loop for the whole program, start it with
+  Eliom.Client.outside_page (new) if it calls them, or opens widgets that do
+  (popups and drawers of Ocsigen Toolkit, for example).
+* Client: change_page_uri ~replace:true replaces the entry of the history, even
+  if the server generates the page.
 * Client: change_page_uri keeps the fragment of the URL, and the pages generated
   by the client are scrolled to the fragment of their URL.
 * Client: change_url does nothing if it is called by a thread of a page that the

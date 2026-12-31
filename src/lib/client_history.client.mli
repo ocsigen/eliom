@@ -118,8 +118,8 @@ val set_active_page : ?before_active:(unit -> unit) -> page -> unit
     displays another page, the first one does not become active. *)
 
 val get_this_page : unit -> page
-(** The page the running code is generating, or the active page outside
-    of a page generation. *)
+(** The page in whose context the code runs: the one it is generating, or that
+    has started its thread. The active page if there is none. *)
 
 val with_new_page :
      ?old_page:page
@@ -130,9 +130,12 @@ val with_new_page :
   -> 'a Lwt.t
 (** [with_new_page ~replace () f] runs [f] in the context of a new page,
     which [get_this_page] returns. If [f] does not display it, the page is then
-    [Dead]. [visit] is for a page generated after a popstate event. With
-    [~replace:true], [visit] is ignored: the new page is for the current entry
-    of the browser's history. *)
+    [Dead]. [visit] is for a page generated after a popstate event, or for
+    another try of the same replacement. With [~replace:true], it is
+    [visit_to_replace ()] by default. *)
+
+val visit_to_replace : unit -> visit
+(** The visit of a page that replaces the current one *)
 
 val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
 (** Runs a function that displays [get_this_page ()], unless its visit is not
@@ -147,6 +150,9 @@ val is_left : page -> bool
 val set_entry : replace:bool -> unit
 (** To call when [get_this_page ()] gets a new entry in the browser's history,
     or replaces the current one *)
+
+val with_page : page -> (unit -> 'a) -> 'a
+(** Runs a function, and the threads that it starts, in the context of a page. *)
 
 val outside_page : (unit -> 'a) -> 'a
 (** Runs a function, and the threads that it starts, outside of any page: each

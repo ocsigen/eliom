@@ -598,11 +598,16 @@ let init () =
         in
         (* Give the browser the chance to actually display the page NOW *)
         let* () = Js_of_ocaml_lwt.Lwt_js.sleep 0.001 in
+        let page = !active_page in
+        (* The functions registered by the modules belong to no page *)
+        let program_callbacks = flush_onload () in
         (* Ordering matters. See [Client.set_content] for explanations *)
         Client_relink.relink_request_nodes Dom_html.document##.documentElement;
         let root = Dom_html.document##.documentElement in
         let nodes = Client_relink.relink_page_but_client_values root in
-        do_request_data js_data.Common.ejs_request_data;
+        with_page page (fun () ->
+            do_request_data js_data.Common.ejs_request_data
+        );
         (* XXX One should check that all values have been unwrapped.
             In fact, client values should be special and all other values
             should be eagerly unwrapped. *)
@@ -616,12 +621,13 @@ let init () =
         in
         Client_core.reset_request_nodes ();
         if not (is_client_app ()) then dom_history_ready := true;
-        let load_callbacks = flush_onload () @ [onload_closure_nodes] in
+        let page_callbacks = flush_onload () @ [onload_closure_nodes] in
         Lwt_mutex.unlock Client_core.load_mutex;
         (* Even if a callback fails: Comet and the first page of a standalone
            program wait for it *)
         Fun.protect ~finally:Client_core.broadcast_load_end (fun () ->
-            run_callbacks load_callbacks
+            run_callbacks program_callbacks;
+            with_page page (fun () -> run_callbacks page_callbacks)
         );
         Config.debug_time_end "onload";
         Lwt.return_unit
@@ -766,9 +772,14 @@ let set_max_dist_history_doms limit =
   History.garbage_collect_doms ()
 
 let push_history_dom () =
-  if !dom_history_ready
+  let page = get_this_page () in
+  if page != !active_page
+  then
+    Logs.debug ~src:section_page (fun fmt ->
+        fmt "Push history dom: ignored, the page is not displayed"
+    )
+  else if !dom_history_ready
   then (
-    let page = get_this_page () in
     let dom =
       if !only_replace_body
       then Dom_html.document##.body
@@ -876,7 +887,10 @@ let set_template_content ~replace ~uri ?fragment =
   and cancel () = Lwt.return_unit in
   function
   | None -> Lwt.return_unit
-  | Some content -> run_onunload_wrapper (really_set content) cancel
+  | Some content ->
+      (* It goes into the page displayed, even for a thread of another one *)
+      with_page !active_page @@ fun () ->
+      run_onunload_wrapper (really_set content) cancel
 
 let replace_page ~do_insert_base new_page =
   Config.debug_time "replace_page";
@@ -1370,11 +1384,14 @@ and reload_without_na_params ~replace ~uri ~fallback =
   reload_path ~replace ~fallback path args
 
 (* Function used in "onclick" event handler of <a>.  *)
-let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
+let change_page_uri_a
+    ?(replace = false) ?visit ?cookies_info ?tmpl ?(get_params = []) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
   with_progress_cursor
     (let uri, fragment = Url.split_fragment full_uri in
-     if uri <> get_current_uri () || fragment = None
+     (* Of the page displayed, even in a thread of another one *)
+     let current_uri = outside_page get_current_uri in
+     if uri <> current_uri || fragment = None
      then (
        if is_client_app ()
        then failwith "Change_page_uri_a called on client app";
@@ -1385,20 +1402,21 @@ let change_page_uri_a ?cookies_info ?tmpl ?(get_params = []) full_uri =
                ((Request.nl_template_string, t) :: get_params)
                Request.string_result
            in
-           set_template_content ~replace:false ~uri ?fragment content
+           set_template_content ~replace ~uri ?fragment content
        | _ ->
-           with_new_page ~replace:false () @@ fun () ->
+           with_new_page ?visit ~replace () @@ fun () ->
            let* uri, content =
              Request.http_get ~expecting_process_page:true ?cookies_info uri
                get_params Request.xml_result
            in
-           set_content ~replace:false ~uri ?fragment content
+           set_content ~replace ~uri ?fragment content
      )
-     else (
-       change_url_string ~replace:true full_uri;
-       scroll_to_fragment fragment;
-       Lwt.return_unit
-     )
+     else
+       outside_page (fun () ->
+           change_url_string ~replace:true full_uri;
+           scroll_to_fragment fragment;
+           Lwt.return_unit
+       )
     )
 
 (* [route] for a GET request. The URL of the result keeps the fragment. *)
@@ -1455,9 +1473,11 @@ let standalone_start ~default =
 
 let change_page_uri ?(replace = false) full_uri =
   Logs.debug ~src:section_page (fun fmt -> fmt "Change page uri");
+  (* The same visit for both tries: the user can go elsewhere in between *)
+  let visit = if replace then Some (visit_to_replace ()) else None in
   Lwt.catch
     (fun () ->
-      with_new_page ~replace () @@ fun () ->
+      with_new_page ?visit ~replace () @@ fun () ->
       let* uri, result = route_uri full_uri in
       handle_result ~replace ~uri (Lwt.return result)
     )
@@ -1468,12 +1488,19 @@ let change_page_uri ?(replace = false) full_uri =
           (Printf.sprintf "Change page uri: can't find service for %s (%s)"
              full_uri (Printexc.to_string exn)
           )
-      else (
-        Logs.debug ~src:section (fun fmt ->
-            fmt "Change page uri: resort to server"
-        );
-        change_page_uri_a full_uri
-      )
+      else
+        match visit with
+        | Some visit when not (is_current visit) ->
+            Logs.debug ~src:section (fun fmt ->
+                fmt "Change page uri: the user went elsewhere (%s)"
+                  (Printexc.to_string exn)
+            );
+            Lwt.return_unit
+        | _ ->
+            Logs.debug ~src:section (fun fmt ->
+                fmt "Change page uri: resort to server"
+            );
+            change_page_uri_a ~replace ?visit full_uri
     )
 
 (* Functions used in "onsubmit" event handler of <form>.  *)
@@ -1781,4 +1808,7 @@ type client_form_handler = Client_core.client_form_handler
 
 module Additional_headers = Request.Additional_headers
 module Page_status = Client_history.Page_status
+
+let outside_page = Client_history.outside_page
+
 module History = Client_history.History

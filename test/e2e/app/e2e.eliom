@@ -381,6 +381,27 @@ let other_host =
     ~meth:(Eliom.Service.Get Eliom.Parameter.unit) ()
 
 let client_server = get ["client-server"]
+let listening = get ["listening"]
+
+(* Its code runs at each change of the counter, even after the user has left it *)
+let () =
+  App.register ~service:listening (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        let open Js_of_ocaml in
+        let event =
+          React.E.map
+            (fun _ -> Eliom.Client.change_url ~replace:true ~service:~%two ())
+            (React.S.changes ~%counter_down)
+        in
+        (* The listener keeps the event alive *)
+        ignore
+          (Dom_html.addEventListener Dom_html.window
+             (Dom_html.Event.make "stop")
+             (Dom_html.handler (fun _ -> React.E.stop event; Js._true))
+             Js._false)]
+    in
+    page "listening" [])
 
 let () =
   App.register ~service:client_server (fun () () ->
@@ -454,7 +475,8 @@ let () =
               Lwt.return "will ask"] ) ]
     in
     page "client-server"
-      (p ~a:[a_id "last-up"] [txt !last_up]
+      (p [a ~a:[a_id "to-listening"] ~service:listening [txt "listening"] ()]
+      :: p ~a:[a_id "last-up"] [txt !last_up]
       :: p
            [ txt "counter: "
            ; span
@@ -645,7 +667,10 @@ let () =
    - moved: the same, to slow;
    - failing: a page the first time, then an error;
    - later: when it receives the event "answer", opens something and changes
-     its URL. *)
+     its URL;
+   - keep: when it receives the event "answer", keeps its DOM;
+   - late: when it receives the event "answer", fails, and the server
+     generates it. *)
 
 let client_a = get ["client"; "a"]
 let client_b = get ["client"; "b"]
@@ -654,6 +679,11 @@ let client_slow = get ["client"; "slow"]
 let client_moved = get ["client"; "moved"]
 let client_failing = get ["client"; "failing"]
 let client_later = get ["client"; "later"]
+let client_keep = get ["client"; "keep"]
+let client_late = get ["client"; "late"]
+
+(* A page of the server that asks to be displayed again after a while *)
+let again = get ["again"]
 
 let client_save =
   Eliom.Service.create_attached_post ~fallback:client_b
@@ -666,6 +696,7 @@ let client_action =
 
 [%%client.start]
 
+let two = ~%two
 let kept = ~%kept
 let client_a = ~%client_a
 let client_b = ~%client_b
@@ -674,6 +705,9 @@ let client_slow = ~%client_slow
 let client_moved = ~%client_moved
 let client_failing = ~%client_failing
 let client_later = ~%client_later
+let client_keep = ~%client_keep
+let client_late = ~%client_late
+let again = ~%again
 let client_save = ~%client_save
 let client_action = ~%client_action
 let left = ref false
@@ -696,7 +730,22 @@ let work () =
     log "opened";
     Eliom.Client.Page_status.ondead (fun () -> log "closed");
     Eliom.Client.change_url ~replace:true ~service:client_b ();
-    Lwt.return_unit)
+    Lwt.return_unit);
+  Eliom.Client.outside_page (fun () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* _ = wait "outside" in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit))
+
+(* This thread of the program belongs to no page *)
+let () =
+  Eliom.Client.onload (fun () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* _ = wait "program" in
+      Eliom.Client.change_url ~replace:true ~service:client_b ();
+      Lwt.return_unit))
 
 [%%shared.start]
 
@@ -710,6 +759,15 @@ let client_page name =
         fun () ->
           Lwt.async (fun () ->
             Eliom.Client.change_page ~replace:true ~service:~%service () ())]
+  in
+  let replace_uri id service =
+    button id
+      [%client
+        fun () ->
+          Lwt.async (fun () ->
+            Eliom.Client.change_page_uri ~replace:true
+              (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:~%service
+                 ()))]
   in
   Lwt.return
     (html
@@ -730,7 +788,11 @@ let client_page name =
               ; a ~a:[a_id "to-moved"] ~service:client_moved [txt "moved"] ()
               ; a ~a:[a_id "to-failing"] ~service:client_failing [txt "failing"] ()
               ; a ~a:[a_id "to-later"] ~service:client_later [txt "later"] ()
+              ; a ~a:[a_id "to-keep"] ~service:client_keep [txt "keep"] ()
+              ; a ~a:[a_id "to-again"] ~service:again [txt "again"] ()
               ; replace "replace" client_b
+              ; replace_uri "replace-uri" two
+              ; replace_uri "replace-late" client_late
               ; replace "replace-slow" client_slow
               ; replace "replace-failing" client_failing
               ; button "action"
@@ -772,6 +834,17 @@ let later_page () =
 [%%server.start]
 
 let () =
+  App.register ~service:again (fun () () ->
+    let _ : unit Eliom.Client_value.t =
+      [%client
+        Lwt.async (fun () ->
+          let open Lwt.Syntax in
+          let* _ = answer () in
+          Eliom.Client.change_page_uri
+            (Eliom.Eliom_uri.make_string_uri ~absolute:true ~service:~%again
+               ~fragment:"title" ()))]
+    in
+    page "again" []);
   App.register ~service:client_a (fun () () -> client_page "a");
   App.register ~service:client_b (fun () () -> client_page "b");
   App.register ~service:client_once (fun () () -> client_page "once");
@@ -779,6 +852,8 @@ let () =
   App.register ~service:client_moved (fun () () -> client_page "moved");
   App.register ~service:client_failing (fun () () -> client_page "failing");
   App.register ~service:client_later (fun () () -> later_page ());
+  App.register ~service:client_keep (fun () () -> client_page "keep");
+  App.register ~service:client_late (fun () () -> client_page "late");
   App.register ~service:client_save (fun () text -> client_page text);
   App.register ~service:leaving (fun () () ->
     (* The first time only, it displays another page *)
@@ -817,6 +892,22 @@ let () =
     client_page "slow")
 
 let () = App.register ~service:client_later (fun () () -> later_page ())
+
+let () =
+  App.register ~service:client_keep (fun () () ->
+    Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let* _ = answer () in
+      Eliom.Client.push_history_dom ();
+      Lwt.return_unit);
+    client_page "keep")
+
+(* Fails after a while: the server generates the page *)
+let () =
+  App.register ~service:client_late (fun () () ->
+    let open Lwt.Syntax in
+    let* _ = answer () in
+    failwith "on purpose")
 
 (* The first time only, a page *)
 let () =

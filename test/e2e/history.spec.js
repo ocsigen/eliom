@@ -121,6 +121,22 @@ test("back to a page that replaced another one", async ({ page }) => {
   await title(page, "b");
 });
 
+test("back to a page of the server that replaced another one", async ({
+  page,
+}) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#replace-uri");
+  await title(page, "two");
+  await expect(page).toHaveURL(/\/two$/);
+  await page.goBack();
+  await title(page, "b");
+  await page.goForward();
+  await title(page, "two");
+});
+
 test("change_page_uri with a fragment", async ({ page }) => {
   await open(page, "/client/a");
   await markDocument(page);
@@ -557,17 +573,88 @@ test("a page is left only once, even if its DOM is then removed", async ({
   expect(await logs(page)).toEqual(["opened", "left", "closed"]);
 });
 
-test("a page closes what it opens after the user has left it", async ({
+for (const [name, start] of [
+  ["a page", "/client/a"],
+  ["the first page", "/client/later"],
+])
+  test(`${name} closes what it opens after the user has left it`, async ({
+    page,
+  }) => {
+    await recordLogs(page);
+    await open(page, start);
+    await markDocument(page);
+    if (start !== "/client/later") await page.click("#to-later");
+    await title(page, "later");
+    await page.click("#to-a");
+    await title(page, "a");
+    expect(await logs(page)).toEqual(["left"]);
+    await answer(page);
+    expect(await logs(page)).toEqual(["left", "opened", "closed"]);
+    expect(await path(page)).toBe("/client/a");
+  });
+
+test("a page that keeps its DOM too late", async ({ page }) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-keep");
+  await title(page, "keep");
+  await page.click("#to-a");
+  await title(page, "a");
+  await answer(page);
+  // The page "keep" again, and not the DOM of "a"
+  await page.goBack();
+  await title(page, "keep");
+});
+
+test("a thread of the program changes the URL of any page", async ({
   page,
 }) => {
-  await recordLogs(page);
   await open(page, "/client/a");
   await markDocument(page);
   await page.click("#to-later");
   await title(page, "later");
+  await page.evaluate(() => window.dispatchEvent(new Event("program")));
+  expect(await path(page)).toBe("/client/b");
+});
+
+test("a page starts a thread outside of any page", async ({ page }) => {
+  await open(page, "/client/later");
+  await markDocument(page);
   await page.click("#to-a");
   await title(page, "a");
-  expect(await logs(page)).toEqual(["left"]);
+  await page.evaluate(() => window.dispatchEvent(new Event("outside")));
+  expect(await path(page)).toBe("/client/b");
+});
+
+test("a page asks for itself after the user has left it", async ({ page }) => {
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#to-again");
+  await title(page, "again");
+  await page.click("#to-main");
+  await title(page, "main");
   await answer(page);
-  expect(await logs(page)).toEqual(["left", "opened", "closed"]);
+  await title(page, "again");
+  await expect(page).toHaveURL(/\/again#title$/);
+});
+
+test("back, before the server generates the replacement", async ({ page }) => {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  await page.click("#replace-late");
+  await page.goBack();
+  await title(page, "b");
+  let requests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/client/late")) requests++;
+  });
+  await answer(page);
+  await page.waitForTimeout(200);
+  expect(requests).toBe(0);
+  await title(page, "b");
+  await expect(page).toHaveURL(/\/client\/b$/);
+  await page.goForward();
+  await title(page, "a");
 });
