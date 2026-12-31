@@ -18,7 +18,7 @@
  *)
 
 (** Allows Ocsigen's extension to access Eliom data. See the Eliom
-    manual for more information about {{!page-"workflow-configuration".extensions}Eliom's extensions} *)
+    manual for more information about {{!//workflow/page-configuration.extensions}Eliom's extensions} *)
 
 type eliom_extension_sig = unit -> Ocsigen.Extensions.answer Lwt.t
 (** Type of the function that must be registered to declare an eliom extension. *)
@@ -30,7 +30,7 @@ val register_eliom_extension : eliom_extension_sig -> unit
 val get_eliom_extension : unit -> eliom_extension_sig
 
 val run_eliom_extension :
-   eliom_extension_sig
+     eliom_extension_sig
   -> float
   -> Common.info
   -> Common.sitedata

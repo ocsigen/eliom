@@ -22,9 +22,10 @@ include Ocsigen_lib_base
 include (
   Lib_base :
     module type of Lib_base
-    with type 'a Int64_map.t = 'a Lib_base.Int64_map.t
-    with type 'a String_map.t = 'a Lib_base.String_map.t
-    with type 'a Int_map.t = 'a Lib_base.Int_map.t)
+      with type 'a Int64_map.t = 'a Lib_base.Int64_map.t
+      with type 'a String_map.t = 'a Lib_base.String_map.t
+      with type 'a Int_map.t = 'a Lib_base.Int_map.t
+)
 
 (*****************************************************************************)
 
@@ -33,7 +34,17 @@ module Url = struct
   include Url_base
 
   let decode = Url.urldecode
-  let encode ?plus s = Url.urlencode ?with_plus:plus s
+  let encoded_space = Regexp.regexp_string "%20"
+
+  (* Encode slashes, + and spaces as the server does: the slashes, since a
+     slash in a segment of a path must not separate segments, + always, and
+     spaces as + with [~plus:true] (the default) or %20. [Url.urlencode] keeps
+     the slashes and writes spaces %20; its [?with_plus] tells whether + is
+     encoded. *)
+  let encode ?(plus = true) s =
+    let s = String.concat "%2F" (String.split_on_char '/' (Url.urlencode s)) in
+    if plus then Regexp.global_replace encoded_space s "+" else s
+
   let make_encoded_parameters = Url.encode_arguments
   let split_path = Url.path_of_path_string
   let ssl_re = Regexp.regexp "^(https?):\\/\\/"
@@ -43,11 +54,12 @@ module Url = struct
       (fun r -> Regexp.matched_group r 1 = Some "https")
       (Regexp.string_match ssl_re s 0)
 
-  let resolve s =
+  let browser_url s : Dom_html.location Js.t =
     let a = Dom_html.createA Dom_html.document in
     a##.href := Js.string s;
-    Js.to_string a##.href
+    Js.Unsafe.coerce a
 
+  let resolve s = Js.to_string (browser_url s)##.href
   let has_get_args url = String.contains url '?'
 
   let add_get_args url get_args =
@@ -64,6 +76,21 @@ module Url = struct
     | Url.Https {Url.hu_path = path; _}
     | Url.File {Url.fu_path = path; _} ->
         path
+
+  let raw_path_re =
+    Regexp.regexp "^([a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*)?/?([^?#]*)"
+
+  let decode_segment s =
+    decode (String.concat "%2B" (String.split_on_char '+' s))
+
+  (* Js_of_ocaml decodes the path before splitting it. As [Common.sub_path] on
+     the server, we split it first: a slash written %2F does not separate two
+     segments, and + is not a space. *)
+  let decoded_path_of_url_string s =
+    Option.bind (Regexp.string_match raw_path_re s 0) (fun r ->
+        Regexp.matched_group r 2
+    )
+    |> Option.value ~default:"" |> split_path |> List.map decode_segment
 
   let path_of_url_string s =
     match Url.url_of_string s with
@@ -94,7 +121,8 @@ let _ =
   Lwt.async_exception_hook :=
     fun exn ->
       Logs.err ~src:eliom_logs_src (fun fmt ->
-        fmt "Lwt.async: %s%a" (Printexc.to_string exn) pp_js_stack exn)
+          fmt "Lwt.async: %s%a" (Printexc.to_string exn) pp_js_stack exn
+      )
 
 let trace fmts =
   if Config.get_tracing ()
@@ -132,7 +160,8 @@ let to_json ?typ s =
   | _ -> (
     match typ with
     | Some typ -> Deriving_Json.to_string typ s
-    | None -> Js.to_string (Json.output s))
+    | None -> Js.to_string (Json.output s)
+  )
 
 let of_json ?typ v =
   match Sys.backend_type with
@@ -140,7 +169,8 @@ let of_json ?typ v =
   | _ -> (
     match typ with
     | Some typ -> Deriving_Json.from_string typ v
-    | None -> assert false)
+    | None -> assert false
+  )
 
 let encode_header_value ~typ x =
   (* We remove end of lines *)
@@ -150,8 +180,23 @@ let unmarshal_js var = Marshal.from_string (Js.to_bytestring var) 0
 
 type file_info = File.file Js.t
 
-let make_cryptographic_safe_string ?len:_ () =
-  failwith "make_cryptographic_safe_string not implemented client-side"
+(* js_of_ocaml has bindings (Crypto) only since version 6.5 *)
+let get_random_values (a : Typed_array.uint8Array Js.t) : unit =
+  Js.Optdef.case Js.Unsafe.global##.crypto
+    (fun () ->
+      failwith
+        "make_cryptographic_safe_string: the JavaScript object crypto is not \
+         available"
+    )
+    (fun crypto -> ignore (crypto##getRandomValues a))
+
+let make_cryptographic_safe_string ?(len = 27) () =
+  let alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+  in
+  let random = new%js Typed_array.uint8Array len in
+  get_random_values random;
+  String.init len (fun i -> alphabet.[Typed_array.unsafe_get random i land 63])
 
 module Dom_reference = struct
   class type ['a, 'b] map = object
@@ -179,9 +224,10 @@ module Dom_reference = struct
       Js.Optdef.get
         (retain_map##get node)
         (fun () ->
-           let m = create_map () in
-           retain_map##set node m;
-           m)
+          let m = create_map () in
+          retain_map##set node m;
+          m
+        )
     in
     m##set key (Obj.repr keep)
 
@@ -196,6 +242,7 @@ module Dom_reference = struct
     Js.Optdef.iter
       (retain_map##get src)
       (fun m ->
-         Js.Optdef.iter (m##get key) (fun keep -> retain dst ~key ~keep);
-         m##delete key)
+        Js.Optdef.iter (m##get key) (fun keep -> retain dst ~key ~keep);
+        m##delete key
+      )
 end

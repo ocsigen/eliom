@@ -21,14 +21,14 @@
 (** Creation and manipulation of Eliom services.
 
     See the Eliom manual for a detailed introduction to the concept of
-    {{!page-"server-services"}Eliom services}.
+    {{!//server/services/page-types}Eliom services}.
 
-    See {!create} for the main service creation function.x *)
+    See {!create} for the main service creation function. *)
 
 include Service_sigs.S
 
 val create :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool
@@ -43,7 +43,7 @@ val create :
   -> ('gp, 'pp, 'm, 'att, 'co, non_ext, reg, 'tipo, 'gn, 'pn, non_ocaml) t
 (** {b Service definition}
 
-    The function [create ~id ~path ()] creates a service
+    The function [create ~path ~meth ()] creates a service
     ({!Service_sigs.S.t}) identified as per [path] and accepting
     parameters as per [meth]. See {!Service_sigs.S.path_option}
     and {!Service_sigs.TYPES.meth} for the respective arguments.
@@ -66,6 +66,15 @@ val create :
     before (resp. after) other services, put a higher (resp. lower)
     priority.
 
+    If the optional argument [~keep_nl_params:`Persistent]
+    (resp. [~keep_nl_params:`All]) is given, all links towards that
+    service will keep persistent (resp. all) non localized GET
+    arguments of the current service. The default is [`Persistent]. For
+    {!create_attached_get} and {!create_attached_post}, it is the value of
+    [fallback]. See the eliom manual for more information about
+    {{!//server/services/page-parameters.nonlocalizedparameters}non localized
+    parameters}.
+
     The remaining arguments are ignored for services identified by a
     path (constructor [Path]).
 
@@ -76,19 +85,12 @@ val create :
     [~max_use] argument specifies that the service can be used only
     a fixed number of times. The default is "no limitation".
 
-    If the optional argument [~keep_nl_params:`Persistent]
-    (resp. [~keep_nl_params:`All]) is given, all links towards that
-    service will keep persistent (resp. all) non localized GET
-    arguments of the current service. The default is [`None]. See
-    the eliom manual for more information about {{!page-"server-params".nonlocalizedparameters}non localized
-    parameters}.
-
     The optional [~name] argument provides a name for the service;
     otherwise, it will be anonymous (with an auto-generated internal
     name).
 
     If the optional [~csrf_safe] argument is [true], we create a
-    {{!page-"server-security".csrf}"CSRF-safe"
+    {{!//server/page-security.csrf}"CSRF-safe"
     service}. In that case the [~name] argument is ignored. The
     default is [false].
 
@@ -96,7 +98,7 @@ val create :
     respectively correspond to the [~scope] and [~secure] arguments
     that will be given to the associated [register]
     function. Otherwise the registration will fail with
-    {Service.Wrong_session_table_for_CSRF_safe_coservice}. See
+    [Service.Wrong_session_table_for_CSRF_safe_coservice]. See
     {!Registration.Html.register},
     {!Registration.App.register} or any other
     {!Registration}[.*.register] functions for a description
@@ -112,7 +114,7 @@ val create :
     get this exception.}  *)
 
 val create_attached_get :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool
@@ -122,31 +124,33 @@ val create_attached_get :
   -> ?keep_nl_params:[`All | `Persistent | `None]
   -> fallback:
        ( unit
-         , unit
-         , get
-         , att
-         , non_co
-         , non_ext
-         , _
-         , [`WithoutSuffix]
-         , unit
-         , unit
-         , non_ocaml )
-         t
-  -> get_params:('gp, [`WithoutSuffix], 'gn) Parameter.params_type
-  -> unit
-  -> ( 'gp
        , unit
        , get
        , att
-       , co
+       , non_co
        , non_ext
-       , reg
+       , _
        , [`WithoutSuffix]
-       , 'gn
        , unit
-       , non_ocaml )
+       , unit
+       , non_ocaml
+       )
        t
+  -> get_params:('gp, [`WithoutSuffix], 'gn) Parameter.params_type
+  -> unit
+  -> ( 'gp
+     , unit
+     , get
+     , att
+     , co
+     , non_ext
+     , reg
+     , [`WithoutSuffix]
+     , 'gn
+     , unit
+     , non_ocaml
+     )
+     t
 (** [create_attached_get ~fallback ~get_params ()] attaches a new service on
     the path of [fallback]. The new service implements the GET method
     and accepts [get_params], in addition to an
@@ -156,7 +160,7 @@ val create_attached_get :
     optional parameters see {!create}. *)
 
 val create_attached_post :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool
@@ -178,20 +182,21 @@ val create_attached_post :
     description of the optional parameters see {!create}. *)
 
 val attach :
-   fallback:(unit, unit, get, att, _, non_ext, _, _, unit, unit, 'return1) t
+     fallback:(unit, unit, get, att, _, non_ext, _, _, unit, unit, 'return1) t
   -> service:
        ( 'get
-         , 'post
-         , 'meth
-         , non_att
-         , co
-         , non_ext
-         , _
-         , ([< `WithoutSuffix] as 'sf)
-         , 'gn
-         , 'pn
-         , 'return )
-         t
+       , 'post
+       , 'meth
+       , non_att
+       , co
+       , non_ext
+       , _
+       , ([< `WithoutSuffix] as 'sf)
+       , 'gn
+       , 'pn
+       , 'return
+       )
+       t
   -> unit
   -> ('get, 'post, 'meth, att, co, non_ext, non_reg, 'sf, 'gn, 'pn, 'return) t
 (** [attach ~fallback ~service ()] attaches the preexisting pathless
@@ -221,7 +226,7 @@ val register_eliom_module : string -> (unit -> unit) -> unit
     replace the previous one. *)
 
 val unregister :
-   ?scope:[< Common.scope]
+     ?scope:[< Common.scope]
   -> ?secure:bool
   -> (_, _, _, _, _, non_ext, _, _, _, _, _) t
   -> unit
@@ -233,49 +238,55 @@ val unregister :
     documentation of those functions for a description of the [~scope]
     and [~secure] optional parameters. *)
 
+val allow_unregistered : (_, _, _, _, _, _, reg, _, _, _, _) t -> unit
+(** [allow_unregistered service] tells that [service], created during the
+    initialisation of a site, may be left unregistered at the end of the
+    initialisation: a service with a path does not prevent the server from
+    starting, and a non-attached coservice is not reported by a warning. The
+    service may still be registered, during the initialisation or later,
+    during requests. This is for a service registered for each request or
+    client process, or for a service that a library creates for a feature
+    that applications may not use. Attached coservices are never checked,
+    so it has no effect on them, nor outside the initialisation of a
+    site.
+
+    Services are checked by path, or by name for non-attached coservices:
+    if [service] is registered as well, another service with the same path
+    or name left unregistered is not reported either. *)
+
 val is_external : (_, _, _, _, _, _, _, _, _, _, _) t -> bool
 (** Returns whether it is an external service or not. *)
 
 (**/**)
 
-val registered_later : (_, _, _, _, _, _, _, _, _, _, _) t -> unit
-(** [registered_later service] tells that [service], created during the
-    initialisation of a site, is registered later, during requests: it is not
-    reported as unregistered at the end of the initialisation. *)
-
 val pre_applied_parameters :
-   (_, _, _, _, _, _, _, _, _, _, _) t
+     (_, _, _, _, _, _, _, _, _, _, _) t
   -> (string * string) list Lib.String.Table.t * (string * string) list
 
 val new_state : unit -> string
 
 val untype :
-   ('a, 'b, 'meth, 'attached, 'co, 'ext, 'd, 'e, 'f, 'g, 'rr) t
+     ('a, 'b, 'meth, 'attached, 'co, 'ext, 'd, 'e, 'f, 'g, 'rr) t
   -> ('a, 'b, 'meth, 'attached, 'co, 'ext, 'd, 'e, 'f, 'g, 'return) t
 
 val set_delayed_get_or_na_registration_function :
-   Common.tables
-  -> int
-  -> (sp:Common.server_params -> string)
-  -> unit
+  Common.tables -> int -> (sp:Common.server_params -> string) -> unit
 
 val set_delayed_post_registration_function :
-   Common.tables
+     Common.tables
   -> int
   -> (sp:Common.server_params -> Common.att_key_serv -> string)
   -> unit
 
 val set_send_appl_content :
-   (_, _, _, _, _, _, _, _, _, _, _) t
-  -> send_appl_content
-  -> unit
+  (_, _, _, _, _, _, _, _, _, _, _) t -> send_appl_content -> unit
 
 exception Wrong_session_table_for_CSRF_safe_coservice
 
 val eliom_appl_answer_content_type : string
 
 val create_ocaml :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool
@@ -290,7 +301,7 @@ val create_ocaml :
   -> ('gp, 'pp, 'm, 'att, 'co, non_ext, reg, 'tipo, 'gn, 'pn, 'ret ocaml) t
 
 val create_unsafe :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool
@@ -305,7 +316,7 @@ val create_unsafe :
   -> ('gp, 'pp, 'm, 'att, 'co, non_ext, reg, 'tipo, 'gn, 'pn, 'ret) t
 
 val create_attached_get_unsafe :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool
@@ -319,7 +330,7 @@ val create_attached_get_unsafe :
   -> ('gp, unit, get, att, co, non_ext, reg, 'tipo, 'gn, unit, _) t
 
 val create_attached_post_unsafe :
-   ?name:string
+     ?name:string
   -> ?csrf_safe:bool
   -> ?csrf_scope:[< Common.user_scope]
   -> ?csrf_secure:bool

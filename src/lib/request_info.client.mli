@@ -72,9 +72,14 @@ val get_csp_ssl : unit -> bool
 (**/**)
 
 val get_request_template : unit -> string option
-val ssl_ : bool
 
-type raw_post_data = unit
+(* From the URL of the page *)
+
+val ssl_ : bool
+val host_ : string
+val port_ : int
+
+type raw_post_data = (string * string) option
 
 val raw_post_data : unit -> _ Lwt.t
 val client_app_initialised : bool ref
@@ -89,23 +94,22 @@ val get_csp_server_port_sp : Common.server_params -> int
 val get_csp_ssl_sp : Common.server_params -> bool
 
 val get_nl_get_params_sp :
-   Common.server_params
-  -> (string * string) list String.Table.t
+  Common.server_params -> (string * string) list String.Table.t
 
 val get_persistent_nl_get_params_sp :
-   Common.server_params
-  -> (string * string) list String.Table.t
+  Common.server_params -> (string * string) list String.Table.t
 
 val get_sess_info : unit -> Common.sess_info
 
+val init_session_info :
+  path:Url.path -> all_get_params:(string * string) list -> unit
+(* For a page that no server sent *)
+
 val set_session_info :
-   uri:string
-  -> Common.sess_info
-  -> (unit -> 'a Lwt.t)
-  -> 'a Lwt.t
+  path:Url.path -> Common.sess_info -> (unit -> 'a Lwt.t) -> 'a Lwt.t
 
 val update_session_info :
-   path:Url.path
+     path:Url.path
   -> all_get_params:(string * string) list
   -> all_post_params:(string * string) list option
   -> (unit -> 'a Lwt.t)

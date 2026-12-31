@@ -21,7 +21,7 @@
 
     {b Please read Eliom's manual before this page
     to learn how to use
-    {{!page-"server-params"}service parameters}. }
+    {{!//server/services/page-parameters}service parameters}. }
     *)
 
 module type S = sig
@@ -87,48 +87,44 @@ module type S = sig
   (** {2 Basic types of pages parameters} *)
 
   val int :
-     string
-    -> (int, [`WithoutSuffix], [`One of int] param_name) params_type
+    string -> (int, [`WithoutSuffix], [`One of int] param_name) params_type
   (** [int s] means that the service takes an integer as the parameter
       named [s]. *)
 
   val int32 :
-     string
-    -> (int32, [`WithoutSuffix], [`One of int32] param_name) params_type
+    string -> (int32, [`WithoutSuffix], [`One of int32] param_name) params_type
   (** [int32 s] means that the service takes a 32-bit integer as the
       parameter named [s]. *)
 
   val int64 :
-     string
-    -> (int64, [`WithoutSuffix], [`One of int64] param_name) params_type
+    string -> (int64, [`WithoutSuffix], [`One of int64] param_name) params_type
   (** [int64 s] means that the service takes a 64-bit integer as the
       parameter named [s]. *)
 
   val float :
-     string
-    -> (float, [`WithoutSuffix], [`One of float] param_name) params_type
+    string -> (float, [`WithoutSuffix], [`One of float] param_name) params_type
   (** [float s] means that the service takes a float as the parameter
       named [s]. *)
 
   val string :
-     string
+       string
     -> (string, [`WithoutSuffix], [`One of string] param_name) params_type
   (** [string s] means that the service takes a string as the parameter
       named [s]. *)
 
   val bool :
-     string
-    -> (bool, [`WithoutSuffix], [`One of bool] param_name) params_type
+    string -> (bool, [`WithoutSuffix], [`One of bool] param_name) params_type
   (** [bool s] means that the service takes a Boolean as the parameter
       named [s]. (To be used, for example, with Boolean
       checkboxes.) *)
 
   val file :
-     string
+       string
     -> ( Lib.file_info
-         , [`WithoutSuffix]
-         , [`One of Lib.file_info] param_name )
-         params_type
+       , [`WithoutSuffix]
+       , [`One of Lib.file_info] param_name
+       )
+       params_type
   (** [file s] means that the service takes a file as the parameter
       named [s]. *)
 
@@ -141,18 +137,19 @@ module type S = sig
       type="image" ...>]. *)
 
   val coordinates :
-     string
+       string
     -> ( coordinates
-         , [`WithoutSuffix]
-         , [`One of coordinates] param_name )
-         params_type
+       , [`WithoutSuffix]
+       , [`One of coordinates] param_name
+       )
+       params_type
   (** [coordinates s] means that the service takes as parameters the
       coordinates of a point in an [<input type="image" ...>]. *)
 
   (** {2 Composing types of pages parameters} *)
 
   val ( ** ) :
-     ('a, [`WithoutSuffix], 'b) params_type
+       ('a, [`WithoutSuffix], 'b) params_type
     -> ('c, ([< `WithoutSuffix | `Endsuffix] as 'e), 'd) params_type
     -> ('a * 'c, 'e, 'b * 'd) params_type
   (** The combinator [p1 ** p2] allows one to define a service that
@@ -160,31 +157,31 @@ module type S = sig
       should expect a pair [(p1, p2)]. *)
 
   val prod :
-     ('a, [`WithoutSuffix], 'b) params_type
+       ('a, [`WithoutSuffix], 'b) params_type
     -> ('c, ([< `WithoutSuffix | `Endsuffix] as 'e), 'd) params_type
     -> ('a * 'c, 'e, 'b * 'd) params_type
   (** Same as {!(**)}. *)
 
   val sum :
-     ('a, [`WithoutSuffix], 'b) params_type
+       ('a, [`WithoutSuffix], 'b) params_type
     -> ('c, [`WithoutSuffix], 'd) params_type
     -> (('a, 'c) binsum, [`WithoutSuffix], 'b * 'd) params_type
   (** The combinator [sum p1 p2] allows one to define service that
       expect either the parameter [p1] or the parameter [p2].  *)
 
   val opt :
-     ('a, [`WithoutSuffix], 'b) params_type
+       ('a, [`WithoutSuffix], 'b) params_type
     -> ('a option, [`WithoutSuffix], 'b) params_type
   (** The combinator [opt p] allows defining optional parameters. *)
 
   val neopt :
-     ('a, [`WithoutSuffix], 'b) params_type
+       ('a, [`WithoutSuffix], 'b) params_type
     -> ('a option, [`WithoutSuffix], 'b) params_type
   (** The combinator [neopt p] allows defining an optional parameter
       assumed to be None if empty. *)
 
   val radio :
-     (string -> ('a, [`WithoutSuffix], [`One of 'b] param_name) params_type)
+       (string -> ('a, [`WithoutSuffix], [`One of 'b] param_name) params_type)
     -> string
     -> ('a option, [`WithoutSuffix], [`Radio of 'b] param_name) params_type
   (** A parameter as [radio f s] specifies that the service takes an
@@ -195,10 +192,11 @@ module type S = sig
   val any : ((string * string) list, [`WithoutSuffix], unit) params_type
   (** Use this if you want to take any parameters.  The service will
       answer to all the request, and get all parameters as an
-      association list of strings. *)
+      association list of strings. It cannot be used in a suffix
+      (see {!all_suffix}). *)
 
   val set :
-     (string -> ('a, [`WithoutSuffix], [`One of 'b] param_name) params_type)
+       (string -> ('a, [`WithoutSuffix], [`One of 'b] param_name) params_type)
     -> string
     -> ('a list, [`WithoutSuffix], [`Set of 'b] param_name) params_type
   (** Use this if you want your service to take several parameters
@@ -210,17 +208,26 @@ module type S = sig
       unspecified.  *)
 
   val list :
-     string
+       string
     -> ('a, [`WithoutSuffix], 'b) params_type
     -> ('a list, [`WithoutSuffix], 'b listnames) params_type
   (** The service takes a list of parameters. The first parameter of
       this function is the name of the list. The service handler will
       receive a list of values. To create the form, an iterator of
       type {!Parameter.listnames} is given to generate the name
-      for each value. *)
+      for each value.
+
+      An element can have no parameter in the request, for example a box
+      that is not checked. At most 10,000 such elements are accepted per
+      decoding, for all the lists together: with more, the request is refused
+      with {!Common.Eliom_Wrong_parameter}.
+
+      To find these elements, the names of the parameters of an element must
+      not contain an index followed by a dot, such as ["a[5].b"], and two lists
+      of the same product must not have the same name. *)
 
   val suffix :
-     ?redirect_if_not_suffix:bool
+       ?redirect_if_not_suffix:bool
     -> ('s, [< `WithoutSuffix | `Endsuffix], 'sn) params_type
     -> ('s, [`WithSuffix], 'sn) params_type
   (** Tells that the parameter of the service handler is the suffix of
@@ -237,23 +244,29 @@ module type S = sig
       The value of a parameter of the suffix is a decoded segment of the
       path, which may contain slashes (written [%2F] in URLs) and [../]:
       only the [..] segments of the path are removed. Check it before using
-      it as a file name. *)
+      it as a file name.
+
+      A suffix cannot contain {!any}, {!unit}, a file, raw POST data or
+      non-localised parameters, and a list or a set must end the path,
+      even inside an option or a list: [suffix] raises [Invalid_argument]
+      otherwise, so that the error shows when the service is created. The
+      same holds for the first argument of {!suffix_prod}, whose second
+      argument, outside the path, has no such restriction. *)
 
   val all_suffix :
-     string
+       string
     -> (string list, [`Endsuffix], [`One of string list] param_name) params_type
   (** Takes the whole suffix, as long as possible, as a (slash
       separated) string list. The slashes of the segments, even encoded ones
       ([%2F]), separate the elements, and [..] segments are removed. *)
 
   val all_suffix_string :
-     string
-    -> (string, [`Endsuffix], [`One of string] param_name) params_type
+    string -> (string, [`Endsuffix], [`One of string] param_name) params_type
   (** Takes the whole suffix, as long as possible, as a string, without
       [..] segments (see {!all_suffix}). *)
 
   val suffix_prod :
-     ?redirect_if_not_suffix:bool
+       ?redirect_if_not_suffix:bool
     -> ('s, [< `WithoutSuffix | `Endsuffix], 'sn) params_type
     -> ('a, [`WithoutSuffix], 'an) params_type
     -> ('s * 'a, [`WithSuffix], 'sn * 'an) params_type
@@ -266,8 +279,7 @@ module type S = sig
       320)] to the service handler.  *)
 
   val suffix_const :
-     string
-    -> (unit, [`WithoutSuffix], [`One of unit] param_name) params_type
+    string -> (unit, [`WithoutSuffix], [`One of unit] param_name) params_type
   (** [suffix_const v] is used only inside suffixes. It does nothing
       for regular parameters. It specifies that the service takes a
       constant parameter inside the suffix, whose value must be [v].
@@ -279,7 +291,7 @@ module type S = sig
   (** marshaled OCaml values of type 'a *)
 
   val ocaml :
-     string
+       string
     -> 'a Deriving_Json.t
     -> ('a, [`WithoutSuffix], [`One of 'a ocaml] param_name) params_type
   (** [ocaml s] tells that the service is expecting some caml (client
@@ -291,7 +303,13 @@ module type S = sig
       multipart data, it is possible to get it as a stream of strings.
       The first element of the pair is the content-type.  This kind of
       parameter cannot be combined with others. It is not possible to
-      create a form towards a service taking such a parameter. *)
+      create a form towards a service taking such a parameter.
+
+      On the client, it is an optional pair of strings: the content type and
+      the content, for example [Some ("application/json", json)]. The bytes of
+      the content are sent unchanged. If the content type is empty, it is not
+      sent. With [None], the request has no body. If the service has a
+      client-side handler, only [Client.change_page] calls it. *)
 
   val raw_post_data :
     (raw_post_data, [`WithoutSuffix], no_param_name) params_type
@@ -301,7 +319,7 @@ module type S = sig
   type ('a, +'b, 'names) non_localized_params constraint 'b = [< suff]
 
   val make_non_localized_parameters :
-     prefix:string
+       prefix:string
     -> name:string
     -> ?persistent:bool
     -> ('a, [`WithoutSuffix], 'b) params_type
@@ -324,14 +342,13 @@ module type S = sig
   val empty_nl_params_set : nl_params_set
 
   val add_nl_parameter :
-     nl_params_set
+       nl_params_set
     -> ('a, [< `WithSuffix | `WithoutSuffix], _) non_localized_params
     -> 'a
     -> nl_params_set
 
   val get_nl_params_names :
-     (_, [< `WithSuffix | `WithoutSuffix], 'a) non_localized_params
-    -> 'a
+    (_, [< `WithSuffix | `WithoutSuffix], 'a) non_localized_params -> 'a
 
   val get_to_and_of : ('a, 'b, 'c) params_type -> 'a to_and_of
   (** Given a parameter type, get the two functions that converts from
@@ -346,7 +363,7 @@ module type S = sig
   (**/**)
 
   val walk_parameter_tree :
-     [`One of string] param_name
+       [`One of string] param_name
     -> ('a, 'b, 'c) params_type
     -> 'a to_and_of option
 
@@ -354,14 +371,12 @@ module type S = sig
   val contains_suffix : ('a, 'b, 'c) params_type -> bool option
 
   val add_pref_params :
-     string
-    -> ('a, 'b, 'c) params_type
-    -> ('a, 'b, 'c) params_type
+    string -> ('a, 'b, 'c) params_type -> ('a, 'b, 'c) params_type
 
   type params = (string * Mod_parameters.param) list
 
   val construct_params :
-     params Lib.String.Table.t
+       params Lib.String.Table.t
     -> ('a, [< `WithSuffix | `WithoutSuffix], 'b) params_type
     -> 'a
     -> string list option * string
@@ -369,19 +384,19 @@ module type S = sig
   val construct_params_string : params -> string
 
   val construct_params_list_raw :
-     params Lib.String.Table.t
+       params Lib.String.Table.t
     -> ('a, [< `WithSuffix | `WithoutSuffix], 'b) params_type
     -> 'a
     -> string list option * params Lib.String.Table.t * params
 
   val construct_params_list :
-     params Lib.String.Table.t
+       params Lib.String.Table.t
     -> ('a, [< `WithSuffix | `WithoutSuffix], 'b) params_type
     -> 'a
     -> string list option * params
 
   val reconstruct_params :
-     sp:Common.server_params
+       sp:Common.server_params
     -> ('a, [< `WithSuffix | `WithoutSuffix], 'c) params_type
     -> (string * string) list Lwt.t option
     -> (string * Lib.file_info) list Lwt.t option
@@ -395,12 +410,12 @@ module type S = sig
   val string_of_param_name : 'a param_name -> string
 
   val nl_prod :
-     ('a, 'su, 'an) params_type
+       ('a, 'su, 'an) params_type
     -> ('s, [`WithoutSuffix], 'sn) non_localized_params
     -> ('a * 's, 'su, 'an * 'sn) params_type
 
   val remove_from_nlp :
-     (string * 'c) list Lib.String.Table.t
+       (string * 'c) list Lib.String.Table.t
     -> ('a, [< `WithSuffix | `WithoutSuffix], 'b) params_type
     -> (string * 'c) list Lib.String.Table.t
 

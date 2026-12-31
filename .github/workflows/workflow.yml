@@ -2,11 +2,13 @@ name: Main workflow
 
 on:
   pull_request:
+    # ready_for_review adds the macOS job, which draft PRs skip
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - master
   schedule:
-    # Prime the caches every Monday
+    # Every Monday: prime the caches, and test js_of_ocaml master
     - cron: 0 1 * * MON
 
 concurrency:
@@ -18,12 +20,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - macos-latest
-          - ubuntu-latest
+        # Draft PRs skip macOS: the organisation runs only 5 macOS jobs at
+        # a time.
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest"]' || '["macos-latest", "ubuntu-latest"]') }}
         ocaml-compiler:
           - 5
           - 4
+        # OCaml 4 on Linux only: macOS-specific bugs show with OCaml 5.
+        exclude:
+          - os: macos-latest
+            ocaml-compiler: 4
 
     runs-on: ${{ matrix.os }}
 
@@ -36,28 +42,54 @@ jobs:
         with:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
           opam-pin: false
+          dune-cache: true
 
+      # The client tests run under Node.js; WebAssembly GC needs Node.js 22
+      # or later.
+      - name: Set-up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # wasm_of_ocaml needs Binaryen 120 or later
       - name: Set-up Binaryen
         uses: Aandreba/setup-binaryen@v1.0.0
         with:
           token: ${{ github.token }}
 
-      # Eliom needs ocsipersist >= 3.1, released on GitHub but not yet
-      # published on opam (ocaml/opam-repository#30818). The version must be
-      # explicit: opam infers a pinned package's version from opam-repository
-      # (2.1.0) when the project declares none.
-      - run: opam pin -yn ocsipersist-lib.3.1.2 git+https://github.com/ocsigen/ocsipersist#3.1.2
-      - run: opam pin -yn ocsipersist.3.1.2 git+https://github.com/ocsigen/ocsipersist#3.1.2
-      # Storage backend of the tests.
-      - run: opam pin -yn ocsipersist-sqlite.3.1.2 git+https://github.com/ocsigen/ocsipersist#3.1.2
-      # Published js_of_ocaml (6.3.2) caps at ocaml < 5.5; pin master for
-      # 5.5 support (also pulls wasm_of_ocaml, hence the binaryen set-up).
-      - run: opam pin -y git+https://github.com/ocsigen/js_of_ocaml#master
+      # The weekly run also tests js_of_ocaml master
+      - if: github.event_name == 'schedule' && runner.os == 'Linux' && matrix.ocaml-compiler == 5
+        run: opam pin -y git+https://github.com/ocsigen/js_of_ocaml#master
       - run: opam install . --deps-only --with-test -y
 
       - run: opam exec -- dune build -p eliom,eliom-compat
 
       - run: opam exec -- dune runtest -p eliom,eliom-compat
+
+      # Browser tests (test/e2e), not required to pass for now
+      - name: Browser tests
+        id: e2e
+        if: runner.os == 'Linux' && matrix.ocaml-compiler == 5
+        continue-on-error: true
+        working-directory: test/e2e
+        env:
+          E2E_BROWSERS: chromium,firefox,webkit
+        run: |
+          opam exec -- dune build @app/all
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+          npx playwright test
+
+      # With continue-on-error, failure() stays false: test the outcome
+      - name: Upload the logs of the browser tests
+        if: steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests
+          path: |
+            test/e2e/server-data/**/*.log
+            test/e2e/test-results/
+          if-no-files-found: ignore
 
   lint-fmt:
     runs-on: ubuntu-latest

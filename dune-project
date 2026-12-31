@@ -3,7 +3,7 @@
 (cram enable)
 
 (name eliom)
-(version 13.0~dev)
+(version 13.0.0)
 (maintainers dev@ocsigen.org)
 (authors dev@ocsigen.org)
 (license "LGPL-2.1-only WITH OCaml-LGPL-linking-exception")
@@ -42,8 +42,9 @@ The client-side code is compiled to JS using Ocsigen Js_of_ocaml or to Wasm usin
   logs
   (tyxml (and (>= 5.0) (< 6.0)))
   (ocsigenserver (and (>= 8.0) (< 9.0)))
-  (ipaddr (>= 2.1))
   (reactiveData (>= 0.2.1))
+  ; Used by Eliom and in its interface (Re.re); ocsigenserver needs 1.11
+  (re (>= 1.11))
   base-bytes
   (ocsipersist (and (>= 3.1) (< 4.0)))
   (xml-light (>= "2.5"))

@@ -1,9 +1,14 @@
-; Eliom manual pages (odoc .mld), compiled in place with the API by
-; `dune build @doc` and installed with the package, so they appear on ocaml.org
-; and resolve {{!page-X}} / {!Module} references against the API.
+; Eliom manual pages (odoc .mld), installed with the package under
+; odoc-pages/, where odoc_driver (ocaml.org, wodoc) builds them with the API.
+; The manual is a tree: each subdirectory is a group of the navigation (its
+; index.mld gives the group title and the order of its pages), installed
+; with the same path.
 
 (documentation
- (package eliom))
+ (package eliom)
+ (files
+  (glob_files_rec
+   (*.mld with_prefix .))))
 
 ; The per-package odoc configuration must sit at the root of the installed
 ; doc directory, next to odoc-pages/, for odoc_driver to find it.

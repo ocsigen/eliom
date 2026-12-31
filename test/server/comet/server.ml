@@ -3,24 +3,19 @@
    (Eliom_test_client.Comet_info). *)
 
 open Eliom
+open Eliom_test_services
 open Lwt.Syntax
 module P = Parameter
 module V = Reference.Volatile
 module Info = Eliom_test_client.Comet_info
 
-let text s = Lwt.return (s, "text/plain")
-
-let get path params =
-  Service.create ~path:(Service.Path path) ~meth:(Service.Get params) ()
-
-let string service f = Registration.String.register ~service f
 let tab_scope = Common.default_process_scope
 
 (* Requests waiting for data are answered after 1 s. *)
 let () = Config.set_comet_timeout 1.
 
 (* A channel of the client process of the request, whose stream is pushed by
-   /stateful/push and ended by /stateful/end *)
+   /stateful/push and ended by /stateful/end: the last one created *)
 
 let push_of_tab : (string option -> unit) option V.eref =
   V.eref ~scope:tab_scope None
@@ -32,12 +27,23 @@ let push_to_tab v =
 
 let () =
   string
-    (get ["stateful"; "create"] P.(opt (int "size")))
-    (fun size () ->
-       let stream, push = Lwt_stream.create () in
-       let channel = Comet.Channel.create ?size stream in
-       V.set push_of_tab (Some push);
-       text (Info.to_string (Info.of_channel channel)))
+    (get ["stateful"; "create"] P.(opt (int "size") ** opt (string "name")))
+    (fun (size, name) () ->
+      let stream, push = Lwt_stream.create () in
+      let channel = Comet.Channel.create ?size ?name stream in
+      V.set push_of_tab (Some push);
+      text (Info.to_string (Info.of_channel channel))
+    )
+
+let () =
+  string
+    (get ["stateful"; "create-from-events"] P.unit)
+    (fun () () ->
+      let event, push = React.E.create () in
+      let channel = Comet.Channel.create_from_events event in
+      V.set push_of_tab (Some (Option.iter (fun v -> push v)));
+      text (Info.to_string (Info.of_channel channel))
+    )
 
 let () =
   string
@@ -48,8 +54,9 @@ let () = string (get ["stateful"; "end"] P.unit) (fun () () -> push_to_tab None)
 
 let () =
   string (get ["discard"] P.unit) (fun () () ->
-    let* () = State.discard ~scope:Common.comet_client_process_scope () in
-    text "discarded")
+      let* () = State.discard ~scope:Common.comet_client_process_scope () in
+      text "discarded"
+  )
 
 (* Channels of the site *)
 
@@ -64,8 +71,7 @@ let site_channel ~name create =
     (fun v () -> push (Some v); text "pushed")
 
 let () =
-  site_channel ~name:"stateless"
-    (Comet.Channel.create ~scope:`Site ~name:"site");
+  site_channel ~name:"stateless" (Comet.Channel.create ~scope:`Site ~name:"site");
   site_channel ~name:"newest" (Comet.Channel.create_newest ~name:"newest")
 
 (* The channel "site", declared as a channel of another server, here the

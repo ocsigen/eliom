@@ -93,22 +93,24 @@ type full_state_name =
 [@@@warning "+39"]
 
 module Full_state_name_table = Map.Make (struct
-    type t = full_state_name
+  type t = full_state_name
 
-    let compare = compare
-  end)
+  let compare = compare
+end)
 
 (* The state cookies sent by a request, for each kind of state. The keys of
    the tables are the full state names. *)
 type state_cookies =
   { service_cookies : string Full_state_name_table.t
   ; data_cookies : string Full_state_name_table.t
-  ; persistent_cookies : string Full_state_name_table.t }
+  ; persistent_cookies : string Full_state_name_table.t
+  }
 
 let no_state_cookies =
   { service_cookies = Full_state_name_table.empty
   ; data_cookies = Full_state_name_table.empty
-  ; persistent_cookies = Full_state_name_table.empty }
+  ; persistent_cookies = Full_state_name_table.empty
+  }
 
 (******************************************************************)
 (* Service kinds: *)
@@ -117,10 +119,11 @@ let no_state_cookies =
 type csrf_info =
   { csrf_id : int  (** Unique id *)
   ; csrf_scope : user_scope
-    (** Scope of the delayed registration, if the service is registered
+        (** Scope of the delayed registration, if the service is registered
             in the global table *)
   ; csrf_secure : bool option
-    (** [?secure] parameter of the delayed registration, likewise *) }
+        (** [?secure] parameter of the delayed registration, likewise *)
+  }
 
 type att_key_serv =
   | SAtt_no (* regular service *)
@@ -219,7 +222,8 @@ type client_process_info =
   { cpi_ssl : bool
   ; cpi_hostname : string
   ; cpi_server_port : int
-  ; cpi_original_full_path : string list }
+  ; cpi_original_full_path : string list
+  }
 [@@deriving json]
 
 [@@@warning "+39"]
@@ -237,7 +241,7 @@ type sess_info =
   ; si_nonatt_info : na_key_req
   ; si_state_info : att_key_req * att_key_req
   ; si_previous_extension_error : int
-    (* HTTP error code sent by previous extension (default: 404) *)
+        (* HTTP error code sent by previous extension (default: 404) *)
   ; si_na_get_params : (string * string) list Lazy.t
   ; si_nl_get_params : (string * string) list String.Table.t
   ; si_nl_post_params : (string * string) list String.Table.t
@@ -248,7 +252,8 @@ type sess_info =
   ; si_ignored_get_params : (string * string) list
   ; si_ignored_post_params : (string * string) list
   ; si_client_process_info : client_process_info option
-  ; si_expect_process_data : bool Lazy.t }
+  ; si_expect_process_data : bool Lazy.t
+  }
 
 type eliom_js_page_data =
   { ejs_global_data : (Runtime.global_data * Wrap.unwrapper) option
@@ -258,7 +263,8 @@ type eliom_js_page_data =
   ; (* Client Attributes *)
     ejs_client_attrib_table : Runtime.RawXML.client_attrib_table
   ; (* Session info *)
-    ejs_sess_info : sess_info }
+    ejs_sess_info : sess_info
+  }
 
 (************ unwrapping identifiers *********************)
 
@@ -306,6 +312,10 @@ let make_actual_path path =
 
 let is_client_app = ref false
 
+(* False when there is no Eliom server at all: standalone mode of client
+   programs *)
+let has_server = ref true
+
 (* Special version for non localized parameters *)
 let prefixlength = String.length nl_param_prefix
 let prefixlengthminusone = prefixlength - 1
@@ -350,6 +360,117 @@ let filter_na_get_params =
   s = naservice_name || s = naservice_num
   || String.starts_with ~prefix:na_co_param_prefix s
 
+(* The parameters of a request that identify its service *)
+type service_params =
+  { svc_nonatt_info : na_key_req
+  ; svc_state_info : att_key_req * att_key_req  (** GET and POST states *)
+  ; svc_get_params : (string * string) list
+  ; svc_other_get_params : (string * string) list
+  ; svc_na_get_params : (string * string) list Lazy.t
+  ; svc_post_params : (string * string) list
+  }
+
+(* Removes from the GET and POST parameters of a request the ones that
+   identify its non-attached service or its state *)
+let get_service_params get_params post_params =
+  let post_naservice_name, na_post_params =
+    try
+      let n, pp = List.assoc_remove naservice_num post_params in
+      RNa_post' n, pp
+    with Not_found -> (
+      try
+        let n, pp = List.assoc_remove naservice_name post_params in
+        RNa_post_ n, pp
+      with Not_found -> RNa_no, []
+    )
+  in
+  match post_naservice_name with
+  | RNa_post_ _ | RNa_post' _ ->
+      (* POST non attached coservice *)
+      { svc_nonatt_info = post_naservice_name
+      ; svc_state_info = RAtt_no, RAtt_no
+      ; svc_get_params = []
+      ; svc_other_get_params = get_params
+      ; svc_na_get_params =
+          lazy
+            ( try
+                ( try naservice_name, List.assoc naservice_name get_params
+                  with Not_found ->
+                    naservice_num, List.assoc naservice_num get_params
+                  )
+                :: fst (split_prefix_param na_co_param_prefix get_params)
+              with Not_found -> []
+            )
+      ; svc_post_params = na_post_params
+      }
+  | _ -> (
+      let get_naservice_name, na_name_num, (na_get_params, other_get_params) =
+        try
+          let n, gp = List.assoc_remove naservice_num get_params in
+          ( RNa_get' n
+          , [naservice_num, n]
+          , split_prefix_param na_co_param_prefix gp )
+        with Not_found -> (
+          try
+            let n, gp = List.assoc_remove naservice_name get_params in
+            ( RNa_get_ n
+            , [naservice_name, n]
+            , split_prefix_param na_co_param_prefix gp )
+          with Not_found -> RNa_no, [], ([], get_params)
+        )
+      in
+      match get_naservice_name with
+      | RNa_get_ _ | RNa_get' _ ->
+          (* GET non attached coservice *)
+          { svc_nonatt_info = get_naservice_name
+          ; svc_state_info = RAtt_no, RAtt_no
+          ; svc_get_params = na_get_params
+          ; svc_other_get_params = other_get_params
+          ; svc_na_get_params = lazy (na_name_num @ na_get_params)
+          ; svc_post_params = []
+          }
+          (* Not possible to have POST parameters
+                     without naservice_num
+                     if there is a GET naservice_num
+            *)
+      | _ ->
+          let post_state, post_params =
+            try
+              let s, pp =
+                List.assoc_remove post_numstate_param_name post_params
+              in
+              RAtt_anon s, pp
+            with Not_found -> (
+              try
+                let s, pp =
+                  List.assoc_remove post_state_param_name post_params
+                in
+                RAtt_named s, pp
+              with Not_found -> RAtt_no, post_params
+            )
+          in
+          let get_state, (get_params, other_get_params) =
+            try
+              let s, gp =
+                List.assoc_remove get_numstate_param_name get_params
+              in
+              RAtt_anon s, split_prefix_param co_param_prefix gp
+            with Not_found -> (
+              try
+                let s, gp = List.assoc_remove get_state_param_name get_params in
+                RAtt_named s, split_prefix_param co_param_prefix gp
+              with Not_found -> RAtt_no, (get_params, [])
+            )
+          in
+          { svc_nonatt_info = RNa_no
+          ; svc_state_info = get_state, post_state
+          ; svc_get_params = get_params
+          ; svc_other_get_params = other_get_params
+          ; svc_na_get_params = lazy (na_name_num @ na_get_params)
+          ; svc_post_params = post_params
+          }
+    )
+
 exception Eliom_404
 
 (** Service called with wrong parameter names *)
@@ -381,7 +502,8 @@ type ('params, 'result) service =
     s_id : anon_params_type * anon_params_type
   ; mutable s_max_use : int option
   ; s_expire : (float * float ref) option
-  ; s_f : bool -> 'params -> 'result Lwt.t }
+  ; s_f : bool -> 'params -> 'result Lwt.t
+  }
 
 type 'a to_and_of = {of_string : string -> 'a; to_string : 'a -> string}
 

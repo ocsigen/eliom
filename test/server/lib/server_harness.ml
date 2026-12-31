@@ -52,7 +52,8 @@ let wait_for p =
     then false
     else (
       Unix.sleepf 0.01;
-      loop (n - 1))
+      loop (n - 1)
+    )
   in
   loop 2000
 
@@ -80,10 +81,12 @@ let stop pid dir =
         if not (wait_for (fun () -> exited pid))
         then (
           prerr_endline "The test server did not stop: killing it.";
-          kill pid)
+          kill pid
+        )
     | exception Unix.Unix_error (e, _, _) ->
         Printf.eprintf
-          "Cannot send the shutdown command to the test server (%s): killing it.\n%!"
+          "Cannot send the shutdown command to the test server (%s): killing it.\n\
+           %!"
           (Unix.error_message e);
         kill pid
 
@@ -95,10 +98,11 @@ let accepts_connections server =
   Fun.protect
     ~finally:(fun () -> Unix.close fd)
     (fun () ->
-       match Unix.connect fd (Unix.ADDR_UNIX (socket server)) with
-       | () -> true
-       | exception Unix.Unix_error ((Unix.ENOENT | Unix.ECONNREFUSED), _, _) ->
-           false)
+      match Unix.connect fd (Unix.ADDR_UNIX (socket server)) with
+      | () -> true
+      | exception Unix.Unix_error ((Unix.ENOENT | Unix.ECONNREFUSED), _, _) ->
+          false
+    )
 
 (* [launch exe dir] starts [exe] in [dir] and returns its pid, once it accepts
    connections. Its outputs are appended to the log. *)
@@ -115,11 +119,13 @@ let launch exe dir =
   if
     not
       (wait_for (fun () -> accepts_connections server || exited pid)
-      && not (exited pid))
+      && not (exited pid)
+      )
   then (
     print_log dir;
     stop pid dir;
-    failwith ("the test server " ^ exe ^ " did not start"));
+    failwith ("the test server " ^ exe ^ " did not start")
+  );
   pid
 
 let with_server exe f =
@@ -144,10 +150,24 @@ let restart server =
 let start instructions =
   let dir = Sys.argv.(1) in
   Sys.chdir dir;
-  List.iter
-    (fun d -> if not (Sys.file_exists d) then Sys.mkdir d 0o700)
-    ["log"; "data"];
+  if not (Sys.file_exists "log") then Sys.mkdir "log" 0o700;
+  (* An absolute path. With ocsipersist-sqlite 3.1, a database opened before
+     this point, from the toplevel of a module, is the default file "ocsidb"
+     of the start directory. As the name differs, later accesses use this
+     file instead, and the tests notice that the data are not there. *)
+  Ocsipersist_settings.set_db_file (Filename.concat (Sys.getcwd ()) "ocsidb");
+  (* No default charset, which the test "no default charset" of
+     services/test.ml relies on. Given to the host, as Ocsigen Server may give
+     one by default, and as [~default_charset] of [start] only reaches the
+     hosts since Ocsigen Server 8.1. *)
+  (* A Unix-domain socket has no port: requests get the port given here,
+     which absolute URLs show. With port 0, Ocsigen Server 8.0.0 writes port 0
+     there, and later versions the default port. The client tests give the
+     same port to their page (test/client/stub.js). *)
   Ocsigen.Server.start
-    ~ports:[`Unix socket_name, 0]
-    ~command_pipe ~logdir:"log" ~datadir:"data" ~debugmode:true
-    [Ocsigen.Server.host instructions]
+    ~ports:[`Unix socket_name, 8080]
+    ~command_pipe ~logdir:"log" ~debugmode:true
+    [ Ocsigen.Server.host
+        ~charset_assoc:(Ocsigen_http.Charset_mime.empty_charset_assoc ())
+        instructions
+    ]

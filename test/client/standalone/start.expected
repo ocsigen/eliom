@@ -1,0 +1,52 @@
+program loaded
+document loaded
+early page
+error: Failure("onload")
+replaceState: same URL
+main page
+replaceState: ./
+pushState: item?id=6
+http://eliom-test:8080/
+main page
+http://eliom-test:8080/item?id=3
+item 3
+http://eliom-test:8080/item?id=x
+main page
+http://eliom-test:8080/item
+main page
+http://eliom-test:8080/nowhere
+main page
+http://eliom-test:8080/item?id=0
+item 0
+error: Failure("no item 0")
+app://localhost/index.html
+main page
+http://eliom-test:8080/nowhere
+error: Failure("No handler is registered for the service http://eliom-test:8080/unregistered")
+pushState: item?id=0
+action
+item 0
+error: Failure("no item 0")
+http://eliom-test:8080/slow
+slow page
+pushState: item?id=4
+back to http://eliom-test:8080/item?id=5
+replaceState: same URL
+item 5
+back to http://eliom-test:8080/nowhere
+replaceState: same URL
+main page
+back to http://eliom-test:8080/item?id=6&__co_eliom_x=1&__eliom__=old
+replaceState: same URL
+item 6
+back to http://eliom-test:8080/nowhere?__co_eliom_x=1&__eliom__=old
+replaceState: same URL
+main page
+http://eliom-test:8080/page?id=1&__co_eliom_x=1&__eliom__=old
+page 1
+replaceState: http://eliom-test:8080/page?id=1
+http://eliom-test:8080/page?id=2&__na_eliom_x=1&__eliom_na__name=old
+page 2
+replaceState: http://eliom-test:8080/page?id=2
+http://eliom-test:8080/nowhere?__co_eliom_x=1&__eliom__=old
+main page

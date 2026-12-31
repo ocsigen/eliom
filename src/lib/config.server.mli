@@ -37,7 +37,7 @@ v}
 
 val set_session_gc_frequency : int option -> unit
 (** Set frequency 
-    for garnage collection of both in memory data and service sessions.
+    for garbage collection of both in memory data and service sessions.
     [None] means never. *)
 
 val set_service_session_gc_frequency : int option -> unit
@@ -53,25 +53,25 @@ val set_persistent_session_gc_frequency : int option -> unit
     [None] means never. *)
 
 val set_volatile_timeout :
-   ?scope_hierarchy:Common.scope_hierarchy
+     ?scope_hierarchy:Common.scope_hierarchy
   -> cookie_level:[< `Session | `Client_process]
   -> int option
   -> unit
 
 val set_data_timeout :
-   ?scope_hierarchy:Common.scope_hierarchy
+     ?scope_hierarchy:Common.scope_hierarchy
   -> cookie_level:[< `Session | `Client_process]
   -> int option
   -> unit
 
 val set_service_timeout :
-   ?scope_hierarchy:Common.scope_hierarchy
+     ?scope_hierarchy:Common.scope_hierarchy
   -> cookie_level:[< `Session | `Client_process]
   -> int option
   -> unit
 
 val set_persistent_timeout :
-   ?scope_hierarchy:Common.scope_hierarchy
+     ?scope_hierarchy:Common.scope_hierarchy
   -> cookie_level:[< `Session | `Client_process]
   -> int option
   -> unit
@@ -83,8 +83,15 @@ val set_max_service_tab_sessions_per_group : int -> unit
 val set_max_volatile_data_tab_sessions_per_group : int -> unit
 val set_max_persistent_data_tab_sessions_per_group : int -> unit
 val set_max_anonymous_services_per_session : int -> unit
+
 val set_max_volatile_groups_per_site : int -> unit
-val set_secure_cookies : bool -> unit
+(** The functions [set_max_*] set the default limits of the sites created
+    afterwards, as the global options of the configuration file: they do
+    not change a site that already exists (the functions of {!State} do).
+    In a statically linked executable, the site of the default application
+    exists from the start: give these limits to {!Eliom.App.run}, or use
+    the functions of {!State}.
+    They raise [Invalid_argument] if the number is not positive. *)
 
 val set_comet_timeout : float -> unit
 (** [set_comet_timeout t] sets the time, in seconds, after which the server
@@ -94,6 +101,17 @@ val set_comet_timeout : float -> unit
     [<comettimeout value="20"/>] of the configuration file sets it too.
     @raise Invalid_argument if [t] is not a positive number. *)
 
+(** The following functions, from [set_secure_cookies] to
+    [set_omitpersistentstorage], change the defaults of the sites created
+    afterwards, as the options of [<extension findlib-package="eliom.server">]
+    in the configuration file: they do not change a site that already
+    exists. The modules of a site given in the configuration file are loaded
+    once the site is created, so these functions have no effect on it there:
+    use the options of its [<eliom>] element instead. A statically linked
+    executable can call them before the server starts: {!Eliom.App.run}
+    takes the defaults for the options that it is not given. *)
+
+val set_secure_cookies : bool -> unit
 val set_application_script : bool * bool -> unit
 
 val set_enable_wasm : bool -> unit
@@ -105,9 +123,9 @@ val set_enable_wasm : bool -> unit
     Disabled by default for backward compatibility. The Eliom templates
     enable it explicitly.
 
-    This setting can be overridden per-site using the [~enable_wasm] parameter
-    of {!Eliom.App.run} or the [<wasm enabled="true|false"/>] tag in the
-    configuration file. *)
+    The option [<wasm enabled="true|false"/>] of the configuration file
+    sets it too, and the parameter [~enable_wasm] of {!Eliom.App.run} sets
+    it for one site. *)
 
 val get_enable_wasm : unit -> bool
 (** Get the current global setting for WebAssembly support. *)
@@ -118,8 +136,7 @@ val add_ignored_get_params : string * Re.re -> unit
 val add_ignored_post_params : string * Re.re -> unit
 
 val set_omitpersistentstorage :
-   Common.omitpersistentstorage_rule list option
-  -> unit
+  Common.omitpersistentstorage_rule list option -> unit
 
 val get_default_hostname : unit -> string
 (** The function [get_default_hostname ()]returns the hostname
@@ -157,7 +174,7 @@ val set_default_links_xhr : ?override_configfile:bool -> bool -> unit
     [~xhr] in the functions [Registration.*.{a, get_form, post_form,
     lwt_get_form, lwt_post_form}] (cf. {!Registration.Html.a} et al.).
     This value can also be set in the
-    {{!page-config}config file}.  *)
+    {{!//workflow/page-configuration}config file}.  *)
 
 (**/**)
 
@@ -180,14 +197,14 @@ val get_config : unit -> Xml.xml list
 *)
 
 val parse_config :
-   ?pcdata:(string -> unit)
+     ?pcdata:(string -> unit)
   -> ?other_elements:(string -> (string * string) list -> Xml.xml list -> unit)
   -> Ocsigen.Extensions.Configuration.element list
   -> unit
 (** Process the configuration
     (same as the one returned by
     {!Config.get_config})
-    by a given specification (cf. {!Ocsigen.Extensions.Configuration.element}) *)
+    by a given specification (cf. {!type:Ocsigen.Extensions.Configuration.element}) *)
 
 val get_config_info : unit -> Ocsigen.Extensions.config_info
 (** The function [get_config_info ()] returns the information

@@ -23,7 +23,7 @@ open Js_of_ocaml
     and (X)HTML5.
 
     {b Please read
-    {{!page-"clientserver-html"}Eliom's manual}
+    {{!//clientserver/page-html}Eliom's manual}
     for more information on HTML generation. }
     You can also have a look at the server API of
     {!Content}
@@ -36,7 +36,7 @@ module Xml : module type of Content_core.Xml
 
 (** Building valid SVG . *)
 module Svg : sig
-  (** See the Eliom manual for more information on {{!page-"clientserver-html".unique}dom semantics vs. functional
+  (** See the Eliom manual for more information on {{!//clientserver/page-html.unique}dom semantics vs. functional
       semantics} for HTML5 tree manipulated by client/server
       application. *)
 
@@ -60,8 +60,8 @@ module Svg : sig
 
     module Raw' :
       Svg_sigs.Make(Xml).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -83,8 +83,8 @@ module Svg : sig
 
     module Raw' :
       Svg_sigs.Make(Xml).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -105,8 +105,8 @@ module Svg : sig
 
     module Raw :
       Svg_sigs.Make(Content_core.Xml_wed).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     include module type of Raw
   end
@@ -124,7 +124,7 @@ module Svg : sig
 
     val new_elt_id : ?global:bool -> unit -> 'a id
     (** The function [new_elt_id ()] creates a new HTML5 element
-        identifier. (see the Eliom manual for more information on {{!page-"clientserver-html".global}global element}).*)
+        identifier. (see the Eliom manual for more information on {{!//clientserver/page-html.global}global element}).*)
 
     val create_named_elt : id:'a id -> 'a elt -> 'a elt
     (** The function [create_named_elt ~id elt] create a copy of the
@@ -147,7 +147,7 @@ module Svg : sig
   (** DOM-like manipulation functions.
 
       In this module, all the functions apply only to SVG element with
-      {{!page-"clientserver-html".unique}Dom semantics}.
+      {{!//clientserver/page-html.unique}Dom semantics}.
   *)
   module Manip : sig
     val appendChild : ?before:'a elt -> 'b elt -> 'c elt -> unit
@@ -276,7 +276,7 @@ module Svg : sig
     end
   end
 
-  (** Conversion from Svg [elt]s to Javascript DOM elements ([<:] {!Js_of_ocaml.Dom_html.element}).
+  (** Conversion from Svg [elt]s to Javascript DOM elements ([<:] {!type:Js_of_ocaml.Dom_html.element}).
       One conversion function per source type (stressed by the [of_] prefix). *)
   module To_dom : sig
     val of_element : 'a elt -> Dom_html.element Js.t
@@ -284,7 +284,7 @@ module Svg : sig
     val of_pcdata : [> `Pcdata] elt -> Dom.text Js.t
   end
 
-  (** Conversion functions from DOM nodes ({!Js_of_ocaml.Dom_html.element} {!Js_of_ocaml.Js.t}) to Eliom nodes ({!Content.Html.elt}). *)
+  (** Conversion functions from DOM nodes ({!type:Js_of_ocaml.Dom_html.element} {!Js_of_ocaml.Js.t}) to Eliom nodes ({!Content.Html.elt}). *)
   module Of_dom : sig
     val of_element : Dom_html.element Js.t -> 'a elt
   end
@@ -292,7 +292,7 @@ end
 
 (** Building valid (X)HTML5. *)
 module Html : sig
-  (** See the Eliom manual for more information on {{!page-"clientserver-html".unique}dom semantics vs. functional
+  (** See the Eliom manual for more information on {{!//clientserver/page-html.unique}dom semantics vs. functional
       semantics} for HTML5 tree manipulated by client/server
       application. *)
 
@@ -308,16 +308,16 @@ module Html : sig
   module type T = sig
     include
       Html_sigs.Make(Xml)(Svg.F.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     include
       Content_sigs.LINKS_AND_FORMS
-      with type +'a elt := 'a elt
-       and type +'a attrib := 'a attrib
-       and type uri := uri
-       and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
-       and type 'a form_param := 'a form_param
+        with type +'a elt := 'a elt
+         and type +'a attrib := 'a attrib
+         and type uri := uri
+         and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
+         and type 'a form_param := 'a form_param
   end
 
   (**/**)
@@ -337,8 +337,8 @@ module Html : sig
 
     module Raw' :
       Html_sigs.Make(Xml)(Svg.F.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -351,11 +351,11 @@ module Html : sig
 
     include
       Content_sigs.LINKS_AND_FORMS
-      with type +'a elt := 'a elt
-       and type +'a attrib := 'a attrib
-       and type uri := uri
-       and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
-       and type 'a form_param := 'a form_param
+        with type +'a elt := 'a elt
+         and type +'a attrib := 'a attrib
+         and type uri := uri
+         and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
+         and type 'a form_param := 'a form_param
   end
 
   (** Creation of HTML5 content with {e D}OM semantics (referable) *)
@@ -369,8 +369,8 @@ module Html : sig
 
     module Raw' :
       Html_sigs.Make(Xml)(Svg.D.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -383,11 +383,11 @@ module Html : sig
 
     include
       Content_sigs.LINKS_AND_FORMS
-      with type +'a elt := 'a elt
-       and type +'a attrib := 'a attrib
-       and type uri := uri
-       and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
-       and type 'a form_param := 'a form_param
+        with type +'a elt := 'a elt
+         and type +'a attrib := 'a attrib
+         and type uri := uri
+         and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
+         and type 'a form_param := 'a form_param
   end
 
   (** Creation of HTML5 content from
@@ -401,7 +401,7 @@ module Html : sig
         you will have to use {!Content.Html.D.Raw}
         otherwise, use the form module.
         For more information,
-        see {{!page-"server-links".forms}the manual}. *)
+        see {{!//server/services/page-links.forms}the manual}. *)
 
     val node : 'a elt React.signal Client_value.t -> 'a elt
     (** Function [node s] create an HTML5 [elt] from a signal [s].
@@ -415,8 +415,8 @@ module Html : sig
     (** Cf. {!Html_sigs.T}. *)
     module Raw :
       Html_sigs.Make(Content_core.Xml_wed)(Svg.R.Raw).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     include module type of Raw
   end
@@ -432,7 +432,7 @@ module Html : sig
     (** Those two functions are the identity on client-side
         (the [init] argument is ignored).
         See Eliom manual for more detail on
-        {{!page-"clientserver-html".inject}Dom & Client-values}. *)
+        {{!//clientserver/page-html.inject}Dom & Client-values}. *)
 
     val attr : ?init:'a attrib -> 'a attrib Client_value.t -> 'a attrib
   end
@@ -444,7 +444,7 @@ module Html : sig
 
     val new_elt_id : ?global:bool -> unit -> 'a id
     (** The function [new_elt_id ()] creates a new global HTML5 element
-        identifier (see the Eliom manual for more information on {{!page-"clientserver-html".global}global element}).*)
+        identifier (see the Eliom manual for more information on {{!//clientserver/page-html.global}global element}).*)
 
     val create_named_elt : id:'a id -> 'a elt -> 'a elt
     (** The function [create_named_elt ~id elt] create a copy of the
@@ -470,7 +470,7 @@ module Html : sig
     (** Custom data with values of type ['a]. *)
 
     val create :
-       name:string
+         name:string
       -> ?default:'a
       -> to_string:('a -> string)
       -> of_string:(string -> 'a)
@@ -493,13 +493,13 @@ module Html : sig
   end
 
   module To_dom : Js_of_ocaml_tyxml.Tyxml_cast_sigs.TO with type 'a elt = 'a elt
-  (** Conversion from HTML5 [elt]s to Javascript DOM elements ([<:] {!Js_of_ocaml.Dom_html.element}).
+  (** Conversion from HTML5 [elt]s to Javascript DOM elements ([<:] {!type:Js_of_ocaml.Dom_html.element}).
       One conversion function per source type (stressed by the [of_] prefix). *)
 
   (** DOM-like manipulation functions.
 
       In this module, all the functions apply only to HTML5 element with
-      {{!page-"clientserver-html".unique}Dom semantics}.
+      {{!//clientserver/page-html.unique}Dom semantics}.
   *)
   module Manip : sig
     val appendChild : ?before:'a elt -> 'b elt -> 'c elt -> unit
@@ -569,7 +569,7 @@ module Html : sig
     (** [children elt] returns the list of html children of [elt]. *)
 
     val addEventListener :
-       ?capture:bool
+         ?capture:bool
       -> 'a elt
       -> (#Dom_html.event as 'b) Js.t Dom_html.Event.typ
       -> ('a elt -> 'b Js.t -> bool)
@@ -606,7 +606,7 @@ module Html : sig
       (** see [replaceChildren] *)
 
       val addEventListener :
-         ?capture:bool
+           ?capture:bool
         -> 'a Id.id
         -> (#Dom_html.event as 'b) Js.t Dom_html.Event.typ
         -> ('a elt -> 'b Js.t -> bool)
@@ -927,7 +927,7 @@ module Html : sig
   end
 
   module Of_dom : Js_of_ocaml_tyxml.Tyxml_cast_sigs.OF with type 'a elt = 'a elt
-  (** Conversion functions from DOM nodes ({!Js_of_ocaml.Dom_html.element} {!Js_of_ocaml.Js.t}) to Eliom nodes ({!Content.Html.elt}). *)
+  (** Conversion functions from DOM nodes ({!type:Js_of_ocaml.Dom_html.element} {!Js_of_ocaml.Js.t}) to Eliom nodes ({!Content.Html.elt}). *)
 end
 
 val force_link : unit
@@ -935,7 +935,7 @@ val force_link : unit
 (**/**)
 
 val set_client_fun :
-   ?app:string
+     ?app:string
   -> service:('a, 'b, _, _, _, _, _, _, _, _, _) Service.t
   -> ('a -> 'b -> Service.result Lwt.t)
   -> unit

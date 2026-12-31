@@ -25,28 +25,10 @@ exception Program_terminated
 exception Non_xml_content
 
 val redirect_get :
-   ?window_name:string
-  -> ?window_features:string
-  -> string
-  -> unit
+  ?window_name:string -> ?window_features:string -> string -> unit
 
 val redirect_post :
-   ?window_name:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> unit
-
-val redirect_put :
-   ?window_name:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> unit
-
-val redirect_delete :
-   ?window_name:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> unit
+  ?window_name:string -> string -> (string * Mod_parameters.param) list -> unit
 
 type 'a result
 
@@ -61,12 +43,18 @@ module Additional_headers : sig
   val remove : string -> unit
 end
 
+type contents =
+  [ `Form of (string * Mod_parameters.param) list
+  | `Raw of Parameter.raw_post_data ]
+(** The body of a request *)
+
 val send :
-   ?with_credentials:bool
+     ?with_credentials:bool
   -> ?expecting_process_page:bool
   -> ?cookies_info:bool * string list
   -> ?get_args:(string * string) list
-  -> ?post_args:(string * Mod_parameters.param) list
+  -> ?contents:contents
+  -> ?headers:(string * string) list
   -> ?override_method:[`GET | `POST | `HEAD | `PUT | `DELETE | `OPTIONS | `PATCH]
   -> ?progress:(int -> int -> unit)
   -> ?upload_progress:(int -> int -> unit)
@@ -74,9 +62,13 @@ val send :
   -> string
   -> 'a result
   -> (string * 'a option) Lwt.t
+(** [~headers] replace the {!Additional_headers} with the same name; they cannot
+    contain the content type. If the Eliom server redirects the request to
+    another origin, they are not sent there. The browser alone handles the
+    ordinary HTTP redirections (3xx). *)
 
 val send_get_form :
-   ?with_credentials:bool
+     ?with_credentials:bool
   -> ?expecting_process_page:bool
   -> ?cookies_info:bool * string list
   -> ?get_args:(string * string) list
@@ -97,11 +89,11 @@ val send_get_form :
     and value are sent, before the fields, as a native submission sends
     them. An image button sends instead the point of the click in the
     image, as [name.x] and [name.y], or [x] and [y] when it has no name.
-    This point is the one recorded by {!track_image_button_clicks} for
-    the last click on this button, (0, 0) if there is none. *)
+    This point is the one that the client program recorded for the last
+    click on this button, (0, 0) if there is none. *)
 
 val send_post_form :
-   ?with_credentials:bool
+     ?with_credentials:bool
   -> ?expecting_process_page:bool
   -> ?cookies_info:bool * string list
   -> ?get_args:(string * string) list
@@ -118,8 +110,22 @@ val send_post_form :
     the fields of [form] in the body of a POST request, before
     [~post_args]. [~get_args] go in the query string. *)
 
+val submitter : #Dom_html.event Js.t -> Dom_html.element Js.t option
+(** The button that submitted a form, if any, from the submit event. *)
+
+val submitter_args :
+     (Js.js_string Js.t -> 'a)
+  -> Dom_html.element Js.t option
+  -> (string * 'a) list
+(** The parameters that a button adds to the form it submits. See
+    {!send_get_form}. *)
+
+val forget_image_button_click : unit -> unit
+(** Forgets the point of the last click on an image button, once the form is
+    submitted. {!send_get_form} and {!send_post_form} do it. *)
+
 val http_get :
-   ?with_credentials:bool
+     ?with_credentials:bool
   -> ?expecting_process_page:bool
   -> ?cookies_info:bool * string list
   -> ?progress:(int -> int -> unit)
@@ -130,52 +136,21 @@ val http_get :
   -> 'a result
   -> (string * 'a option) Lwt.t
 
-val http_post :
-   ?with_credentials:bool
-  -> ?expecting_process_page:bool
-  -> ?cookies_info:bool * string list
-  -> ?progress:(int -> int -> unit)
-  -> ?upload_progress:(int -> int -> unit)
-  -> ?override_mime_type:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> 'a result
-  -> (string * 'a option) Lwt.t
-
-val http_put :
-   ?with_credentials:bool
-  -> ?expecting_process_page:bool
-  -> ?cookies_info:bool * string list
-  -> ?progress:(int -> int -> unit)
-  -> ?upload_progress:(int -> int -> unit)
-  -> ?override_mime_type:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> 'a result
-  -> (string * 'a option) Lwt.t
-
-val http_delete :
-   ?with_credentials:bool
-  -> ?expecting_process_page:bool
-  -> ?cookies_info:bool * string list
-  -> ?progress:(int -> int -> unit)
-  -> ?upload_progress:(int -> int -> unit)
-  -> ?override_mime_type:string
-  -> string
-  -> (string * Mod_parameters.param) list
-  -> 'a result
-  -> (string * 'a option) Lwt.t
-
-val get_cookie_info_for_uri_js : Js.js_string Js.t -> bool * string list
 val max_redirection_level : int
 
 (**/**)
 
+val is_superseded : (unit -> bool) ref
+(** Whether the thread that sends a request generates a page that must not be
+    displayed anymore: an answer that makes the browser leave the application is
+    then ignored. Set by [Client_history]. *)
+
 val nl_template :
   ( string
-    , [`WithoutSuffix]
-    , [`One of string] Parameter.param_name )
-    Parameter.non_localized_params
+  , [`WithoutSuffix]
+  , [`One of string] Parameter.param_name
+  )
+  Parameter.non_localized_params
 
 val nl_template_string : string
 val section : Logs.src

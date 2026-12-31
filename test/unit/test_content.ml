@@ -1,16 +1,10 @@
 module Html = Eliom.Content.Html
 
+let contains = Eliom_test_server.Helpers.contains
 let print elt = Format.asprintf "%a" (Html.Printer.pp_elt ()) elt
 
 let print_doc doc =
   Format.asprintf "%a" (Eliom.Content_core.Html.Printer.pp ()) doc
-
-let contains s sub =
-  let n = String.length sub in
-  let rec loop i =
-    i + n <= String.length s && (String.sub s i n = sub || loop (i + 1))
-  in
-  loop 0
 
 let check_contains msg s sub =
   if not (contains s sub) then Alcotest.failf "%s: %S not in %S" msg sub s
@@ -42,7 +36,8 @@ let test_escaping () =
   let s =
     print
       Html.F.(
-        div ~a:[a_title "\"><script>x</script>"] [txt "<script>&</script>"])
+        div ~a:[a_title "\"><script>x</script>"] [txt "<script>&</script>"]
+      )
   in
   check_absent "text" s "<script>";
   check_contains "escaped text" s "&lt;script&gt;&amp;&lt;/script&gt;";
@@ -94,7 +89,8 @@ let test_error_param_type () =
   let s =
     print_doc
       (Eliom.Error_pages.page_error_param_type
-         [evil, Failure "x"; "j", Failure "y"])
+         [evil, Failure "x"; "j", Failure "y"]
+      )
   in
   check_contains "names" s "<em>j</em>";
   check_absent "escaped" s "<script>";
@@ -110,12 +106,13 @@ let test_bad_param () =
   Fun.protect
     ~finally:(fun () -> Ocsigen.Config.set_debugmode debugmode)
     (fun () ->
-       Ocsigen.Config.set_debugmode false;
-       check_absent "no details" (page ()) "i=1";
-       Ocsigen.Config.set_debugmode true;
-       let s = page () in
-       check_contains "details" s "i=1";
-       check_absent "escaped" s "<script>")
+      Ocsigen.Config.set_debugmode false;
+      check_absent "no details" (page ()) "i=1";
+      Ocsigen.Config.set_debugmode true;
+      let s = page () in
+      check_contains "details" s "i=1";
+      check_absent "escaped" s "<script>"
+    )
 
 let suite =
   ( "content"
@@ -126,4 +123,5 @@ let suite =
     ; Alcotest.test_case "custom data" `Quick test_custom_data
     ; Alcotest.test_case "wrong parameter type page" `Quick
         test_error_param_type
-    ; Alcotest.test_case "wrong parameters page" `Quick test_bad_param ] )
+    ; Alcotest.test_case "wrong parameters page" `Quick test_bad_param
+    ] )

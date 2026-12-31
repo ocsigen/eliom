@@ -65,7 +65,7 @@ module type S = sig
 
   module Ext : sig
     val unlisten :
-       ?sitedata:Common.sitedata
+         ?sitedata:Common.sitedata
       -> ([< `Client_process], [< `Data]) State.Ext.state
       -> key
       -> unit
@@ -92,20 +92,27 @@ module type S = sig
 
       Map a function on this event to react
       to notifications from the server.
+      React keeps only weak references to the events derived from an
+      event: keep the result of the map alive, for instance with
+      [Eliom.Lib.Dom_reference.retain] (on the client), as long as the
+      window lives.
       For example:
 
+      {[
       let%client handle_notification some_stuff ev =
          ...
 
       let%server something some_stuff =
          ignore
            [%client
-              (ignore (React.E.map
-                (handle_notification ~%some_stuff)
-                ~%(Notif_module.client_ev ())
-              ) : unit)
+              (Eliom.Lib.Dom_reference.retain Js_of_ocaml.Dom_html.window
+                 ~keep:
+                   (React.E.map
+                      (handle_notification ~%some_stuff)
+                      ~%(Notif_module.client_ev ()))
+               : unit)
            ]
-
+      ]}
   *)
 
   val clean : unit -> unit
@@ -172,10 +179,10 @@ end
 *)
 module Make (A : ARG) :
   S
-  with type identity = A.identity
-   and type key = A.key
-   and type server_notif = A.server_notif
-   and type client_notif = A.client_notif
+    with type identity = A.identity
+     and type key = A.key
+     and type server_notif = A.server_notif
+     and type client_notif = A.client_notif
 
 (** [ARG_SIMPLE] is for making {!Make_Simple} *)
 module type ARG_SIMPLE = sig
@@ -196,6 +203,6 @@ end
 *)
 module Make_Simple (A : ARG_SIMPLE) :
   S
-  with type key = A.key
-   and type server_notif = A.notification
-   and type client_notif = A.notification
+    with type key = A.key
+     and type server_notif = A.notification
+     and type client_notif = A.notification

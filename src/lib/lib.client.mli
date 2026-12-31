@@ -24,16 +24,16 @@ open Js_of_ocaml
 (** See {!Ocsigen_lib_base}. *)
 include
   module type of Ocsigen_lib_base
-  with type poly = Ocsigen_lib_base.poly
-   and type yesnomaybe = Ocsigen_lib_base.yesnomaybe
-   and type 'a Clist.t = 'a Ocsigen_lib_base.Clist.t
-   and type 'a Clist.node = 'a Ocsigen_lib_base.Clist.node
+    with type poly = Ocsigen_lib_base.poly
+     and type yesnomaybe = Ocsigen_lib_base.yesnomaybe
+     and type 'a Clist.t = 'a Ocsigen_lib_base.Clist.t
+     and type 'a Clist.node = 'a Ocsigen_lib_base.Clist.node
 
 include
   module type of Lib_base
-  with type 'a Int64_map.t = 'a Lib_base.Int64_map.t
-  with type 'a String_map.t = 'a Lib_base.String_map.t
-  with type 'a Int_map.t = 'a Lib_base.Int_map.t
+    with type 'a Int64_map.t = 'a Lib_base.Int64_map.t
+    with type 'a String_map.t = 'a Lib_base.String_map.t
+    with type 'a Int_map.t = 'a Lib_base.Int_map.t
 
 type file_info = File.file Js.t
 
@@ -50,7 +50,12 @@ module Url : sig
   (** See {!Js_of_ocaml.Url}. *)
 
   val decode : string -> string
+
   val encode : ?plus:bool -> string -> string
+  (** [encode ?plus s] percent-encodes [s], slashes included. Spaces are
+      written [+] if [plus] is [true] (the default) and [%20] otherwise, and
+      [+] is always encoded, as by [encode] on the server. *)
+
   val make_encoded_parameters : (string * string) list -> string
   val split_path : string -> string list
   val get_ssl : string -> bool option
@@ -61,7 +66,22 @@ module Url : sig
 
   val path_of_url_string : string -> string list
   (** Extracts path from a URL string. Works on a best-effort basis
-      for relative URLs *)
+      for relative URLs. The segments are not decoded as on the server: see
+      {!decoded_path_of_url_string}. *)
+
+  val decoded_path_of_url_string : string -> string list
+  (** The path of an absolute or relative URL, without leading [""]. Its
+      segments are decoded as on the server: the value of a segment can contain
+      a slash. *)
+
+  val decode_segment : string -> string
+  (** Decodes a segment of a path, or a fragment: [+] is not a space there. *)
+
+  (**/**)
+
+  val browser_url : string -> Js_of_ocaml.Dom_html.location Js_of_ocaml.Js.t
+  (** The parts of a URL, parsed by the browser. {!url_of_string} refuses some
+      URLs (underscore in the host, user name, no scheme...). *)
 end
 
 (** Extension of {!Ocsigen_lib_base.String_base}. *)
@@ -72,10 +92,7 @@ module String : sig
 end
 
 val raise_error :
-   ?exn:exn
-  -> ?section:Logs.src
-  -> ('a, unit, string, 'any) format4
-  -> 'a
+  ?exn:exn -> ?section:Logs.src -> ('a, unit, string, 'any) format4 -> 'a
 
 val log_inspect : 'a -> unit
 (** Print an object in the console. *)
@@ -92,8 +109,8 @@ val unmarshal_js : Js.js_string Js.t -> 'a
 val encode_header_value : typ:'a Deriving_Json.t -> 'a -> string
 
 val make_cryptographic_safe_string : ?len:int -> unit -> string
-(** Return a base-64 encoded cryptographic safe string of the given length.
-    Not implemented client-side. *)
+(** Return a cryptographic safe string of the given length (default: 27, that
+    is, 162 random bits), made of letters, digits, [-] and [_]. *)
 
 module Dom_reference : sig
   type key

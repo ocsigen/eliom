@@ -5,10 +5,12 @@ Lib
 Client
 Client_value
 Common
+App
 Config
 Request_info
 Reference
 State
+Extension
 }
 
 {2 Content and form creation}
@@ -26,6 +28,7 @@ Tools
 {!modules:
 Service
 Parameter
+Eliom_uri
 Registration
 Registration.Html
 Registration.Action
@@ -34,6 +37,7 @@ Registration.App
 Registration.File
 Registration.Any
 Registration.Redirection
+Mkreg
 }
 
 {2 Client/server communication}
@@ -45,6 +49,7 @@ Cscache
 Bus
 Comet
 Eliom_react
+Wrap
 }
 
 {2 Index}

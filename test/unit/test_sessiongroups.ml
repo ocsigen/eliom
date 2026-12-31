@@ -16,33 +16,39 @@ module Dlist = Ocsigen_base.Cache.Dlist
 type kind =
   { name : string
   ; add :
-      Common.sitedata
+         Common.sitedata
       -> string
       -> Common.cookie_level Common.sessgrp
       -> string Dlist.node
   ; remove : 'a. 'a Dlist.node -> unit
   ; set_max : 'a. 'a Dlist.node -> int -> unit
+  ; set_group_max : Common.cookie_level Common.sessgrp -> int -> unit
   ; size : Common.cookie_level Common.sessgrp -> int
   ; entry :
-      Common.cookie_level Common.sessgrp
-      -> Common.group_of_groups_entry Dlist.node option }
+         Common.cookie_level Common.sessgrp
+      -> Common.group_of_groups_entry Dlist.node option
+  }
 
 let service =
   { name = "service"
   ; add = (fun sitedata id g -> Groups.Serv.add sitedata id g)
   ; remove = Groups.Serv.remove
   ; set_max = Groups.Serv.set_max
+  ; set_group_max = Groups.Serv.set_group_max
   ; size = Groups.Serv.group_size
   ; entry =
-      (fun g -> Option.map snd (Groups.Serv.find_node_in_group_of_groups g)) }
+      (fun g -> Option.map snd (Groups.Serv.find_node_in_group_of_groups g))
+  }
 
 let data =
   { name = "data"
   ; add = (fun sitedata id g -> Groups.Data.add sitedata id g)
   ; remove = Groups.Data.remove
   ; set_max = Groups.Data.set_max
+  ; set_group_max = Groups.Data.set_group_max
   ; size = Groups.Data.group_size
-  ; entry = Groups.Data.find_node_in_group_of_groups }
+  ; entry = Groups.Data.find_node_in_group_of_groups
+  }
 
 let other k = if k == service then data else service
 
@@ -66,7 +72,8 @@ type states =
   { b11 : string Dlist.node
   ; b12 : string Dlist.node
   ; t111 : string Dlist.node
-  ; t112 : string Dlist.node }
+  ; t112 : string Dlist.node
+  }
 
 let id k name = k.name ^ "-" ^ name
 
@@ -89,7 +96,8 @@ let snapshot sitedata k =
   ; "g2", k.size (group sitedata "g2")
   ; "b11 tabs", k.size (tabs sitedata (id k "b11"))
   ; "b12 tabs", k.size (tabs sitedata (id k "b12"))
-  ; "b21 tabs", k.size (tabs sitedata (id k "b21")) ]
+  ; "b21 tabs", k.size (tabs sitedata (id k "b21"))
+  ]
 
 let everything = ["g1", 2; "g2", 1; "b11 tabs", 2; "b12 tabs", 1; "b21 tabs", 1]
 
@@ -100,7 +108,8 @@ let expect sitedata k msg ~changed =
   let expected =
     List.map
       (fun (name, n) ->
-         name, Option.value (List.assoc_opt name changed) ~default:n)
+        name, Option.value (List.assoc_opt name changed) ~default:n
+      )
       everything
   in
   Alcotest.(check (list (pair string int)))
@@ -147,7 +156,7 @@ let evict_group sitedata k _ =
     ~changed:["g1", 0; "b11 tabs", 0; "b12 tabs", 0]
 
 (* Limits: [set_max] on a node sets the maximum of the dlist holding it,
-   which is what State.set_max_*_states_for_group_or_subnet do. *)
+   which is what State.set_max_*_states_in_parent do. *)
 
 let limit_tabs sitedata k s =
   k.set_max s.t112 1;
@@ -182,16 +191,70 @@ let scenarios =
   ; "evict a group", evict_group
   ; "limit the tabs of a browser session", limit_tabs
   ; "limit the browser sessions of a group", limit_browser_sessions
-  ; "limit the groups of a site", limit_groups ]
+  ; "limit the groups of a site", limit_groups
+  ]
+
+(* The sessions without a group of a site are in one group, which is not a
+   group of the site: when the site has too many groups, they are not closed
+   with the oldest one. *)
+let without_group k () =
+  let sitedata = new_sitedata ("without a group " ^ k.name) in
+  let anonymous =
+    Groups.make_full_group_name ~cookie_level:`Session ~sitedata None
+  in
+  ignore (k.add sitedata (id k "a1") anonymous);
+  ignore (k.add sitedata (id k "a2") anonymous);
+  Alcotest.(check bool)
+    "not in the group of groups" true
+    (Option.is_none (k.entry anonymous));
+  ignore (Dlist.set_maxsize sitedata.Common.group_of_groups 1);
+  ignore (k.add sitedata (id k "b11") (group sitedata "g1"));
+  ignore (k.add sitedata (id k "b21") (group sitedata "g2"));
+  Alcotest.(check int) "oldest group closed" 0 (k.size (group sitedata "g1"));
+  Alcotest.(check int) "sessions without a group" 2 (k.size anonymous);
+  (* A new limit for the group applies at once *)
+  k.set_group_max anonymous 1;
+  Alcotest.(check int) "after a new limit" 1 (k.size anonymous)
+
+(* The list of the sessions of a persistent group, in the database *)
+let persistent_up () =
+  let sitedata = new_sitedata "persistent groups" in
+  let g =
+    Common.make_persistent_full_group_name ~cookie_level:`Session
+      (Common.get_site_dir_string sitedata)
+      (Some "g")
+  in
+  let check msg expected =
+    Lwt.map (Alcotest.(check (list string)) msg expected) (Groups.Pers.find g)
+  in
+  Lwt_main.run
+    (let open Lwt.Syntax in
+     let* _ = Groups.Pers.add None "s1" g in
+     let* _ = Groups.Pers.add None "s2" g in
+     let* () = check "newest first" ["s2"; "s1"] in
+     let* () = Groups.Pers.up "s1" g in
+     let* () = check "used, moved up" ["s1"; "s2"] in
+     let* () = Groups.Pers.remove sitedata "s1" g in
+     (* A request of a session that has left the group, during its
+        closing, does not put it back. *)
+     let* () = Groups.Pers.up "s1" g in
+     check "left the group" ["s2"]
+    )
 
 let suite =
   ( "session groups"
   , List.concat_map
       (fun k ->
-         List.map
-           (fun (name, f) ->
-              Alcotest.test_case
-                (Printf.sprintf "%s (%s)" name k.name)
-                `Quick (run name f k))
-           scenarios)
-      [service; data] )
+        Alcotest.test_case
+          (Printf.sprintf "sessions without a group (%s)" k.name)
+          `Quick (without_group k)
+        :: List.map
+             (fun (name, f) ->
+               Alcotest.test_case
+                 (Printf.sprintf "%s (%s)" name k.name)
+                 `Quick (run name f k)
+             )
+             scenarios
+      )
+      [service; data]
+    @ [Alcotest.test_case "persistent group, use" `Quick persistent_up] )

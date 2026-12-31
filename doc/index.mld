@@ -1,9 +1,8 @@
-@children_order intro server-services server-params server-outputs server-links server-state server-security clientserver-applications ppx-syntax clientserver-html clientserver-communication clientserver-services clientserver-react clientserver-cache clientserver-wrapping workflow-distillery mobile-apps workflow-configuration scalability config eliom-language misc ppx-migration
+@children_order intro server/ clientserver/ workflow/
 
 {0 Eliom}
-{e The full-stack OCaml Web and mobile framework}
 
-Eliom is a framework for building client/server Web and mobile
+Eliom is a full-stack framework for building client/server Web and mobile
 applications in OCaml.
 
 It can be used both as a traditional server-side Web framework
@@ -15,11 +14,11 @@ as a single program.
 This simplifies a lot the communication between server and client.
 
 Applications can run on any Web browser or mobile device (iOS,
-Android), saving from the need to develop one version for each
+Android), removing the need to develop one version for each
 platform.
 
 Eliom has support for reactive pages (generated on server or client),
-advanced session mechanism, server to client communication,
+an advanced session mechanism, server to client communication,
 continuation based Web programming, etc.
 
 {1 Installation Instructions}
@@ -30,7 +29,11 @@ v}
 
 {1 A quick tour}
 
-Here is a quick overview of what programming with Eliom look like.
+Here is a quick overview of what programming with Eliom looks like. The
+examples use the [let%lwt] syntax of [lwt_ppx] ([opam install lwt_ppx]). In a
+project made with [eliom-distillery -template app], add
+[--preprocess lwt_ppx] to the [ocsigen-dune-rules] command at the top of
+[lib/dune], then run [dune runtest --auto-promote] to regenerate the rules.
 
 Defining a service on path [/foo], taking any GET parameters:
 
@@ -44,9 +47,9 @@ let myservice =
 
 let () =
   Eliom.Registration.Html.register ~service:myservice
-    (fun get_params () ->
+    (fun _get_params () ->
       Lwt.return
-         Eliom.Content.Html.F.(html (head (title (txt "")))
+         Eliom.Content.Html.F.(html (head (title (txt "")) [])
                                     (body [h1 [txt "Hello"]])))
 ]}
 
@@ -87,11 +90,11 @@ let%server a = ...
 ]}
 {%wodoc:@ class=client%}
 {@ocaml[
-let%client f () =
-  [%client (print_endline ~%a : unit)] (* print in browser console *)
+let%client f () = print_endline ~%a (* print in browser console *)
 ]}
 
-Calling a server function from the client program:
+Calling a server function from the client program (with
+{{:https://github.com/ocsigen/ocsigen-ppx-rpc}ocsigen-ppx-rpc}):
 
 {%wodoc:@ class=shared%}
 {@ocaml[
@@ -99,7 +102,7 @@ let%rpc f (x : int) : unit Lwt.t = ... (* server-side code *)
 ]}
 {%wodoc:@ class=client%}
 {@ocaml[
-let%client () =
+let%client g () =
   let%lwt r = f 4 in
   ...
 ]}
@@ -112,7 +115,7 @@ let%server r = Eliom.Reference.eref ~scope:Eliom.Common.default_session_scope 0
 
 let%server f () =
   let%lwt v = Eliom.Reference.get r in
-  Eliom.Reference.set r (v + 1);
+  let%lwt () = Eliom.Reference.set r (v + 1) in
   ...
 
 ]}
@@ -123,18 +126,22 @@ Where scope can be:
 - [Eliom.Common.default_group_scope] (different value for each user),
 - [Eliom.Common.site_scope] (value for the whole site),
 - [Eliom.Common.global_scope] (global value for the whole server).
-Eliom references are persistant if you add optional parameter `~persistent`
-to function `Eliom.Reference.eref`.
+
+Eliom references are persistent if you add
+[~persistent:(name, json_codec)] to function [Eliom.Reference.eref].
+Their values are then stored with Ocsipersist: give it the location of
+its database (see
+{{!//server/page-state.ocsipersist_config}Configuring the database}).
 
 {1 Learning Eliom}
 
-To learn Eliom, read one the main documentation pages first:
+To learn Eliom, read one of the main documentation pages first:
 {{:https://ocsigen.org/tuto/latest/basics.html}application development} (client-server programming)
 or
 {{:https://ocsigen.org/tuto/latest/basics-server.html}website development} (server-side programming).
 
 Write your first Web and mobile application with Eliom using
-{{!/ocsigen-start/page-index}Ocsigen Start}
+{{:https://ocsigen.org/ocsigen-start/latest/}Ocsigen Start}.
 
 If you want to use Eliom as a traditional server-side Web framework,
 have a look at these tutorials:
@@ -142,4 +149,4 @@ have a look at these tutorials:
 - {{:https://ocsigen.org/tuto/latest/how-to-register-session-data.html}Session data: Eliom references}
 - {{:https://ocsigen.org/tuto/latest/interaction.html}Service based Web programming}
 
-The full {{!page-"intro"}reference manual}, for technical details
+Read the full {{!page-"intro"}reference manual} for technical details.

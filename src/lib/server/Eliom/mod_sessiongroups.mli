@@ -19,20 +19,19 @@
  *)
 
 val make_full_named_group_name_ :
-   cookie_level:Common.cookie_level
+     cookie_level:Common.cookie_level
   -> Common.sitedata
   -> string
   -> Common.scope Common.sessgrp
 
 val make_full_group_name :
-   cookie_level:Common.cookie_level
+     cookie_level:Common.cookie_level
   -> sitedata:Common.sitedata
-  -> Ocsigen.Request.t
   -> string option
   -> Common.scope Common.sessgrp
 
 val make_persistent_full_group_name :
-   cookie_level:Common.cookie_level
+     cookie_level:Common.cookie_level
   -> string
   -> string option
   -> Common.perssessgrp option
@@ -43,8 +42,7 @@ module type MEMTAB = sig
   type group_of_group_data
 
   val add :
-     ?set_max:int
-    -> Common.sitedata
+       Common.sitedata
     -> string
     -> [< Common.cookie_level] Common.sessgrp
     -> string Ocsigen_base.Cache.Dlist.node
@@ -53,65 +51,69 @@ module type MEMTAB = sig
   val remove_group : [< Common.cookie_level] Common.sessgrp -> unit
 
   val find :
-     [< Common.cookie_level] Common.sessgrp
-    -> string Ocsigen_base.Cache.Dlist.t
+    [< Common.cookie_level] Common.sessgrp -> string Ocsigen_base.Cache.Dlist.t
   (** returns the dlist containing all session group elements *)
 
   val find_node_in_group_of_groups :
-     [< `Session] Common.sessgrp
-    -> group_of_group_data option
+    [< `Session] Common.sessgrp -> group_of_group_data option
   (** Groups of browser sessions belong to a group of groups.
         As these groups are not associated to a cookie,
         we put this information here. *)
 
   val move :
-     ?set_max:int
-    -> Common.sitedata
+       Common.sitedata
     -> string Ocsigen_base.Cache.Dlist.node
     -> [< Common.cookie_level] Common.sessgrp
     -> string Ocsigen_base.Cache.Dlist.node
 
   val up : string Ocsigen_base.Cache.Dlist.node -> unit
+
+  val up_group : [< Common.cookie_level] Common.sessgrp -> unit
+  (** [up_group g] makes [g] the group of the site used most recently, if
+      it is one: when the site has too many groups, the ones used least
+      recently are closed. *)
+
   val nb_of_groups : unit -> int
   val group_size : [< Common.cookie_level] Common.sessgrp -> int
   val set_max : 'a Ocsigen_base.Cache.Dlist.node -> int -> unit
+
+  val set_group_max : [< Common.cookie_level] Common.sessgrp -> int -> unit
+  (** [set_group_max g n] sets the maximum size of the group [g], if it
+      exists: beyond it, the sessions used least recently are closed. *)
 end
 
 module Serv :
   MEMTAB
-  with type group_of_group_data =
-    Common.tables ref
-    * Common.group_of_groups_entry Ocsigen_base.Cache.Dlist.node
+    with type group_of_group_data =
+      Common.tables ref
+      * Common.group_of_groups_entry Ocsigen_base.Cache.Dlist.node
 
 module Data :
   MEMTAB
-  with type group_of_group_data =
-    Common.group_of_groups_entry Ocsigen_base.Cache.Dlist.node
+    with type group_of_group_data =
+      Common.group_of_groups_entry Ocsigen_base.Cache.Dlist.node
 
 module Pers : sig
   val find : Common.perssessgrp option -> string list Lwt.t
 
   val add :
-     ?set_max:int option
+       ?set_max:int option
     -> int option
     -> string
     -> Common.perssessgrp option
     -> string list Lwt.t
 
   val remove :
-     Common.sitedata
-    -> string
-    -> Common.perssessgrp option
-    -> unit Lwt.t
+    Common.sitedata -> string -> Common.perssessgrp option -> unit Lwt.t
 
   val remove_group :
-     cookie_level:[`Session | `Client_process of Common.perssessgrp option]
+       cookie_level:[`Session | `Client_process of Common.perssessgrp option]
     -> Common.sitedata
     -> Common.perssessgrp option
     -> unit Lwt.t
 
   val move :
-     Common.sitedata
+       Common.sitedata
     -> ?set_max:int option
     -> int option
     -> string
@@ -123,7 +125,7 @@ module Pers : sig
   val nb_of_groups : unit -> int Lwt.t
 
   val close_persistent_session :
-     cookie_level:Common.cookie_level
+       cookie_level:Common.cookie_level
     -> Common.sitedata
     -> Common.perssessgrp option
     -> string

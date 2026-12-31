@@ -49,9 +49,9 @@
     (no injection [%n] on this node)
     and want to avoid the extra attributes added by module [D].
 
-    If you use a [F]-node [n] in an injection ([%n]),
+    If you use a [F]-node [n] in an injection ([~%n]),
     it is considered as any OCaml value, NOT precisely the copy you (possibly)
-    inserted in the page. For example, [To_dom.of_element %n] will not refer
+    inserted in the page. For example, [To_dom.of_element ~%n] will not refer
     to the element in the page, but create a new DOM node.
 
 
@@ -75,7 +75,7 @@
    into server-side content.
 
    {b Please read
-   {{!page-"clientserver-html"}Eliom's manual}
+   {{!//clientserver/page-html}Eliom's manual}
    to learn how to generate HTML. }
 
   *)
@@ -89,30 +89,30 @@ module Xml : sig
 
   include
     Xml_sigs.Iterable
-    with type 'a wrap = 'a
-     and type 'a list_wrap = 'a list
-     and type event_handler = (Dom_html.event Js.t -> unit) Client_value.t
-     and type mouse_event_handler =
-      (Dom_html.mouseEvent Js.t -> unit) Client_value.t
-     and type keyboard_event_handler =
-      (Dom_html.keyboardEvent Js.t -> unit) Client_value.t
-     and type touch_event_handler =
-      (Dom_html.touchEvent Js.t -> unit) Client_value.t
+      with type 'a wrap = 'a
+       and type 'a list_wrap = 'a list
+       and type event_handler = (Dom_html.event Js.t -> unit) Client_value.t
+       and type mouse_event_handler =
+        (Dom_html.mouseEvent Js.t -> unit) Client_value.t
+       and type keyboard_event_handler =
+        (Dom_html.keyboardEvent Js.t -> unit) Client_value.t
+       and type touch_event_handler =
+        (Dom_html.touchEvent Js.t -> unit) Client_value.t
 
   (** {2 Unique nodes } *)
 
   (** Unique nodes are XML nodes that are manipulated 'by reference'
       when sent to the client part of an Eliom-application: the
       created element is allocated only one time in each instance of
-      an application. See {{!page-"clientserver-html".unique}the eliom manual} for more
+      an application. See {{!//clientserver/page-html.unique}the eliom manual} for more
       details. *)
 
   (** {2 Event handlers } *)
 
   type caml_event_handler
   (** Values of type [caml_event_handler] represents event handler
-      build with the [{{ ... }}] syntax (see the Eliom manual for more
-      information on {{!page-"clientserver-html".syntax}syntax extension}). Such values are
+      built with the [[%client ...]] syntax (see the Eliom manual for more
+      information on the {{!//clientserver/page-multitier}syntax extension}). Such values are
       expected by functions like {!Content.Html.a_onclick}. *)
 
   (**/**)
@@ -129,8 +129,7 @@ module Xml : sig
   val make_client_attrib_table : elt -> Runtime.RawXML.client_attrib_table
 
   val caml_event_handler :
-     (Dom_html.event Js.t -> unit) Client_value.t
-    -> caml_event_handler
+    (Dom_html.event Js.t -> unit) Client_value.t -> caml_event_handler
 
   type racontent =
     | RA of acontent
@@ -156,20 +155,20 @@ end
 
 module Xml_shared :
   Xml_sigs.T
-  with type 'a W.t = 'a Shared.React.S.t
-   and type 'a W.tlist = 'a Shared.ReactiveData.RList.t
-   and type event_handler = (Dom_html.event Js.t -> unit) Client_value.t
-   and type mouse_event_handler =
-    (Dom_html.mouseEvent Js.t -> unit) Client_value.t
-   and type keyboard_event_handler =
-    (Dom_html.keyboardEvent Js.t -> unit) Client_value.t
-   and type touch_event_handler =
-    (Dom_html.touchEvent Js.t -> unit) Client_value.t
+    with type 'a W.t = 'a Shared.React.S.t
+     and type 'a W.tlist = 'a Shared.ReactiveData.RList.t
+     and type event_handler = (Dom_html.event Js.t -> unit) Client_value.t
+     and type mouse_event_handler =
+      (Dom_html.mouseEvent Js.t -> unit) Client_value.t
+     and type keyboard_event_handler =
+      (Dom_html.keyboardEvent Js.t -> unit) Client_value.t
+     and type touch_event_handler =
+      (Dom_html.touchEvent Js.t -> unit) Client_value.t
 
 (** Building and pretty-printing valid SVG tree.
 Information about Svg api can be found at {!Svg_sigs.T}*)
 module Svg : sig
-  (** See the Eliom manual for more information on{{!page-"clientserver-html".unique}dom semantics vs. functional
+  (** See the Eliom manual for more information on{{!//clientserver/page-html.unique}dom semantics vs. functional
       semantics} for SVG tree manipulated by client/server
       application. *)
 
@@ -194,8 +193,8 @@ module Svg : sig
 
     module Raw' :
       Svg_sigs.Make(Xml).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -216,8 +215,8 @@ module Svg : sig
 
     module Raw' :
       Svg_sigs.Make(Xml).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -236,8 +235,8 @@ module Svg : sig
   module R : sig
     module Raw :
       Svg_sigs.Make(Xml_shared).T
-      with type 'a elt = 'a elt
-       and type 'a attrib = 'a attrib
+        with type 'a elt = 'a elt
+         and type 'a attrib = 'a attrib
 
     include module type of Raw
 
@@ -276,7 +275,7 @@ module Svg : sig
 
     val new_elt_id : ?global:bool -> unit -> 'a id
     (** The function [new_elt_id ()] creates a new HTML5 element
-        identifier. (see the Eliom manual for more information on {{!page-"clientserver-html".global}global element}).*)
+        identifier. (see the Eliom manual for more information on {{!//clientserver/page-html.global}global element}).*)
 
     val create_named_elt : id:'a id -> 'a elt -> 'a elt
     (** The function [create_named_elt ~id elt] create a copy of the
@@ -302,7 +301,7 @@ end
     Information about Html api can be found at
     {!Html_sigs.T} .*)
 module Html : sig
-  (** See {{!page-"clientserver-html".unique}more information on dom semantics vs. functional
+  (** See {{!//clientserver/page-html.unique}more information on dom semantics vs. functional
       semantics} in Eliom's manual
       for HTML5 tree manipulated by client/server application. *)
 
@@ -318,16 +317,16 @@ module Html : sig
   module type T = sig
     include
       Html_sigs.Make(Xml)(Svg.F.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     include
       Content_sigs.LINKS_AND_FORMS
-      with type +'a elt := 'a elt
-       and type +'a attrib := 'a attrib
-       and type uri := uri
-       and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
-       and type 'a form_param := 'a form_param
+        with type +'a elt := 'a elt
+         and type +'a attrib := 'a attrib
+         and type uri := uri
+         and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
+         and type 'a form_param := 'a form_param
   end
 
   (**/**)
@@ -344,7 +343,7 @@ module Html : sig
         See {!Html_sigs.T}.
         If you want to create an untyped form, you will have to use {!Content.Html.F.Raw} otherwise, use
         Eliom form widgets.  For more information, see
-        {{!page-"server-links".forms}the manual}.
+        {{!//server/services/page-links.forms}the manual}.
          *)
 
     (** See {!Html_sigs.T}. *)
@@ -353,8 +352,8 @@ module Html : sig
 
     module Raw' :
       Html_sigs.Make(Xml)(Svg.F.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -367,11 +366,11 @@ module Html : sig
 
     include
       Content_sigs.LINKS_AND_FORMS
-      with type +'a elt := 'a elt
-       and type +'a attrib := 'a attrib
-       and type uri := uri
-       and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
-       and type 'a form_param := 'a form_param
+        with type +'a elt := 'a elt
+         and type +'a attrib := 'a attrib
+         and type uri := uri
+         and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
+         and type 'a form_param := 'a form_param
   end
 
   (** Creation of HTML content with {b D}OM semantics (referable, see
@@ -382,7 +381,7 @@ module Html : sig
         See {!Html_sigs.T}.
         If you want to create an untyped form, you will have to use {!Content.Html.F.Raw} otherwise, use
         Eliom form widgets.  For more information, see
-        {{!page-"server-links".forms}the manual}. *)
+        {{!//server/services/page-links.forms}the manual}. *)
 
     (** See {!Html_sigs.T}. *)
 
@@ -390,8 +389,8 @@ module Html : sig
 
     module Raw' :
       Html_sigs.Make(Xml)(Svg.D.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -404,11 +403,11 @@ module Html : sig
 
     include
       Content_sigs.LINKS_AND_FORMS
-      with type +'a elt := 'a elt
-       and type +'a attrib := 'a attrib
-       and type uri := uri
-       and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
-       and type 'a form_param := 'a form_param
+        with type +'a elt := 'a elt
+         and type +'a attrib := 'a attrib
+         and type uri := uri
+         and type ('a, 'b, 'c) star := ('a, 'b, 'c) star
+         and type 'a form_param := 'a form_param
   end
 
   (** Creation of HTML content from client-side values.  This makes
@@ -418,7 +417,7 @@ module Html : sig
   module C : sig
     (** {2 Content injection} *)
 
-    (** See Eliom manual for more detail on {{!page-"clientserver-html".inject}DOM &
+    (** See Eliom manual for more detail on {{!//clientserver/page-html.inject}DOM &
         Client-values}. *)
 
     val node : ?init:'a elt -> 'a elt Client_value.t -> 'a elt
@@ -443,7 +442,7 @@ module Html : sig
 
     val new_elt_id : ?global:bool -> unit -> 'a id
     (** The function [new_elt_id ()] creates a new global HTML element
-        identifier (see the Eliom manual for more information on {{!page-"clientserver-html".global}global element}).*)
+        identifier (see the Eliom manual for more information on {{!//clientserver/page-html.global}global element}).*)
 
     val create_named_elt : id:'a id -> 'a elt -> 'a elt
     (** The function [create_named_elt ~id elt] create a copy of the
@@ -471,8 +470,8 @@ module Html : sig
   module R : sig
     include
       Html_sigs.Make(Xml_shared)(Svg.R.Raw).T
-      with type 'a elt = 'a elt
-       and type 'a attrib = 'a attrib
+        with type 'a elt = 'a elt
+         and type 'a attrib = 'a attrib
 
     val pcdata : string Shared.React.S.t -> [> Html_types.span] elt
     (** [pcdata s] produces a node of type
@@ -489,13 +488,13 @@ module Html : sig
   end
 
   (** Type-safe custom data for HTML.
-      See the {{!page-"clientserver-html".custom_data}examples in the manual}. *)
+      See the {{!//clientserver/page-html.custom_data}examples in the manual}. *)
   module Custom_data : sig
     type 'a t
     (** Custom data with values of type ['a]. *)
 
     val create :
-       name:string
+         name:string
       -> ?default:'a
       -> to_string:('a -> string)
       -> of_string:(string -> 'a)

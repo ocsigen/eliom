@@ -188,6 +188,10 @@
 (subdir Eliom
  (rule (copy# ../../shared_sigs.shared.mli shared_sigs.ml)))
 (subdir Eliom
+ (rule (copy# ../../standalone.client.ml standalone.ml)))
+(subdir Eliom
+ (rule (copy# ../../standalone.client.mli standalone.mli)))
+(subdir Eliom
  (rule (target tools.ml)
   (deps ../../tools.eliom (file ../../server/.eliom_server.objs/byte/eliom__Tools.cmo))
   (action

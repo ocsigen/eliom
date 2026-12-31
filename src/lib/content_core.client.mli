@@ -24,9 +24,9 @@ open Js_of_ocaml
 module Xml : sig
   module W :
     Xml_wrap.T
-    with type 'a t = 'a
-     and type 'a tlist = 'a list
-     and type (-'a, 'b) ft = 'a -> 'b
+      with type 'a t = 'a
+       and type 'a tlist = 'a list
+       and type (-'a, 'b) ft = 'a -> 'b
 
   type uri = string
 
@@ -72,7 +72,7 @@ module Xml : sig
   (**/**)
 
   val internal_event_handler_of_service :
-     Runtime.RawXML.call_service_info option Eliom_lazy.request
+       Runtime.RawXML.call_service_info option Eliom_lazy.request
     -> internal_event_handler
 
   type separator = Space | Comma
@@ -147,14 +147,14 @@ end
 module Xml_wed : sig
   include
     Xml_sigs.T
-    with module W = Js_of_ocaml_tyxml.Tyxml_js.Wrap
-     and type elt = Xml.elt
-     and type aname = Xml.aname
-     and type attrib = Xml.attrib
-     and type uri = Xml.uri
-     and type 'a W.t = 'a React.signal
-     and type 'a W.tlist = 'a ReactiveData.RList.t
-     and type ('a, 'b) W.ft = 'a -> 'b
+      with module W = Js_of_ocaml_tyxml.Tyxml_js.Wrap
+       and type elt = Xml.elt
+       and type aname = Xml.aname
+       and type attrib = Xml.attrib
+       and type uri = Xml.uri
+       and type 'a W.t = 'a React.signal
+       and type 'a W.tlist = 'a ReactiveData.RList.t
+       and type ('a, 'b) W.ft = 'a -> 'b
 
   val float_attrib : aname -> float React.S.t -> attrib
   val int_attrib : aname -> int React.S.t -> attrib
@@ -168,7 +168,7 @@ end
 
 (** Building SVG tree. *)
 module Svg : sig
-  (** See the Eliom manual for more information on{{!page-"clientserver-html".unique}dom semantics vs. functional
+  (** See the Eliom manual for more information on{{!//clientserver/page-html.unique}dom semantics vs. functional
       semantics} for SVG tree manipulated by client/server
       application. *)
 
@@ -181,12 +181,12 @@ module Svg : sig
   (**/**)
 
   module Ev' (A : sig
-      type 'a attrib
+    type 'a attrib
 
-      module Unsafe : sig
-        val string_attrib : string -> string -> 'a attrib
-      end
-    end) : sig
+    module Unsafe : sig
+      val string_attrib : string -> string -> 'a attrib
+    end
+  end) : sig
     val a_onabort : string -> [> `OnAbort] A.attrib
     val a_onactivate : string -> [> `OnActivate] A.attrib
     val a_onbegin : string -> [> `OnBegin] A.attrib
@@ -227,8 +227,8 @@ module Svg : sig
 
     module Raw' :
       Svg_sigs.Make(Xml).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -250,8 +250,8 @@ module Svg : sig
 
     module Raw' :
       Svg_sigs.Make(Xml).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -275,8 +275,8 @@ module Svg : sig
 
     module Raw :
       Svg_sigs.Make(Xml_wed).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     include module type of Raw
     (** See {!Svg_sigs.T}. *)
@@ -312,7 +312,7 @@ end
 
 (** Building Html tree. *)
 module Html : sig
-  (** See the Eliom manual for more information on {{!page-"clientserver-html".unique}dom semantics vs. functional
+  (** See the Eliom manual for more information on {{!//clientserver/page-html.unique}dom semantics vs. functional
       semantics} for SVG tree manipulated by client/server
       application. *)
 
@@ -325,12 +325,12 @@ module Html : sig
   (**/**)
 
   module Ev' (A : sig
-      type 'a attrib
+    type 'a attrib
 
-      module Unsafe : sig
-        val string_attrib : string -> string -> 'a attrib
-      end
-    end) : sig
+    module Unsafe : sig
+      val string_attrib : string -> string -> 'a attrib
+    end
+  end) : sig
     val a_onabort : string -> [> `OnAbort] A.attrib
     val a_onafterprint : string -> [> `OnAfterPrint] A.attrib
     val a_onbeforeprint : string -> [> `OnBeforePrint] A.attrib
@@ -418,8 +418,8 @@ module Html : sig
 
     module Raw' :
       Html_sigs.Make(Xml)(Svg.F.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -440,9 +440,10 @@ module Html : sig
 
     val lazy_form :
       ( [< Html_types.form_attrib]
-        , [< Html_types.form_content_fun]
-        , [> Html_types.form] )
-        lazy_star
+      , [< Html_types.form_content_fun]
+      , [> Html_types.form]
+      )
+      lazy_star
   end
 
   (** Typed interface for building valid HTML5 tree (DOM semantics). See
@@ -452,8 +453,8 @@ module Html : sig
 
     module Raw' :
       Html_sigs.Make(Xml)(Svg.D.Raw').T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     (**/**)
 
@@ -471,9 +472,10 @@ module Html : sig
 
     val lazy_form :
       ( [< Html_types.form_attrib]
-        , [< Html_types.form_content_fun]
-        , [> Html_types.form] )
-        lazy_star
+      , [< Html_types.form_content_fun]
+      , [> Html_types.form]
+      )
+      lazy_star
   end
 
   (** Typed interface for building valid HTML5 tree from
@@ -492,8 +494,8 @@ module Html : sig
 
     module Raw :
       Html_sigs.Make(Xml_wed)(Svg.R.Raw).T
-      with type +'a elt = 'a elt
-       and type +'a attrib = 'a attrib
+        with type +'a elt = 'a elt
+         and type +'a attrib = 'a attrib
 
     include module type of Raw
   end
@@ -505,7 +507,7 @@ module Html : sig
 
     val new_elt_id : ?global:bool -> unit -> 'a id
     (** The function [new_elt_id ()] creates a new HTML5 element
-        identifier. (see the Eliom manual for more information on {{!page-"clientserver-html".global}global element}).*)
+        identifier. (see the Eliom manual for more information on {{!//clientserver/page-html.global}global element}).*)
 
     val create_named_elt : id:'a id -> 'a elt -> 'a elt
     (** The function [create_named_elt ~id elt] create a copy of the
@@ -523,13 +525,13 @@ module Html : sig
     val string_of_id : 'a id -> string
   end
 
-  (** Type-safe custom data for HTML5. See the {{!page-"clientserver-html".custom_data}examples in the manual}. *)
+  (** Type-safe custom data for HTML5. See the {{!//clientserver/page-html.custom_data}examples in the manual}. *)
   module Custom_data : sig
     type 'a t
     (** Custom data with values of type ['a]. *)
 
     val create :
-       name:string
+         name:string
       -> ?default:'a
       -> to_string:('a -> string)
       -> of_string:(string -> 'a)
@@ -549,7 +551,7 @@ module Html : sig
 
     val get_dom : Dom_html.element Js.t -> 'a t -> 'a
     (** [get_dom element custom_data] gets the [custom_data] from a JavaScript [element]
-        ({!Js_of_ocaml.Dom_html.element}).
+        ({!type:Js_of_ocaml.Dom_html.element}).
         @return The value encoded in the respective custom data attribute of [element], or the default value, if any.
         @raise Not_found if the element does not contain the respective custom
           data attribute and the [custom_data] was created without [default].
@@ -558,7 +560,7 @@ module Html : sig
     val set_dom : Dom_html.element Js.t -> 'a t -> 'a -> unit
     (** [set_dom element custom_data value] sets the custom data attribute for
         [custom_data] of an JavaScript [element]
-        ({!Js_of_ocaml.Dom_html.element})
+        ({!type:Js_of_ocaml.Dom_html.element})
         to [value]. *)
   end
 

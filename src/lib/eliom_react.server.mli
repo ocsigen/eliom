@@ -28,7 +28,7 @@
 *)
 
 (** {b Please read the
-    {{!page-"clientserver-communication"}chapter on
+    {{!//clientserver/page-communication}chapter on
     communication} of Eliom's manual
     before this page to learn how client and server parts communicate. }
 
@@ -49,14 +49,14 @@ module Down : sig
       To use this, call function [of_react] on server side,
       and just use the returned value as a react event on client side.
       Example:
-      [let e = of_react ... in ... {{ ... React.E.map f %e; ... }}]
+      [let e = of_react ... in ... [%client ... React.E.map f ~%e; ...]]
  *)
 
   type 'a t
   (** The abstract type of down events. *)
 
   val of_react :
-     ?scope:[< Comet.Channel.comet_scope]
+       ?scope:[< Comet.Channel.comet_scope]
     -> ?throttling:float
     -> ?name:string
     -> ?size:int
@@ -84,7 +84,7 @@ module Up : sig
       [let e_up = Eliom_react.Up.create
         (Parameter.ocaml "a" [%json: string])
       in
-      ... {{ ignore ( %e_up "A") }} ...
+      ... [%client ignore (~%e_up "A")] ...
       ]
     *)
 
@@ -98,12 +98,13 @@ module Up : sig
       be manipulated as a standard event. *)
 
   val create :
-     ?scope:Common.scope
+       ?scope:Common.scope
     -> ?name:string
     -> ( 'a
-         , [`WithoutSuffix]
-         , [`One of 'a Parameter.ocaml] Parameter.param_name )
-         Parameter.params_type
+       , [`WithoutSuffix]
+       , [`One of 'a Parameter.ocaml] Parameter.param_name
+       )
+       Parameter.params_type
     -> 'a t
   (** [create param] creates an Up event.
       If [~name] is present, the coservice used to transmit the event will
@@ -120,7 +121,7 @@ module S : sig
     (** The abstract type of down signals. *)
 
     val of_react :
-       ?scope:[< Comet.Channel.comet_scope]
+         ?scope:[< Comet.Channel.comet_scope]
       -> ?throttling:float
       -> ?name:string
       -> 'a React.S.t

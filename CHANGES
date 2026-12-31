@@ -1,4 +1,241 @@
-===== 13.0~dev =====
+===== dev =====
+* Client: standalone mode. A client program in a page that no Eliom server
+  sent, and that has no remote server (__eliom_server), now starts
+  without Eliom server: no JS variable is needed, Eliom nodes can be
+  manipulated at once, and requests have no Eliom header. New function
+  Eliom.Client.has_server.
+* Client: mobile applications get a clear error if __eliom_server is not an
+  http or https URL, or without __eliom_app_name. The tab cookie with the name
+  of the application is also sent to a server given by a second call to
+  init_client_app.
+* Client: new module Eliom.Standalone, to create services on the client in
+  programs without Eliom server, and display the page of the current URL at
+  startup. Links, forms and the back button work as in other Eliom
+  applications.
+* Client: requests accept all the success status codes (2xx), such as 201,
+  and not only 200. Eliom.Client.call_service returns an empty string if there
+  is no content (204), instead of failing with Failed_request 204.
+* Client: an error in a handler of Page_status does not prevent the other ones
+  from running, nor the page change.
+* Client: Page_status.oninactive runs only when a page stops being displayed,
+  and not again when its DOM is removed from the cache.
+* Client: fix the history (back and forward buttons):
+** Entries with the same URL (a page and the result of its form, for
+   example) display their own page (before, nothing happened), except with
+   templates.
+** An entry whose page the client cannot generate again, such as the result of
+   a POST form, displays the page of its URL. Before, it displayed the previous
+   page, or failed. If no service matches the URL, a standalone program displays
+   its default page.
+** The pages sent by the server after a link, a form or change_page_uri are new
+   pages: each one has its own scroll position, status and cached DOM
+   (push_history_dom), and Page_status.oninactive runs on the previous one.
+** Another navigation, a redirection or change_page ~replace:true while a page
+   is loading no longer mixes up the entries.
+** A page that will never be displayed (the user has gone elsewhere, for
+   example) becomes Dead.
+** For a page sent by the server, Page_status.oninactive runs on the previous
+   page before the onload functions of the new one, and not after.
+** The page that the user leaves does not jump to the scroll position of the
+   next one just before it is displayed.
+** The scroll position is not lost anymore if the user reloads a page and leaves
+   it without scrolling (WebAssembly).
+** An entry whose state was set by the program itself is ignored, instead of
+   raising an exception.
+** Ordinary links to an anchor (<a href="/page#x">): back to their entry from
+   another page displays their page (before, only the URL changed), at the
+   position where the user left this anchor. Back and forward between the
+   anchors of a page do not run the functions given to onunload and
+   onbeforeunload.
+* Client: a page remains Active as long as it is displayed, even if its DOM
+  is removed from the cache (set_max_dist_history_doms (Some 0), for
+  example). Before, Page_status.oninactive ran too early, and the functions
+  given later to Page_status.ondead never ran.
+* Client: Page_status.ondead runs the function right away if the page is already
+  dead, for example in a thread that calls it after the user has left the page.
+  Before, the function never ran.
+* Client: a page that becomes dead forgets the functions given to Page_status,
+  after running those of ondead. Before, the history kept them, with the nodes
+  of the page that they use, until the end of the program.
+* Client: push_history_dom does nothing if a thread calls it after the user has
+  left its page. Before, coming back to this page displayed the DOM of another
+  one.
+* Client: in the functions called by the React events and signals of the
+  server, change_url and Page_status apply to the page displayed, as in the
+  event handlers of the DOM. Before, they applied to the page that had
+  received the event or signal, even if the user had left it. Same thing for
+  the function given to Comet.set_handle_exn_function.
+* Client: the channel of a React event or signal of the server is closed when the
+  client program does not use it anymore, after the user has left the page for
+  example. Before, it remained open until the user left the application: the
+  server sent each message once for each visit of the page.
+* Client: the errors of the channel of a React signal of the server are logged.
+  Before, they were lost.
+* Client: change_page_uri, and the pages that use templates, start from the page
+  displayed, even if a thread of another page asks for them.
+* Client: the threads started by the first page belong to it, as those of the
+  next pages. Before, change_url and Page_status applied to the page displayed
+  when a thread called them after the user had left the first page. If a client
+  value of the first page starts a loop for the whole program, start it with
+  Eliom.Client.outside_page (new) if it calls them, or opens widgets that do
+  (popups and drawers of Ocsigen Toolkit, for example).
+* Client: change_page_uri ~replace:true replaces the entry of the history, even
+  if the server generates the page.
+* Client: after a link, a form, change_page or change_page_uri, the page is not
+  displayed anymore if the user goes back or forward before it is ready, as in a
+  browser, or if a page asked for later is displayed first. With ~replace:true,
+  it is not displayed either if the browser is in another entry of the history
+  when it is ready. change_page then returns normally. The pages that use
+  templates are not concerned.
+* Client: in these cases, if the server generates the page, the functions given
+  to onchangepage do not run anymore, and an answer from outside the application
+  does not make the browser leave the page anymore. The functions given to
+  onchangepage do not run either if the server sends no page (204). They run when
+  the user really leaves the page.
+* Client: the functions given to Eliom.Client.onload by a page that the client
+  is generating do not run with another page displayed before it anymore. They do
+  not run at all if the page is not displayed, because the user has gone
+  elsewhere.
+* Client: the functions given to onchangepage do not run anymore if the user
+  refuses to leave the page (onbeforeunload) for a page of the server. They run
+  when the user really leaves the page.
+* Client: when the back button asks the server for the page, the functions given
+  to onchangepage receive its target_id (it was None), and in_cache is about
+  this page, and not about the current one.
+* Client: change_page_uri keeps the fragment of the URL, and the pages generated
+  by the client are scrolled to the fragment of their URL.
+* Client: change_url does nothing if it is called by a thread of a page that the
+  user has left. Before, it changed the URL of the page now displayed.
+* Client: a form generated by the client for a client-side service sends the
+  name and value of the button that submits it, as with the server.
+* Client: a form for a client-side service can have a set of parameters
+  (Eliom.Parameter.set) that is not the last one.
+* Client: Eliom.Client.call_service can send raw data, such as JSON, to the
+  services with a parameter Eliom.Parameter.raw_post_data. On the client, the
+  type raw_post_data is now an optional pair (content type, content), and not
+  unit. PUT and DELETE services with a path can now be called from the client.
+  Eliom.Request.send takes ~contents instead of ~post_args, and http_post,
+  http_put and http_delete are removed.
+* Client: Eliom.Request.redirect_put and redirect_delete are removed. They
+  always failed: a browser cannot leave a page with PUT or DELETE.
+* Client: new parameter ~headers of Eliom.Client.call_service, for one request
+  only (Eliom.Client.Additional_headers are sent to all servers). They are not
+  sent again if Eliom redirects the request to another origin.
+* Client: Eliom.Client.Additional_headers.remove works also when the name has
+  uppercase letters.
+* Client: a URL that Js_of_ocaml cannot parse (underscore in the host, for
+  example) is not taken for a relative one anymore: its server does not get
+  the tab cookies of the application, and its client-side service is found.
+  Eliom.Request.get_cookie_info_for_uri_js is removed.
+* Client: after change_url without ~replace, the back button displays the page
+  of the previous URL. Before, it displayed the page of the new one if this
+  service has an implementation on the client. A page kept with
+  push_history_dom still has a single DOM, for both URLs.
+* Client: links to a fragment work if its name contains accents or spaces. A
+  new page without this element is displayed from its top.
+* Client: in the recent versions of WebKit, the engine of Safari, a page
+  displayed by the client program could be empty, when neither this page nor
+  the previous one had a style sheet. Fixed.
+* Client: if the user refuses to leave the page (onbeforeunload) for a page
+  generated by the client, the URL does not change anymore.
+* Client: Comet does not stop anymore after an error in an onload function,
+  or when the user refuses to leave the page (onbeforeunload).
+* Client: Comet does not stop anymore after a server function returns a client
+  value whose initialisation fails.
+* Client: if a node returned by a server function fails when it is created (in
+  its onload attribute, for example), the next server functions and pages work.
+  Before, they all failed with the same error.
+* Client: if the load of a page sent by the server fails, its onload functions
+  do not run anymore with the next page.
+* Client: if a client value of the first page fails, the program goes on, without
+  the next client values, the event handlers and the onload functions of this
+  page. Before, change_page and the server functions never returned, Comet did
+  not start, and the onload functions of the modules did not run.
+* Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
+* Client: fix the client-side services created with create_attached_get and
+  without name: they were not found from their URL.
+* Client: the paths of URLs are decoded as on the server: a segment can
+  contain an encoded slash or a +. They are encoded in the URLs that the
+  client builds, and in the result of
+  Eliom.Request_info.get_original_full_path_string.
+* Client: the URL of a directory without slash at the end displays the page of
+  the directory, or goes to the server. Before, nothing happened.
+* Client: the service of a URL is chosen among the client-side services as on
+  the server: by priority, then in the order of their registration, and an exact
+  path wins over a suffix. Before, the last registered service was tried first,
+  and ~priority was ignored. BREAKING: as on the server, a service on the path
+  dir and another one on dir/x, or a service with a suffix on dir, cannot have
+  the same priority: the registration raises Eliom_page_erasing. If dir/x has a
+  higher priority than dir, the page dir is not found anymore.
+* Client: a standalone program displays the page of the path of a URL if its
+  attached service, or its service without path, does not exist (a random name
+  of a previous load, for example), as the server does. Before, it displayed
+  the default page, or change_page_uri failed.
+* Client: when the client fails to generate the page of a URL, or the page
+  after an action, and asks the server for it, the error is logged: a warning,
+  or a debug message if no client-side service accepts the request.
+* Client: in a client app, the error of the page displayed after an action is
+  not replaced by "no client-side service" anymore.
+* Server: decoding no longer loops on a set whose elements can be absent, such
+  as set (fun n -> opt (int n)) "i", nor on a list of such elements if the
+  request has an unexpected parameter such as l.x: one request could block the
+  server.
+* Server: at most 10,000 absent elements, such as boxes not checked, are
+  accepted in the lists of a request, and the names of the parameters have
+  restrictions (see Parameter.list).
+* Client: the decoding of a form sent to a client-side service no longer loops
+  on a set whose elements can be absent.
+* Server: decoding thousands of parameters is much faster. The cost was
+  quadratic: one request could keep the server busy for seconds.
+* Distillery: without -template, use the template app. The default was
+  still client-server.basic, which is no longer installed.
+* Distillery: install the dotfiles of the templates (.ocamlformat,
+  .gitignore, ...): generated projects did not get them.
+* Distillery templates app and basic.ppx: formatted with the ocsigen
+  profile of OCamlformat 0.30.0, which the .ocamlformat of generated
+  projects selects.
+* Server: Registration.File and File_ct answer range requests (Range and
+  If-Range) with 206 or 416, and send the ETag, Last-Modified and
+  Accept-Ranges headers. The file is closed if the client leaves during the
+  transfer. Before, it remained open.
+* Remove an unnecessary dependency on cohttp-lwt-unix, now only used by the
+  tests.
+* Client: after the last bus or channel of the site is closed, the ones opened
+  later receive their messages. Before, the client sent a request for no
+  channel, the server answered with an error, and the client stopped listening
+  to the channels of the site.
+* Client: the messages received by Comet are garbage collected once they are
+  read. Before, the client kept them all until the user left the application,
+  and a second reader of the same channel received them again. Now a second
+  reader receives the new ones and, for an external channel, its history.
+* Client: new function Comet.Channel.close. The documentation said that
+  cancelling a thread that reads a channel closes it, but this is not the
+  case.
+* Client: the stream of a channel ends after Channel_full or Channel_closed.
+  Before, the next read waited for ever.
+* Client: Bus.close keeps the channel of a client process open as long as
+  another reader uses it, as it did for the site.
+* Client: a page that opens several channels of the client process, visited
+  after another one, does not create a second Comet handler anymore. The two
+  handlers interrupted the requests of each other without end, and messages
+  could be lost.
+* Server: a new Comet channel of a client process replaces the one that has the
+  same name, when the client opens it. Before, the server kept the old one: if
+  the new one was made from another event, the client did not receive its
+  messages. And if the client closed the old one, the new one was lost too.
+* Server: the messages that a Comet channel has when the client opens it are sent
+  at once. Before, they could wait for the next one, or for 20 s.
+* Client: a range input built by the client starts at its value, even if the
+  default minimum, maximum or step do not allow it. A value of 200 became 100,
+  for example, even with a maximum of 360.
+* Parameters: a missing file no longer drops the parameters that follow
+  it. opt (file "f") ** string "x", sets of files followed by other
+  parameters, and opt (file "f") ** any now work. A missing mandatory file
+  followed by other parameters is now a typing error on the file, as when
+  it is alone, instead of a wrong parameter: the next service with the same
+  path is no longer tried.
+
+===== 13.0.0 (2026-11-01) =====
 * Dependencies
 ** Requires OCaml >= 4.14, Ocsigen Server >= 8.0 (wrapped module names),
    TyXML >= 5.0, ocsipersist >= 3.1 (JSON frontends with the Decoding_error
@@ -9,6 +246,15 @@
   prevents server-only .ml modules that create services at toplevel from
   emitting client values that are never linked on the client (reported as
   "Code generating the following client values is not linked on the client").
+* PPX: the client pass reports a -server-cmo file shorter than an object
+  file header as "not an object file", instead of failing with End_of_file.
+* PPX: the client pass reports a client value whose type is missing from the
+  -server-cmo file like a missing injection ("You need to regenerate ..."),
+  instead of failing with an exception.
+* PPX: a section without colon in an interface, [%%client val x : t], says
+  that it takes a signature ([%%client: ...]), instead of "Sections are only
+  allowed at toplevel". An empty [%%client] in an interface asks, as in an
+  implementation, whether [%%client.start] was meant.
 * Persistent storage: replace Stdlib.Marshal with Deriving_Json
 ** perssessgrp values (session-group keys) are now serialised with
    Deriving_Json instead of Stdlib.Marshal. The on-disk format
@@ -89,7 +335,7 @@
    Tools.Make, Ot.Icons.Make and the os_template Make functor all
    use it.
 * Distillery template install path
-** Eliom's three templates (app.exe, app.lib, basic.ppx) are now
+** Eliom's templates (app, basic.ppx) are now
    installed at lib/eliom/templates/<name>/ via the standard dune
    (install (section lib_root) ... (with_prefix ...)) pattern.
    Third-party packages (e.g. ocsigen-start) that ship templates
@@ -162,12 +408,136 @@
   not registered then are reported by a warning in the logs. Services with
   a path still prevent the server from starting; non-attached coservices
   only warn, since libraries create some that applications may not use.
-  Service.registered_later tells that a service is registered later, during
-  requests, as the service of a bus of client processes is.
+  Service.allow_unregistered tells that a service may be left unregistered:
+  a service registered later, during requests, as the service of a bus of
+  client processes is, or a service that a library creates for a feature
+  that applications may not use.
 * Comet: Config.set_comet_timeout and the option <comettimeout value="20"/>
   set the time after which the server answers a Comet request waiting for
   data with no data. It was fixed to 20 s, still the default.
+* Distillery templates no longer set the data directory of Ocsigen Server
+  (<datadir>, ~datadir), which is going away. basic.ppx now gives
+  Ocsipersist its location itself (<store> for dbm, <database> for sqlite).
+* Distillery templates app.exe and app.lib are merged into one template, app,
+  whose build rules are generated by ocsigen-dune-rules. The project runs
+  either in its own executable (dune exec <name>) or as an Eliom module
+  loaded by the ocsigenserver command with <name>.conf. The template is maintained in
+  the eliom_template_exe repository; script/update_templates.sh copies it
+  here.
+* <eliommodule findlib-package="...">: the configuration of the element is
+  now visible to every file loaded for it, not only to the last one. The
+  libraries of an application split into several packages, as the templates
+  now are, read it when they are loaded as dependencies.
+* Registration.set_status sets the HTTP status of the answer to the current
+  request from a service handler, which then returns its page as usual:
+  set_status `Not_found for a page about something that does not exist.
+  It takes precedence over the ?code given at registration, and is dropped
+  if the handler raises an exception. It does nothing on the client, so
+  that %shared handlers can call it. Registration.get_status reads it.
+* Registration.set_exn_handler accepts a handler sending any kind of
+  content, not only browser content: My_app.send ~code:404 sends a page of
+  the application for unknown URLs, which the client-side program displays
+  without leaving the application.
+* BREAKING: the maximum numbers of sessions and of anonymous services given
+  to App.run are all integers. Five of them were pairs, whose boolean said
+  whether the program could change the value without
+  ~override_configfile:true. They are now all kept, as those of a
+  configuration file. To migrate, replace (n, _) by n. For a maximum number
+  of sessions that the program changes later, call State.set_default_max_*
+  with ~override_configfile:true. The maximum number of anonymous services
+  per session has no State.set_default_max_* function: the boolean of its
+  pair had no effect.
+* The redirection services accept the option `NotModified for a 304 answer.
+  The misspelled `NotNodifed is still accepted.
+* New Request_info.get_client_conn returns the connection of the client
+  (Ocsigen.Request.client_conn). Unlike get_client_conn_to_string, meant for
+  logs, it gives the address itself, also behind a trusted reverse proxy.
+* Parameter.suffix and suffix_prod raise Invalid_argument for a suffix that
+  contains any, unit, a file, raw POST data or non-localised parameters,
+  or a list or a set that does not end the path. Such a service
+  type-checked, then failed at each request.
+* BREAKING: the client-side modules Registration.Block5, Text and Streamlist
+  are removed, and so are those of Eliom_registration in eliom-compat. They
+  had no server-side counterpart, so shared code using them did not compile
+  on the server. Use Service.non_ocaml instead of their return type.
+* Session groups
+** The sessions that are not in a session group are now counted together
+   for the whole site, 1000000 by default, instead of 1000000 per sub
+   network of the client. The sub network was the one of the reverse proxy
+   for every client, or one of the many an IPv6 client has, so the limit
+   neither bounded the memory of the server nor isolated an attacker from
+   the other users. New names:
+   State.set_default_max_volatile_sessions_without_group (and the service
+   and data variants), and the option <maxvolatilesessionswithoutgroup>
+   (and <maxservicesessionswithoutgroup>, <maxdatasessionswithoutgroup>),
+   which apply at once, also when the server reads the configuration of
+   a site again. The old names are removed, as are the sub networks of the
+   sessions; an old option is a configuration error, also in the
+   configuration of a site. Common.session_group has No_group instead of
+   Subnet. The group of the sessions without a group is not one of the
+   groups of the site: when the site has too many groups, it is not closed
+   with all its sessions at once. A service registered with the
+   session-group scope for a session without a group is registered for the
+   session, as the data of the group scope are.
+** The anonymous coservices registered in the global table during
+   requests are now limited for the whole site, 500000 by default, instead
+   of 500000 per sub network of the client, for the same reasons as the
+   sessions without a group. The anonymous coservices registered during
+   the initialisation of the site are no longer counted: they shared the
+   list of the clients connected through a Unix socket or from ::1 (all
+   the clients of a reverse proxy connected that way), and requests could
+   remove them. The option <maxanonymouscoservicespersubnet> becomes
+   <maxanonymouscoservicespersite>, and the new
+   State.set_default_max_anonymous_services_per_site sets this limit. The options
+   <ipv4subnetmask> and <ipv6subnetmask>, and
+   State.set_ipv4_subnet_mask and set_ipv6_subnet_mask, are removed: an
+   old option is a configuration error. Eliom no longer depends on ipaddr.
+** State.set_max_*_states_for_group_or_subnet are renamed
+   set_max_*_states_in_parent. With a session scope, for a session that is
+   not in a group, they no longer change the limit of all the sessions
+   without a group (a warning is logged); with a session group scope, they
+   change the limit of groups of the site also for a session without a
+   group. The optional parameter ?set_max of
+   State.unset_service_session_group and unset_volatile_data_session_group
+   is removed: it set the limit of the sessions without a group.
+** The services registered with the session-group scope are now found.
+   Eliom looked for services in the tables of the sessions and in the
+   global table only, never in the table of a group.
+** A browser service session in a session group is no longer closed with
+   its last tab service session, as for data sessions. When it had no
+   service of its own, it was closed, which took it out of its group and
+   could close the services of the group. Afterwards,
+   State.get_service_session_group returned None.
+** When a site has too many session groups (<maxvolatilegroupspersite>,
+   State.set_max_*_states_in_parent with a session-group scope), the group
+   used least recently is closed: a request of a session of a group moves
+   the group up. The oldest group was closed, even if it was in use.
+** The maximum numbers of sessions, session groups and anonymous
+   coservices must be positive: State.set_default_max_*,
+   set_max_*_states_in_parent, the ?set_max parameters of the functions
+   setting a session group, Config.set_max_*, App.run and the options of
+   the configuration file reject 0 or less (Invalid_argument, or a
+   configuration error). A limit of 0 behaved as 1, or raised
+   Failure "Dlist.set_maxsize" on a group that was not empty. In the
+   configuration of a site, an option of Eliom with a wrong value is now
+   an error too: it was left to the Eliom modules, and ignored.
+** The default maximum number of tab sessions in a browser session is now
+   100 instead of 50. A closed tab does not tell the server, so the limit
+   must exceed the number of tabs of the site that a user keeps open at
+   the same time; beyond it, the tab session used least recently is
+   closed.
+* Compatibility with the WebAssembly text parser of the next
+  wasm_of_ocaml, which has no tuple types
 * Bug fixes
+** The JavaScript client reads the nativeint values sent by the server,
+   as the WebAssembly client does (32 bits on the client), instead of
+   failing with "unknown custom block identifier".
+** App.run: the options that it is not given (secure cookies, application
+   script, global data caching, HTML content type, ignored parameters,
+   omitpersistentstorage) take the defaults set with the functions of
+   Config. In a statically linked executable, the site of the default
+   application exists before the toplevel code of the modules runs, so these
+   functions had no effect on it, except Config.set_enable_wasm.
 ** Syntax.is_site_available now checks that the sitedata stack is
    actually non-empty during initialisation, instead of just
    relying on Ocsigen.Extensions.during_initialisation. Fixes a
@@ -193,11 +563,12 @@
 ** State.set_default_global_persistent_data_state_timeout now sets the
    default timeout of persistent states. It used to set the default
    timeout of service states.
-** State.set_max_service_states_for_group_or_subnet and
-   set_max_volatile_data_states_for_group_or_subnet with a session group
-   scope now change the maximum number of session groups of the site also
-   when the group has no state of the other kind. They looked the group up
-   in each other's table, and did nothing in that case.
+** State.set_max_service_states_in_parent and
+   set_max_volatile_data_states_in_parent (then named
+   set_max_*_states_for_group_or_subnet) with a session group scope now
+   change the maximum number of session groups of the site also when the
+   group has no state of the other kind. They looked the group up in
+   each other's table, and did nothing in that case.
 ** State.unset_service_session_group now keeps a browser service session
    that still has tab service sessions. It used to count the tab data
    sessions instead, and could close a browser session in use.
@@ -316,8 +687,8 @@
    they did nothing: neither the data (volatile and persistent) nor the
    services of the group and of its sessions were removed. A session that
    is not in a session group is closed alone: it is its own group, as for the
-   data of the group scope (the automatic group of such sessions, their
-   subnet, holds the sessions of other users).
+   data of the group scope (the automatic group of such sessions holds the
+   sessions of other users).
 ** A form submitted through XHR by an image button (Form.image_input)
    sends the point of the click as name.x and name.y, as a native
    submission does, so that the service receives its
@@ -383,6 +754,84 @@
    the error handler is logged and its code sent, as for the handler of the
    service. The result was sent alone, and the client-side program read it
    as a value of another type.
+** eliom-distillery chooses the persistent-data backend of the basic.ppx
+   template among the installed ocsipersist-*-config packages: sqlite, then
+   dbm, then pgsql, and sqlite when none is installed. It looked for the old
+   names ocsipersist.dbm and the like, never found them, and always chose
+   dbm, which is not available on macOS.
+** A persistent Eliom reference of global scope now accesses the database
+   only when it is read or written, as the other persistent references do.
+   It accessed it when created, often at the toplevel of a module, which
+   could be before the application configured Ocsipersist (the location of
+   the SQLite database, for instance): the reference then failed for good,
+   or used another database.
+** The list of the persistent sessions of a group is no longer overwritten
+   by simultaneous requests of the group, such as two logins of the same
+   user at the same time: a session dropped from the list escaped the
+   limit of the group and State.discard with the group scope. The
+   operations on a group are now serialised within a server process
+   (several processes sharing a database can still lose an update); a
+   request of the session already first in the list no longer writes it
+   back, and a request of a session that has left the list (closed by the
+   limit while the request runs) no longer puts it back. Simultaneous
+   logins of a session list it once: it was listed twice, and took two
+   places in the limit. Closing a group removes its data before its
+   sessions are closed, and keeps a session that joins it meanwhile, and
+   a session that could not be closed. A session missing from the list of
+   its group (possible when several server processes share a database)
+   stays out of it until it expires.
+** A persistent session found expired at a request is now closed with its
+   tab sessions, and leaves its session group, as the collection of
+   expired sessions does. Only its data were removed: it stayed in the
+   list of its group, where it counted in the limit of the group.
+** The end of a request no longer writes back the session group of its
+   persistent session when the request did not change it: it could undo
+   the change made meanwhile by another request of the session
+   (State.set_persistent_data_session_group or
+   unset_persistent_data_session_group), and the session then belonged to
+   a group without being in its list. Nor does it write back a session
+   that the request opened and that another request closed meanwhile,
+   for instance because the group was full.
+** The maximum number of persistent tab sessions in a browser session is
+   now the one set for tab sessions (<maxpersistenttabsessionspergroup>,
+   State.set_default_max_persistent_data_tab_sessions_per_group, 100 by
+   default). The maximum number of sessions in a group applied instead.
+** State.Ext.set_persistent_data_cookie_timeout and
+   unset_persistent_data_cookie_timeout now only change the timeout of the
+   cookie. They wrote back the whole cookie read before: they could open a
+   closed session again, or undo a change of its session group. The unset
+   function also removed the cookie from the index of expiration dates,
+   so that it was never collected unless it was used again.
+** Changing the global timeout of persistent sessions with
+   ~recompute_expdates:true no longer runs without end with the SQLite
+   backend of Ocsipersist, which moves a row it writes: the cookies are
+   read before being updated. The update no longer writes back the whole
+   cookie either, nor drops it from the index of expiration dates when its
+   date does not change, and it leaves as it is a cookie that changed
+   meanwhile (a request of its session, or a timeout of its own).
+** The client reports data that are not a marshalled value with a Failure
+   outside a window too (Node.js, web workers): the message used
+   window.btoa, which raised a ReferenceError there.
+** The client reads the long float arrays sent by a big-endian server
+   correctly: the shared values read after them were wrong.
+** Lib.Url.encode of the client encodes slashes, + and spaces as the server
+   does: slashes as %2F, + always as %2B, and spaces as + by default or %20
+   with ~plus:false. URLs built by the client thus encode the slashes of the
+   values of suffix parameters, which the server read as separators.
+   BREAKING for direct callers on the client: slashes were kept, ~plus told
+   whether + is encoded, and spaces were always %20.
+** The fragments of URLs and of the actions of forms built by the server
+   encode spaces as %20, as on the client, not +, which is not a space in a
+   fragment.
+** Eliom_react.Up: sending an event from the client no longer fails with
+   Failed_request 204 once the server has received it. Its service is an
+   action, which answers without content.
+** Raw HTML (Html.F.Unsafe.data and D, Svg.F.Unsafe.data and D) built by
+   the client is parsed as the content of its parent element, which gives
+   the nodes of the server for well-formed markup. The client inserted it as
+   text before. BREAKING: on the client too, its markup is now interpreted
+   and its scripts run, so it must not contain unsanitized user input. As a
+   D node or in reactive content, it must give a single node.
 ===== 12.1.0 =====
 * Compatibility with OCaml 5.5
   (Outcometree's Otyp_object replaced open_row with a row field, and out_type

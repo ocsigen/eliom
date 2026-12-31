@@ -12,7 +12,8 @@ let eliomverbatim_filename = ".eliomverbatim"
 let eliom_template_dir =
   Filename.concat (Findlib.package_directory "eliom") "templates"
 
-let distillery_basic = "client-server.basic", eliom_template_dir
+(* The template used when [-template] is not given. *)
+let default_template = "app"
 let template_path (tname, tpath) = tpath ^ "/" ^ tname
 
 (* Returns all lines of [file] as a string list. Returns an empty list
@@ -32,12 +33,19 @@ let lines_of_file file =
     aux (); !lines
 
 let pp_list () l =
-  let f s = if s = fst distillery_basic then s ^ " (default)" else s in
+  let f s = if s = default_template then s ^ " (default)" else s in
   String.concat ", " (List.map f l)
 
 let gen_usage_msg l =
   Printf.sprintf
-    "Welcome to the Eliom distillery!\n\nThis program generates the scaffold for your Eliom application\nfrom a template.\nAvailable templates: %a.\n\nCall it like this\n\  $ %s -name <name> [-template <template>] [-target-directory <dest>]\n\  $ %s -dir \nwhere"
+    "Welcome to the Eliom distillery!\n\n\
+     This program generates the scaffold for your Eliom application\n\
+     from a template.\n\
+     Available templates: %a.\n\n\
+     Call it like this\n\
+    \  $ %s -name <name> [-template <template>] [-target-directory <dest>]\n\
+    \  $ %s -dir \n\
+     where"
     pp_list l
     (Filename.basename Sys.argv.(0))
     (Filename.basename Sys.argv.(0))
@@ -70,17 +78,20 @@ let mkdir_p path_str =
     | [] -> ()
     | snippet :: rest ->
         let sofar' = snippet :: sofar in
-        (if sofar' <> [""]
-         then
-           let dir = join_path (List.rev sofar') in
-           if Sys.file_exists dir
-           then (
-             if not (Sys.is_directory dir)
-             then
-               raise
-                 (File_error
-                    (sprintf "Cannot create directory %S, it's a file" dir)))
-           else Unix.mkdir dir 0o775);
+        ( if sofar' <> [""]
+          then
+            let dir = join_path (List.rev sofar') in
+            if Sys.file_exists dir
+            then (
+              if not (Sys.is_directory dir)
+              then
+                raise
+                  (File_error
+                     (sprintf "Cannot create directory %S, it's a file" dir)
+                  )
+            )
+            else Unix.mkdir dir 0o775
+        );
         aux sofar' rest
   in
   aux [] (split_path path_str)
@@ -109,7 +120,8 @@ let copy_file ?(env = []) ?(preds = []) src_name dst_name =
     let preds =
       List.map
         (fun pred ->
-           pred, Str.(regexp ("^ *%%%ifdef +" ^ quote pred ^ "%%% *$")))
+          pred, Str.(regexp ("^ *%%%ifdef +" ^ quote pred ^ "%%% *$"))
+        )
         preds
     in
     fun line ->
@@ -128,7 +140,8 @@ let copy_file ?(env = []) ?(preds = []) src_name dst_name =
           if Str.string_match ifdef_regexp line 0
           then (
             ifdef_stack := false :: !ifdef_stack;
-            false)
+            false
+          )
           else if Str.string_match endif_regexp line 0
           then
             match !ifdef_stack with
@@ -140,7 +153,9 @@ let copy_file ?(env = []) ?(preds = []) src_name dst_name =
                   (Preprocessing_error
                      (Printf.sprintf
                         "Cannot match %%%%endif%%%% in line %i in file %S"
-                        !line_counter src_name))
+                        !line_counter src_name
+                     )
+                  )
           else List.for_all Fun.id !ifdef_stack
   in
   let replace_in_line =
@@ -162,19 +177,22 @@ let copy_file ?(env = []) ?(preds = []) src_name dst_name =
     then (
       let src = open_in src_name in
       let dst = open_out dst_name in
-      (try
-         while true do
-           let line = input_line src in
-           incr line_counter;
-           if include_line line
-           then (
-             output_string dst (replace_in_line line);
-             output_char dst '\n')
-         done
-       with End_of_file -> ());
+      ( try
+          while true do
+            let line = input_line src in
+            incr line_counter;
+            if include_line line
+            then (
+              output_string dst (replace_in_line line);
+              output_char dst '\n'
+            )
+          done
+        with End_of_file -> ()
+      );
       close_in src;
       close_out dst;
-      printf "Generated %s\n%!" dst_name)
+      printf "Generated %s\n%!" dst_name
+    )
   with
   | Sys_error _ as exc ->
       eprintf "Error generating %s: %s.\n%!" dst_name (Printexc.to_string exc)
@@ -203,36 +221,39 @@ let create_project ?preds ~without_asking ~name ~env ~source_dir ~dest_dir () =
   if not (Sys.is_directory dest_dir)
   then (
     eprintf "Destination directory %S is a file!" dest_dir;
-    exit 1);
+    exit 1
+  );
   Array.iter
     (fun src_file ->
-       if List.mem src_file eliom_ignore_files
-       then ()
-       else if List.mem src_file eliom_verbatim_files
-       then (
-         let src_path = Filename.concat source_dir src_file
-         and dst_path = expand_dest_path ~name ~dest_dir src_file in
-         copy_file_plain src_path dst_path;
-         printf "Generated %s\n%!" dst_path)
-       else
-         let src_path = Filename.concat source_dir src_file
-         and dst_path = expand_dest_path ~name ~dest_dir src_file in
-         copy_file ?preds ~env src_path dst_path)
+      if List.mem src_file eliom_ignore_files
+      then ()
+      else if List.mem src_file eliom_verbatim_files
+      then (
+        let src_path = Filename.concat source_dir src_file
+        and dst_path = expand_dest_path ~name ~dest_dir src_file in
+        copy_file_plain src_path dst_path;
+        printf "Generated %s\n%!" dst_path
+      )
+      else
+        let src_path = Filename.concat source_dir src_file
+        and dst_path = expand_dest_path ~name ~dest_dir src_file in
+        copy_file ?preds ~env src_path dst_path
+    )
     (Sys.readdir source_dir)
 
 let env name =
+  (* The first backend whose configuration extension, loaded by the
+     configuration file of the basic.ppx template, is installed. *)
   let db =
-    if Utils.has_package "ocsipersist.dbm"
-    then "dbm"
-    else if Utils.has_package "ocsipersist.sqlite"
-    then "sqlite"
-    else if Utils.has_package "ocsipersist.pgsql"
-    then "pgsql"
-    else "dbm"
+    List.find_opt
+      (fun db -> Utils.has_package ("ocsipersist-" ^ db ^ "-config"))
+      ["sqlite"; "dbm"; "pgsql"]
+    |> Option.value ~default:"sqlite"
   in
   [ "PROJECT_NAME", name
   ; "MODULE_NAME", String.capitalize_ascii name
-  ; "PROJECT_DB", db ]
+  ; "PROJECT_DB", db
+  ]
 
 let get_templatedirs () =
   let distillery_path_dirs =
@@ -259,7 +280,7 @@ let get_templates () =
 (* ---------- Reserve project name ---------- *)
 
 (* Check if the project name is valid for the given template. For example,
- * options is not a valid project name for client-server.basic.
+ * options is not a valid project name for app.
  * It is supposed each
  * template has a file {!reserve_project_name_filename} file containing the
  * list of reserve project name (one name a line).
@@ -287,11 +308,11 @@ let main () =
   in
   let bad fmt = Printf.ksprintf (fun s -> raise (Arg.Bad s)) fmt in
   let name = ref None in
-  let template = ref distillery_basic in
+  let template = ref None in
   let templates = get_templates () in
   let usage_msg = gen_usage_msg (List.map fst templates) in
   let select_template s =
-    try template := List.find (fun (name, _) -> name = s) templates
+    try template := Some (List.find (fun (name, _) -> name = s) templates)
     with Not_found -> bad "Not a known template name: %S" s
   in
   let dest_dir = ref None in
@@ -308,8 +329,8 @@ let main () =
       align
         [ ( "-dir"
           , Set dir
-          , " Display the template directories (set through $ELIOM_DISTILLERY_PATH)"
-          )
+          , " Display the template directories (set through \
+             $ELIOM_DISTILLERY_PATH)" )
         ; ( "-y"
           , Set without_asking
           , " Create the project directory without confirmation." )
@@ -324,8 +345,10 @@ let main () =
           , " List all available templates" )
         ; ( "-target-directory"
           , String (fun s -> dest_dir := Some s)
-          , "<dir> Generate the project in directory <dir> (the project's name by default)"
-          ) ])
+          , "<dir> Generate the project in directory <dir> (the project's name \
+             by default)" )
+        ]
+    )
   in
   Arg.(parse spec (bad "Don't know what to do with %S") usage_msg);
   if !dir
@@ -333,13 +356,26 @@ let main () =
   else if !shown
   then ()
   else
-    let template, name, dest_dir =
-      match !template, !name with
-      | template, Some name ->
-          let dir = Option.value !dest_dir ~default:name in
-          template, name, dir
-      | _ -> Arg.usage spec usage_msg; exit 1
+    let name =
+      match !name with
+      | Some name -> name
+      | None -> Arg.usage spec usage_msg; exit 1
     in
+    let template =
+      match !template with
+      | Some template -> template
+      | None -> (
+        match List.find_opt (fun (t, _) -> t = default_template) templates with
+        | Some template -> template
+        | None ->
+            eprintf
+              "No -template given, and the default template %S is not \
+               installed (see -list-templates).\n"
+              default_template;
+            exit 1
+      )
+    in
+    let dest_dir = Option.value !dest_dir ~default:name in
     if check_reserve_project_name name template
     then
       printf "'%s' is not a valid project name for the template '%s'.\n" name

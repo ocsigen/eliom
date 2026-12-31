@@ -19,34 +19,32 @@
 
 (** {2 Client and shared values}
 
-    See the {{!page-"eliom-language"}manual}. *)
+    See the {{!//clientserver/page-multitier}manual}. *)
 
 type +'a t
-(** Client values on the server are created by the syntax [{typ{ expr
-    }}] in the server section (cf. {{!page-"eliom-language".clientvalues}the
-    manual}).  They are abstract, but become concrete once sent to
-    the client. See also {{!Client_value.t}the
-    concrete representation on the client}. *)
+(** Client values on the server are created by client fragments
+    [[%client (expr : typ)]] in server code (cf.
+    {{!//clientserver/page-multitier.clientvalues}the manual}).  They are
+    abstract, but become concrete once sent to the client. See also
+    {{!Client_value.t}the concrete representation on the client}. *)
 
 exception Client_value_creation_invalid_context of string
-(** Raised if a client value of the given closure ID is created at a
-    point in time where it is neither global (i.e. during the
-    initialization of the server program), nor request (i.e. during
-    the processing of a request). *)
+(** Raised if a global client value (a client fragment evaluated by the
+    toplevel code of a module) of the given closure ID is created during
+    a request. Global client values are created during the initialization
+    of the server program, the other ones during the processing of a
+    request. *)
 
 (**/**)
 
 val create_client_value :
-   loc:Lib.pos option
-  -> instance_id:int
-  -> _ Runtime.Client_value_server_repr.t
+  loc:Lib.pos option -> instance_id:int -> _ Runtime.Client_value_server_repr.t
 
 val client_value_from_server_repr :
-   'a Runtime.Client_value_server_repr.t
-  -> 'a t
+  'a Runtime.Client_value_server_repr.t -> 'a t
 
 val client_value_datum :
-   closure_id:string
+     closure_id:string
   -> args:Ocsigen_base.Lib.poly
   -> value:'a t
   -> Runtime.client_value_datum

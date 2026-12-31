@@ -33,7 +33,7 @@ val client_value : ?pos:Lib.pos -> string -> 'args -> 'a Client_value.t
 val set_global : bool -> unit
 (** All client values created between [set_global true] and
     [set_global false] are considered global client values
-    (cf. {{!page-"eliom-language"}the manual}).  *)
+    (cf. {{!//clientserver/page-multitier}the manual}).  *)
 
 val global_context : unit -> bool
 (** Returns whether client values created in the current context
@@ -44,26 +44,26 @@ val close_server_section : string -> unit
     identifies the compilation unit.
 
     Adds the list of recently registered
-    {!Runtime.client_value_datum}s into the queue of server
+    [Runtime.client_value_datum]s into the queue of server
     section data of the compilation unit
-    ({!Lib_base.compilation_unit_global_data}).
+    ([Runtime.compilation_unit_global_data]).
 
-    Called in parallel with {!Client.Syntax_helpers.close_server_section}.  *)
+    Called in parallel with the client-side
+    [Client_core.Syntax_helpers.close_server_section].  *)
 
 val close_client_section :
-   string
-  -> (int * Ocsigen_base.Lib.poly * Lib.pos * string option) list
-  -> unit
+  string -> (int * Ocsigen_base.Lib.poly * Lib.pos * string option) list -> unit
 (** Called at the end of every client or shared section. The first
     argument identifies the compilation unit. The second is the list
     of novel injections in that section.
 
-    Adds a list of {!Lib_base.injection_datum}s into the queue
+    Adds a list of [Runtime.injection_datum]s into the queue
     of client section data of the compilation unit
-    ({!Lib_base.compilation_unit_global_data}).
+    ([Runtime.compilation_unit_global_data]).
 
-    Called in parallel with {!Client.Syntax_helpers.open_client_section}.  *)
+    Called in parallel with the client-side
+    [Client_core.Syntax_helpers.open_client_section].  *)
 
 val escaped_value : 'a -> Runtime.escaped_value
-(** Convert any value to a {! Runtime.escaped_value} for usage
+(** Convert any value to a [Runtime.escaped_value] for usage
     in the [args] argument to {! Syntax.client_value}. *)

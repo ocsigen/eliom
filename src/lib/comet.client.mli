@@ -22,17 +22,14 @@
 (** Handle unsolicited server to client communications.
 
     See the Eliom manual for a detailed introduction to the concept of
-    {{!page-"clientserver-communication"}client server communication}. *)
+    {{!//clientserver/page-communication}client server communication}. *)
 
 (** When the page is not active the client stops making comet requests
     to the server, implying that the client can't be notified by the
     server anymore. The activity status is changed when the page is
     focused or unfocused.
 
-    To stop receiving inputs from a channel, use Lwt.cancel on a
-    thread waiting for data. For instance, if you iterate with
-    [ let t = Lwt_stream.iter f %channel ] calling [Lwt.cancel t]
-    will close the channel. *)
+    To stop receiving inputs from a channel, use {!Channel.close}. *)
 
 exception Channel_full
 (** [Channel_full] is raised when trying to read on a channel marked
@@ -116,6 +113,17 @@ end
 
 module Channel : sig
   type 'a t = 'a Lwt_stream.t
+
+  val close : 'a t -> unit
+  (** [close c] stops receiving the messages of [c], and ends the stream: a
+      thread that iterates on it returns. The messages received but not read yet
+      are lost. The server frees a channel of a client process once all its
+      readers in this client process have closed it: it cannot be read again.
+      Closing [c] again does nothing.
+      Cancelling a thread that reads [c] does not close it. [c] must be the
+      channel itself, not a stream made from it (with [Lwt_stream.map] or
+      [Lwt_stream.clone], for example), nor the stream of a bus (use
+      [Bus.close]): otherwise [close] only logs a warning. *)
 end
 
 (**/**)
@@ -134,8 +142,7 @@ val restart : unit -> unit
 
 val close : 'a Comet_base.wrapped_channel -> unit
 (** [close c] closes the channel c. This function should be only use
-    internally. The normal way to close a channel is to cancel a thread
-    waiting on inputs. *)
+    internally. The normal way to close a channel is {!Channel.close}. *)
 
 val force_link : unit
 

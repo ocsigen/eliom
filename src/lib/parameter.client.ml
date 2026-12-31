@@ -20,7 +20,10 @@
 open Js_of_ocaml
 include Parameter_base
 
-type raw_post_data = unit
+type raw_post_data = Request_info.raw_post_data
+
+let raw_post_data_opt : type a c. (a, _, c) params_type -> a -> raw option =
+ fun typ v -> match typ with TRaw_post_data -> Some v | _ -> None
 
 module M : sig
   type 'a t
@@ -29,10 +32,10 @@ module M : sig
   val of_assoc_list : (string * 'a) list -> 'a t
 end = struct
   module Raw = Map.Make (struct
-      type t = string
+    type t = string
 
-      let compare = compare
-    end)
+    let compare = compare
+  end)
 
   type 'a t = 'a list Raw.t
 
@@ -65,29 +68,41 @@ let reconstruct_atom ~f m name =
 
 let ( let* ) = Option.bind
 
+(* An empty or wrong value of an option is consumed: a set would find it
+   again *)
+let remove_value : type a c.
+    Form.form_elt M.t -> (a, _, c) params_type -> Form.form_elt M.t =
+ fun m y ->
+  let remove m name = Option.fold ~none:m ~some:snd (M.remove m name) in
+  match y with
+  | TAtom (name, _) | TUserType (name, _) -> remove m name
+  | TCoord name -> remove (remove m (name ^ ".x")) (name ^ ".y")
+  | _ -> m
+
 let rec reconstruct_set : type a c.
-  a list * Form.form_elt M.t
-  -> (a, _, c) params_type
-  -> a list * Form.form_elt M.t
-  =
+       a list * Form.form_elt M.t
+    -> (a, _, c) params_type
+    -> a list * Form.form_elt M.t =
  fun ((acc, m) as p) y ->
   match reconstruct_params_form m y with
-  | Some (v, m) -> reconstruct_set (v :: acc, m) y
-  | None -> p
+  | Some (v, m2) when m2 != m -> reconstruct_set (v :: acc, m2) y
+  | _ ->
+      (* An absent element, such as an option, would be found forever *)
+      p
 
 and reconstruct_params_form : type a c.
-  Form.form_elt M.t
-  -> (a, [`WithoutSuffix], c) params_type
-  -> (a * Form.form_elt M.t) option
-  =
+       Form.form_elt M.t
+    -> (a, [`WithoutSuffix], c) params_type
+    -> (a * Form.form_elt M.t) option =
  fun m -> function
   | TAtom (name, TBool) -> (
     match M.remove m name with
     | Some (_, m) -> Some (true, m)
-    | None -> Some (false, m))
+    | None -> Some (false, m)
+  )
   | TAtom (name, y) -> reconstruct_atom ~f:(atom_of_string y) m name
-  | TProd (TList _, _) -> failwith "Lists or sets in suffixes must be last"
-  | TProd (TSet _, _) -> failwith "Lists or sets in suffixes must be last"
+  | TList _ ->
+      failwith "Lists are not supported in forms for client-side services"
   | TProd (y1, y2) ->
       let* x1, m = reconstruct_params_form m y1 in
       let* x2, m = reconstruct_params_form m y2 in
@@ -97,11 +112,13 @@ and reconstruct_params_form : type a c.
     match reconstruct_params_form m y with
     | Some ("", m) -> Some (None, m)
     | Some (s, m) -> Some (Some s, m)
-    | None -> Some (None, m))
+    | None -> Some (None, m)
+  )
   | TOption (y, _) -> (
     match reconstruct_params_form m y with
     | Some (x, m) -> Some (Some x, m)
-    | None -> Some (None, m))
+    | None -> Some (None, remove_value m y)
+  )
   | TSet (TAtom (_, TBool) as y) ->
       let* x, m = reconstruct_params_form m y in
       Some ([x], m)
@@ -111,7 +128,8 @@ and reconstruct_params_form : type a c.
     | Some (x, m) -> Some (Inj1 x, m)
     | None ->
         let* x, m = reconstruct_params_form m y2 in
-        Some (Inj2 x, m))
+        Some (Inj2 x, m)
+  )
   | TCoord name ->
       let f = int_of_string in
       let* abscissa, m = reconstruct_atom ~f m (name ^ ".x") in
@@ -137,9 +155,11 @@ let get_non_localized_get_parameters {name; param; _} =
   try
     Some
       (reconstruct_params_ param
-         (try
-            Lib.String.Table.find name
-              (Request_info.get_sess_info ()).si_nl_get_params
-          with Not_found -> [])
-         [] false None)
+         ( try
+             Lib.String.Table.find name
+               (Request_info.get_sess_info ()).si_nl_get_params
+           with Not_found -> []
+         )
+         [] false None
+      )
   with Common.Eliom_Wrong_parameter | Not_found -> None

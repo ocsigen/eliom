@@ -22,7 +22,7 @@
 (** Primitives to push data to the client, without explicit request. *)
 
 (** {b Please read the
-    {{!page-"clientserver-communication"}chapter on
+    {{!//clientserver/page-communication}chapter on
     communication} of Eliom's manual
     before this page to learn how client and server parts communicate. }
  *)
@@ -36,7 +36,7 @@ module Channel : sig
   type comet_scope = [Common.site_scope | Common.client_process_scope]
 
   val create :
-     ?scope:[< comet_scope]
+       ?scope:[< comet_scope]
     -> ?name:string
     -> ?size:int
     -> 'a Lwt_stream.t
@@ -44,11 +44,11 @@ module Channel : sig
   (** [create s] returns a channel sending the values returned by stream [s].
 
       There are two kinds of channels created depending on the given
-      scope (defaults to [Common.comet_client_process]).
+      scope (defaults to {!Common.comet_client_process_scope}).
 
       With scope {!Common.site_scope} all users knowing the name of
       the channel can access it. Only one message queue is created: it
-      is what we call a //stateless// channel in the sense that the memory
+      is what we call a {e stateless} channel in the sense that the memory
       used by the channel does not depend on the number of users.  The
       channel can be reclaimed by the GC when there is no more reference to it.
       The buffer channel has a limited buffer of size [size] (default:
@@ -64,6 +64,8 @@ module Channel : sig
       avoid memory leak when the client do not read sent data,
       the channel has a limited [size]. When a channel is full, no
       data can be read from it anymore.
+      When the client opens a channel with a [name], it replaces the older one
+      of this client process with the same [name].
 
       A channel can be used only once on client side. To be able
       to receive the same data multiple times on client side, use
@@ -75,7 +77,7 @@ module Channel : sig
       [create_unlimited] instead, but be careful of memory leaks. *)
 
   val create_from_events :
-     ?scope:[< comet_scope]
+       ?scope:[< comet_scope]
     -> ?name:string
     -> ?size:int
     -> 'a React.event
@@ -84,7 +86,7 @@ module Channel : sig
       by the event stream [e]. *)
 
   val create_unlimited :
-     ?scope:Common.client_process_scope
+       ?scope:Common.client_process_scope
     -> ?name:string
     -> 'a Lwt_stream.t
     -> 'a t
@@ -102,12 +104,7 @@ module Channel : sig
       returned to the client. *)
 
   val external_channel :
-     ?history:int
-    -> ?newest:bool
-    -> prefix:string
-    -> name:string
-    -> unit
-    -> 'a t
+    ?history:int -> ?newest:bool -> prefix:string -> name:string -> unit -> 'a t
   (** [external_channel ~prefix ~name ()] declares an external
       channel. The channel was created by an instance of Eliom serving
       the prefix [prefix] (the prefix configured in the <site> tag of
@@ -124,7 +121,7 @@ module Channel : sig
       length [time] in the [scope]. Only activity on stateful
       channels is taken into accounts.
 
-      The default [scope] is [Common.comet_client_process]. *)
+      The default [scope] is {!Common.comet_client_process_scope}. *)
 
   (**/**)
 

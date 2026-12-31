@@ -20,7 +20,7 @@
 (** {2 Server side state data, a.k.a Eliom references} *)
 
 (** {b Please read the
-    {{!page-"server-state"}Eliom manual}
+    {{!//server/page-state}Eliom manual}
     before this page to learn how server side state works. }
 
 *)
@@ -39,19 +39,21 @@ exception Eref_not_initialized
     that has not been initaliazed, when we don't want to initialize it. *)
 
 val eref :
-   scope:[< Common.all_scope]
+     scope:[< Common.all_scope]
   -> ?secure:bool
   -> ?persistent:string * 'a Deriving_Json.t
   -> 'a
   -> 'a eref
 (** The function [eref ~scope value] creates an Eliom reference for
     the given [scope] and initialize it with [value]. See the Eliom
-    manual for more information about {{!page-"server-state"}scopes}.
+    manual for more information about {{!//server/page-state}scopes}.
 
     Use the optional parameter [?persistent] if you want the data to
-    survive after relaunching the server. The argument is a pair
-    [(name, json)] where [name] is a unique table name used by
-    Ocsipersist on disk, and [json] is a {!Deriving_Json.t} codec
+    survive after relaunching the server. The data are stored with
+    Ocsipersist: link one of its backends and give it the location of its
+    database (see the {{!//server/page-state.ocsipersist_config}manual}).
+    The argument is a pair [(name, json)] where [name] identifies the
+    reference in the database, and [json] is a {!Deriving_Json.t} codec
     (typically [\[%json: t\]] when [t] has [\[@@deriving json\]]).
     Be very careful to use unique names, and to change the name if
     you change the type of the data. This parameter has no effect for
@@ -70,13 +72,19 @@ val eref :
     it will only have effect on the actions performed after in the same [<site>]
     (and NOT on the top-level instructions of the modules loaded before).
 
-    {e Warning: Eliom references of scope {!Common.global_scope},
-    {!Common.site_scope} or
-    {!Common.request_scope} may be created at any time ; but for other
-    scopes, they must be created when the site information is
-    available to Eliom, that is, either during the initialization
-    phase of the server (while reading the configuration file) or
-    during a request. Otherwise, it will raise the exception
+    {e Warning: Non-persistent Eliom references may be created at any
+    time, also at the top level of a module: with a session, session
+    group or client process scope, the table of their values is created
+    when they are first used, which must happen during a request or
+    during the initialisation of a site. Persistent
+    references access the database only when they are read or written,
+    which must happen after Ocsipersist is configured, for instance with
+    [Ocsipersist_settings.set_db_file] for SQLite. Persistent Eliom
+    references of a session, session group or client process scope
+    must be created when the site
+    information is available to Eliom, that is, either during the
+    initialization phase of the server (while reading the configuration
+    file) or during a request. Otherwise, it will raise the exception
     {!Common.Site_information_not_available}. If you are
     using static linking, you must delay the call to this function
     until the configuration file is read, using
@@ -85,7 +93,7 @@ val eref :
 *)
 
 val eref_from_fun :
-   scope:[< Common.all_scope]
+     scope:[< Common.all_scope]
   -> ?secure:bool
   -> ?persistent:string * 'a Deriving_Json.t
   -> (unit -> 'a)
@@ -166,10 +174,7 @@ module Volatile : sig
   val eref : scope:[< Common.all_scope] -> ?secure:bool -> 'a -> 'a eref
 
   val eref_from_fun :
-     scope:[< Common.all_scope]
-    -> ?secure:bool
-    -> (unit -> 'a)
-    -> 'a eref
+    scope:[< Common.all_scope] -> ?secure:bool -> (unit -> 'a) -> 'a eref
 
   val get : 'a eref -> 'a
   val set : 'a eref -> 'a -> unit
@@ -185,8 +190,9 @@ module Volatile : sig
     *)
 
     val get :
-       ( [< `Session_group | `Session | `Client_process]
-         , [< `Data] )
+         ( [< `Session_group | `Session | `Client_process]
+         , [< `Data]
+         )
          State.Ext.state
       -> 'a eref
       -> 'a
@@ -196,16 +202,18 @@ module Volatile : sig
     *)
 
     val set :
-       ( [< `Session_group | `Session | `Client_process]
-         , [< `Data] )
+         ( [< `Session_group | `Session | `Client_process]
+         , [< `Data]
+         )
          State.Ext.state
       -> 'a eref
       -> 'a
       -> unit
 
     val modify :
-       ( [< `Session_group | `Session | `Client_process]
-         , [< `Data] )
+         ( [< `Session_group | `Session | `Client_process]
+         , [< `Data]
+         )
          State.Ext.state
       -> 'a eref
       -> ('a -> 'a)
@@ -213,8 +221,9 @@ module Volatile : sig
     (** Warning: the function will be executed with the current context *)
 
     val unset :
-       ( [< `Session_group | `Session | `Client_process]
-         , [< `Data] )
+         ( [< `Session_group | `Session | `Client_process]
+         , [< `Data]
+         )
          State.Ext.state
       -> 'a eref
       -> unit
@@ -229,8 +238,9 @@ end
 *)
 module Ext : sig
   val get :
-     ( [< `Session_group | `Session | `Client_process]
-       , [< `Data | `Pers] )
+       ( [< `Session_group | `Session | `Client_process]
+       , [< `Data | `Pers]
+       )
        State.Ext.state
     -> 'a eref
     -> 'a Lwt.t
@@ -240,16 +250,18 @@ module Ext : sig
   *)
 
   val set :
-     ( [< `Session_group | `Session | `Client_process]
-       , [< `Data | `Pers] )
+       ( [< `Session_group | `Session | `Client_process]
+       , [< `Data | `Pers]
+       )
        State.Ext.state
     -> 'a eref
     -> 'a
     -> unit Lwt.t
 
   val modify :
-     ( [< `Session_group | `Session | `Client_process]
-       , [< `Data | `Pers] )
+       ( [< `Session_group | `Session | `Client_process]
+       , [< `Data | `Pers]
+       )
        State.Ext.state
     -> 'a eref
     -> ('a -> 'a)
@@ -257,9 +269,17 @@ module Ext : sig
   (** Warning: the function will be executed with the current context *)
 
   val unset :
-     ( [< `Session_group | `Session | `Client_process]
-       , [< `Data | `Pers] )
+       ( [< `Session_group | `Session | `Client_process]
+       , [< `Data | `Pers]
+       )
        State.Ext.state
     -> 'a eref
     -> unit Lwt.t
 end
+
+(**/**)
+
+val open_on_first_use : (unit -> 'a Lwt.t) -> unit -> 'a Lwt.t
+(** [open_on_first_use f ()] is the promise of [f ()], run at the first call
+    and shared by the later calls while it is pending or fulfilled. A rejected
+    promise is replaced by a new call of [f ()]. Exposed for the tests. *)

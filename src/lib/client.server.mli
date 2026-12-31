@@ -1,16 +1,19 @@
 val is_client_app : unit -> bool
-(** Returns whether the application is sent by a server or started on
-    client side. If called on server side, always returns [false].
-    Otherwise, it tests the presence of JS variables added automatically by
-    Eliom when the page is sent by a server.
-    Example:
-    {[ if not (Client.is_client_app ())
- then Client.init_client_app ... ]}
+(** Returns whether the client program was started on client side, rather
+    than sent with a page by an Eliom server: a mobile app, or a program
+    without Eliom server (see {!has_server}). If called on server side, always
+    returns [false]. Otherwise, it tests the absence of the JS variables that
+    Eliom adds to the pages it sends. *)
+
+val has_server : unit -> bool
+(** Returns whether the application has an Eliom server: [false] in
+    standalone mode, on client side only, when the page was not sent by an
+    Eliom server and no remote server is given. Always [true] on server side.
 *)
 
 (** {2 RPC / Server functions}
 
-    See the {{!page-"clientserver-communication".rpc}manual}.*)
+    See the {{!//clientserver/page-communication.rpc}manual}.*)
 
 type ('a, 'b) server_function
 (** A value of type [('a, 'b) server_function] is created on the server from a
@@ -19,7 +22,7 @@ type ('a, 'b) server_function
 
 (* BBB This is not in Service because it depends on Registration *)
 val server_function :
-   ?scope:[< Common.scope]
+     ?scope:[< Common.scope]
   -> ?options:unit
   -> ?charset:string
   -> ?code:int
@@ -45,5 +48,5 @@ val server_function :
     The optional parameters correspond directly to the optional
     parameters of {!Registration.Ocaml.register_coservice'}.
 
-    See also the {{!page-"clientserver-communication".rpc}manual}.
+    See also the {{!//clientserver/page-communication.rpc}manual}.
 *)

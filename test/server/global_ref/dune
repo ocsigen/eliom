@@ -1,0 +1,18 @@
+(executable
+ (name server)
+ (modules toplevel_ref server)
+ (preprocess
+  (pps js_of_ocaml-ppx_deriving_json))
+ (libraries
+  eliom.server
+  ocsipersist-sqlite
+  unix
+  eliom_test_server
+  eliom_test_services))
+
+(test
+ (name test)
+ (modules test)
+ (package eliom)
+ (deps server.exe)
+ (libraries eliom_test_server alcotest))
