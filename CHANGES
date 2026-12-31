@@ -36,6 +36,17 @@
    example) becomes Dead.
 ** For a page sent by the server, Page_status.oninactive runs on the previous
    page before the onload functions of the new one, and not after.
+** The page that the user leaves does not jump to the scroll position of the
+   next one just before it is displayed.
+** The scroll position is not lost anymore if the user reloads a page and leaves
+   it without scrolling (WebAssembly).
+** An entry whose state was set by the program itself is ignored, instead of
+   raising an exception.
+** Ordinary links to an anchor (<a href="/page#x">): back to their entry from
+   another page displays their page (before, only the URL changed), at the
+   position where the user left this anchor. Back and forward between the
+   anchors of a page do not run the functions given to onunload and
+   onbeforeunload.
 * Client: a page remains Active as long as it is displayed, even if its DOM
   is removed from the cache (set_max_dist_history_doms (Some 0), for
   example). Before, Page_status.oninactive ran too early, and the functions

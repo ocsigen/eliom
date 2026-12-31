@@ -2,7 +2,10 @@
 "use strict";
 document.documentElement = {
   querySelectorAll: () => [],
+  scrollTo() {},
 };
+document.body.scrollTo = () => {};
+globalThis.requestAnimationFrame = (f) => setTimeout(f);
 document.addEventListener = (name, handler) => {
   if (name === "DOMContentLoaded") setTimeout(() => handler({ preventDefault() {} }));
 };

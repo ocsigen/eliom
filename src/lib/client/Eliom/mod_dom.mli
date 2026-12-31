@@ -83,6 +83,11 @@ type position =
 
 val top_position : position
 val getDocumentScroll : unit -> position
+
+val refreshDocumentScroll : unit -> unit
+(** Updates the position that [getDocumentScroll] returns. It is also done for
+    each scroll event, but the program can start after the first ones. *)
+
 val setDocumentScroll : position -> unit
 
 (**/**)

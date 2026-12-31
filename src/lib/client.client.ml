@@ -774,8 +774,10 @@ let path_and_args_of_uri uri =
 
 let set_current_uri, get_current_uri =
   let set_current_uri uri =
-    let current_uri = fst (Url.split_fragment uri) in
-    (get_this_page ()).url <- current_uri;
+    let current_uri, fragment = Url.split_fragment uri in
+    let page = get_this_page () in
+    page.url <- current_uri;
+    page.fragment <- fragment;
     let path, all_get_params = path_and_args_of_uri current_uri in
     Lwt.async @@ fun () ->
     Request_info.update_session_info ~path ~all_get_params ~all_post_params:None
@@ -837,8 +839,8 @@ let change_url_string ~replace uri =
     page.url <- fst (Url.split_fragment full_uri)
   else (
     history_state_set := true;
-    set_current_uri full_uri;
     if not replace then update_state ();
+    set_current_uri full_uri;
     set_entry ~replace;
     let state = history_state page.page_id full_uri in
     let history = Dom_html.window##.history in
@@ -1616,12 +1618,23 @@ let restore_history_dom id =
       set_active_page page
   | _ -> Logs.err ~src:section (fun fmt -> fmt "cannot find DOM in history")
 
+(* Whether the entry is one of the active page: the page itself, or an anchor.
+   Another entry with the same URL has its own page. If a page is being loaded,
+   it will replace the active one; but at first, it is the active one. *)
+let is_displayed state_id uri =
+  state_id = !active_page.page_id
+  && uri = !active_page.url
+  && (Client_core.is_before_initial_load ()
+     || not (Lwt_mutex.is_locked Client_core.load_mutex)
+     )
+
 let revisit ~visit full_uri state_id =
   let if_current f = if is_current visit then f () else Lwt.return_unit in
+  let uri, fragment = Url.split_fragment full_uri in
   let template, offset =
-    match get_state state_id with
-    | {template; position} -> template, Some position
-    | exception Not_found ->
+    match get_state state_id fragment with
+    | Some {template; position} -> template, Some position
+    | None ->
         (* The user left the page before it was displayed *)
         None, None
   in
@@ -1634,7 +1647,6 @@ let revisit ~visit full_uri state_id =
     ; target_id = Some target_id
     }
   in
-  let uri, fragment = Url.split_fragment full_uri in
   let restore_position () =
     if is_current visit then scroll_to_fragment ?offset fragment
   in
@@ -1643,7 +1655,7 @@ let revisit ~visit full_uri state_id =
         fmt "revisit: the page is in the cache"
     );
     restore_history_dom target_id;
-    set_current_uri uri;
+    set_current_uri full_uri;
     let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
     restore_position ();
     (* Wait for the dom to be repainted before scrolling *)
@@ -1674,7 +1686,7 @@ let revisit ~visit full_uri state_id =
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
         if_current @@ fun () ->
         with_new_page ?old_page ~visit ~replace:false () @@ fun () ->
-        set_current_uri uri;
+        set_current_uri full_uri;
         History.replace (get_this_page ());
         set_reload_function f;
         let* result = f () () in
@@ -1687,14 +1699,14 @@ let revisit ~visit full_uri state_id =
         Logs.debug ~src:section_page (fun fmt ->
             fmt "revisit: ask the server for the content of the template"
         );
-        set_current_uri uri;
+        set_current_uri full_uri;
         let* uri, content =
           Request.http_get uri
             [Request.nl_template_string, t]
             Request.string_result
         in
         if_current @@ fun () ->
-        let* () = set_template_content content ~replace:true ~uri in
+        let* () = set_template_content content ~replace:true ~uri ?fragment in
         restore_position (); Lwt.return_unit
     | None, _ when is_client_app () ->
         Logs.debug ~src:section_page (fun fmt ->
@@ -1703,7 +1715,7 @@ let revisit ~visit full_uri state_id =
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
         if_current @@ fun () ->
         with_new_page ~visit ~replace:false () @@ fun () ->
-        set_current_uri uri;
+        set_current_uri full_uri;
         History.replace (get_this_page ());
         let* _, result = or_default_page route_get uri in
         let* () =
@@ -1715,7 +1727,7 @@ let revisit ~visit full_uri state_id =
             fmt "revisit: ask the server for the page"
         );
         with_new_page ~visit ~replace:false () @@ fun () ->
-        set_current_uri uri;
+        set_current_uri full_uri;
         let* uri, content =
           Request.http_get ~expecting_process_page:true uri []
             Request.xml_result
@@ -1724,22 +1736,7 @@ let revisit ~visit full_uri state_id =
   in
   Lwt.async @@ fun () ->
   with_progress_cursor
-    ( if
-        state_id = !active_page.page_id
-        && uri = get_current_uri ()
-        && not (Lwt_mutex.is_locked Client_core.load_mutex)
-      then (
-        (* Already displayed. Another entry with the same URL has its own
-           page. *)
-        Logs.debug ~src:section_page (fun fmt ->
-            fmt "revisit: the page is the active one"
-        );
-        (* The generation of another page may have changed the request info *)
-        set_current_uri uri;
-        restore_position ();
-        Lwt.return_unit
-      )
-      else if is_in_cache state_id
+    ( if is_in_cache state_id
       then
         let* () = run_lwt_callbacks ev (flush_onchangepage ()) in
         (* A page being loaded would replace the restored one, or remove it from
@@ -1750,21 +1747,68 @@ let revisit ~visit full_uri state_id =
       else generate ()
     )
 
-let revisit_wrapper full_uri state_id =
-  Logs.debug ~src:section_page (fun fmt -> fmt "revisit_wrapper");
-  (* In another session, the same index can be the one of another page *)
-  let new_state_id =
-    if state_id.session_id = session_id then state_id else next_state_id ()
+(* Just after popstate, the browser moves the document to the scroll position of
+   the new entry, but the previous page is still there. Put it back before the
+   user sees it. *)
+let keep_scroll_position ~visit =
+  let page = !active_page and position = Mod_dom.getDocumentScroll () in
+  Lwt.async @@ fun () ->
+  let* () = Js_of_ocaml_lwt.Lwt_js_events.request_animation_frame () in
+  if is_current visit && !active_page == page
+  then Mod_dom.setDocumentScroll position;
+  Lwt.return_unit
+
+(* The browser is on another entry of the active page *)
+let revisit_active_page full_uri state_id =
+  Logs.debug ~src:section_page (fun fmt ->
+      fmt "revisit: the page is the active one"
+  );
+  update_state ();
+  (* The generation of another page may have changed the request info *)
+  set_current_uri full_uri;
+  (* For the programs that set history.scrollRestoration to "manual". Otherwise,
+     the browser restores the position after that, and better: here, two entries
+     with the same anchor have the same position. *)
+  let fragment = !active_page.fragment in
+  let offset =
+    Option.map (fun {position; _} -> position) (get_state state_id fragment)
   in
+  scroll_to_fragment ?offset fragment
+
+let revisit_wrapper full_uri entry_id =
+  Logs.debug ~src:section_page (fun fmt -> fmt "revisit_wrapper");
+  let uri, _ = Url.split_fragment full_uri in
+  let state_id = adopt_entry entry_id full_uri in
   (* The browser is on this entry, even if the user refuses to leave the page *)
-  let visit = visit_entry new_state_id in
+  let visit = visit_entry state_id in
   (* CHECKME: is it OK that set_state happens after the unload
          callbacks are executed? *)
   let f () =
     update_state ();
     revisit ~visit full_uri state_id
   and cancel () = () in
-  run_onunload_wrapper f cancel
+  if is_displayed state_id uri
+  then revisit_active_page full_uri state_id
+  else (
+    keep_scroll_position ~visit;
+    run_onunload_wrapper f cancel
+  )
+
+(* The browser creates an entry without state for an ordinary link to an anchor
+   of the page, and fires popstate. The position we have is still the former one:
+   it changes on the scroll event, which comes later. *)
+let enter_anchor fragment =
+  update_state ();
+  let page = !active_page in
+  page.fragment <- fragment;
+  set_entry_state page.page_id (add_fragment ?fragment page.url)
+
+let on_entry_without_state () =
+  let uri, fragment = location () in
+  (* Otherwise, we do not know its page: the program has used the History API
+     itself, or it has displayed another page during the loading phase *)
+  if uri = !active_page.url || not (page_has_service_url ())
+  then enter_anchor fragment
 
 let () =
   Lwt.async (fun () ->
@@ -1772,17 +1816,12 @@ let () =
       Logs.debug ~src:section_page (fun fmt ->
           fmt "revisit_wrapper: replaceState"
       );
+      Mod_dom.refreshDocumentScroll ();
       (* The program may have displayed another page already *)
       if not !history_state_set
       then
-        Dom_html.window##.history##(replaceState
-                                      (history_state !active_page.page_id
-                                         (Js.to_string
-                                            Dom_html.window##.location##.href
-                                         )
-                                      )
-                                      (Js.string "") Js.null
-                                   );
+        set_entry_state !active_page.page_id
+          (Js.to_string Dom_html.window##.location##.href);
       Lwt.return_unit
   );
   Dom_html.window##.onpopstate
@@ -1790,12 +1829,11 @@ let () =
       Logs.debug ~src:section_page (fun fmt -> fmt "revisit_wrapper: onpopstate");
       Js.Opt.case
         ((Js.Unsafe.coerce event)##.state : _ Js.opt)
-        (fun () -> () (* Ignore dummy popstate event fired by chromium. *))
+        on_entry_without_state
         (fun saved_state ->
-          let state, full_uri =
-            of_json ~typ:[%json: saved_state] (Js.to_string saved_state)
-          in
-          revisit_wrapper full_uri state
+          match read_history_state saved_state with
+          | Some (state_id, full_uri) -> revisit_wrapper full_uri state_id
+          | None -> (* Created by the program *) ()
         );
       Js._false
   )
