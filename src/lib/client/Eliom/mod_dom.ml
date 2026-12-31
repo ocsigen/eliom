@@ -197,6 +197,15 @@ let html_document (src : Dom.element Dom.document Js.t) registered_process_node
       );
       copy_element content registered_process_node
 
+(* When <html> is replaced while nothing else has changed in the document,
+   WebKit (seen in 26.0 and 27.2) does not notice that the new one has no style
+   yet, and the page stays empty. A node inserted in the new <html> afterwards,
+   even removed at once, is enough to make it notice. *)
+let replace_document_element page =
+  Dom.replaceChild Dom_html.document page Dom_html.document##.documentElement;
+  let empty = Dom_html.document##(createTextNode (Js.string "")) in
+  Dom.appendChild page empty; Dom.removeChild page empty
+
 (** CSS preloading. *)
 
 let spaces_re = Regexp.regexp " +"
