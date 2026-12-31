@@ -2,7 +2,13 @@
 // new document; history and reload work.
 "use strict";
 const { test, expect } = require("@playwright/test");
-const { ready, open, markDocument, sameDocument } = require("./helpers");
+const {
+  ready,
+  open,
+  failingPage,
+  markDocument,
+  sameDocument,
+} = require("./helpers");
 
 // Clicks the button of the main page and checks that its counter changes:
 // the client program handles the events of the page
@@ -45,6 +51,21 @@ test("back and forward", async ({ page }) => {
   await page.goForward();
   await expect(page).toHaveURL(/\/two$/);
   await expect(page.locator("#title")).toHaveText("two");
+  expect(await sameDocument(page)).toBe(true);
+});
+
+test("the program goes on after an error in the first page", async ({
+  page,
+}) => {
+  await failingPage(page);
+  // The onload functions of the modules run
+  await ready(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("call")));
+  await expect(page.locator("#double")).toHaveText("42");
+  await markDocument(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("answer")));
+  await expect(page.locator("#title")).toHaveText("two");
+  await expect(page.locator("#two-onload")).toHaveText("ran at load");
   expect(await sameDocument(page)).toBe(true);
 });
 

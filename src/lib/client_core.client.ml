@@ -201,13 +201,11 @@ let do_next_client_section_data ~compilation_unit_id =
 
 (*******************************************************************************)
 
-let register_unwrapped_elt, force_unwrapped_elts =
+let register_unwrapped_elt, iter_unwrapped_elts, drop_unwrapped_elts =
   let suspended_nodes = ref [] in
   ( (fun elt -> suspended_nodes := elt :: !suspended_nodes)
-  , fun () ->
-      Logs.debug ~src:section (fun fmt -> fmt "Force unwrapped elements");
-      List.iter Xml.force_lazy !suspended_nodes;
-      suspended_nodes := [] )
+  , (fun f -> List.iter f !suspended_nodes)
+  , fun () -> suspended_nodes := [] )
 
 (* == Process nodes
    (a.k.a. nodes with a unique Dom instance on each client process) *)
@@ -260,12 +258,38 @@ let register_request_node, find_request_node, reset_request_nodes =
   in
   let reset () =
     Logs.debug ~src:section (fun fmt -> fmt "Reset request nodes");
-    (* Unwrapped elements must be forced
-       before resetting the request node table. *)
-    force_unwrapped_elts ();
+    drop_unwrapped_elts ();
     request_nodes := Jstable.create ()
   in
   register, find, reset
+
+(** [with_request_nodes f] runs [f], which initialises the data of a page or of
+   an answer, then forces the unwrapped elements and resets the request nodes:
+   the table must be empty when the next ones are unwrapped.
+   If there is an error, only the elements whose node already exists are forced,
+   which cannot fail. The other ones are dropped, and created only if the
+   program uses them: otherwise, the next page or answer would fail too. *)
+let with_request_nodes f =
+  let force_all () =
+    Logs.debug ~src:section (fun fmt -> fmt "Force unwrapped elements");
+    iter_unwrapped_elts Xml.force_lazy
+  and force_known () =
+    iter_unwrapped_elts (fun elt ->
+        match Xml.get_node_id elt with
+        | Xml.RequestId id
+          when Js.Optdef.test (find_request_node (Js.bytestring id)) ->
+            Xml.force_lazy elt
+        | _ -> ()
+    )
+  in
+  Fun.protect ~finally:reset_request_nodes (fun () ->
+      try
+        let res = f () in
+        force_all (); res
+      with exn ->
+        (* The threads already started can still use the nodes of the page *)
+        force_known (); raise exn
+  )
 
 (* == Organize the phase of loading or change_page
 

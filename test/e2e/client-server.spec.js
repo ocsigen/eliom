@@ -2,7 +2,7 @@
 // server, and the state of the tabs and of the session.
 "use strict";
 const { test, expect } = require("@playwright/test");
-const { open, collectGarbage } = require("./helpers");
+const { open, failingPage, collectGarbage } = require("./helpers");
 
 // The bus and the counter of the server are shared by the tests
 test.describe.configure({ mode: "serial" });
@@ -80,6 +80,48 @@ test("a user who refuses to leave the page still gets the events", async ({
         .poll(async () => Number(await counter.textContent()))
         .toBeGreaterThan(before);
     }
+  });
+});
+
+test("a client value that fails in an answer does not stop the events", async ({
+  browser,
+}) => {
+  await inTwoBrowsers(browser, async (a, b) => {
+    const counter = b.locator("#counter-down");
+    await expect(counter).toHaveText(/^\d+$/);
+    // The caller gets the error
+    await run(b, "failing-client-value", /on purpose/);
+    // The request that waits for the first event was sent before the error
+    for (let i = 0; i < 2; i++) {
+      const before = Number(await counter.textContent());
+      await run(a, "increment", "sent");
+      await expect
+        .poll(async () => Number(await counter.textContent()))
+        .toBeGreaterThan(before);
+    }
+  });
+});
+
+for (const id of ["failing-node", "failing-before-node"])
+  test(`an error in an answer does not break the next one (${id})`, async ({
+    page,
+  }) => {
+    await open(page, "/client-server");
+    await run(page, id, /on purpose/);
+    await run(page, "double", "42");
+    await expect(page.locator("#title")).toHaveText("client-server");
+  });
+
+test("a client value that fails in the first page does not stop the events", async ({
+  browser,
+}) => {
+  await inTwoBrowsers(browser, async (a, b) => {
+    await failingPage(b);
+    // Until the client listens to the bus
+    await expect(async () => {
+      await run(a, "bus-write", "sent");
+      await expect(b.locator("#bus")).toHaveText("on the bus", { timeout: 500 });
+    }).toPass({ timeout: 10000 });
   });
 });
 

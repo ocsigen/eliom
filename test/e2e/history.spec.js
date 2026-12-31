@@ -163,6 +163,35 @@ test("back from a page whose load fails", async ({ page }) => {
   await title(page, "broken");
 });
 
+test("the onload functions of a page that fails do not run with the next one", async ({
+  page,
+}) => {
+  await open(page, "/steps");
+  await markDocument(page);
+  await page.click("#to-failing");
+  await title(page, "failing");
+  // The threads already started can still use the nodes of the page
+  await page.evaluate(() => window.dispatchEvent(new Event("call")));
+  await expect(page.locator("#double")).toHaveText("42");
+  await page.evaluate(() => window.dispatchEvent(new Event("answer")));
+  await expect(page.locator("#two-onload")).toHaveText("ran at load");
+  await title(page, "two");
+});
+
+test("the onload functions of a template that fails do not run with the next one", async ({
+  page,
+}) => {
+  await open(page, "/template/a");
+  await markDocument(page);
+  await Promise.all([
+    page.waitForEvent("console", (m) => /on purpose/.test(m.text())),
+    page.click("#to-template-bad"),
+  ]);
+  await page.click("#to-template-b");
+  await expect(page.locator("#content")).toHaveText("b");
+  await title(page, "template");
+});
+
 test("a page kept with push_history_dom", async ({ page }) => {
   await open(page, "/steps");
   await markDocument(page);

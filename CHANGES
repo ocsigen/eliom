@@ -128,6 +128,17 @@
   the previous one had a style sheet. Fixed.
 * Client: Comet does not stop anymore after an error in an onload function,
   or when the user refuses to leave the page (onbeforeunload).
+* Client: Comet does not stop anymore after a server function returns a client
+  value whose initialisation fails.
+* Client: if a node returned by a server function fails when it is created (in
+  its onload attribute, for example), the next server functions and pages work.
+  Before, they all failed with the same error.
+* Client: if the load of a page sent by the server fails, its onload functions
+  do not run anymore with the next page.
+* Client: if a client value of the first page fails, the program goes on, without
+  the next client values, the event handlers and the onload functions of this
+  page. Before, change_page and the server functions never returned, Comet did
+  not start, and the onload functions of the modules did not run.
 * Client: Eliom.Lib.make_cryptographic_safe_string is implemented.
 * Client: fix the client-side services created with create_attached_get and
   without name: they were not found from their URL.
