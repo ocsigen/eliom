@@ -19,7 +19,7 @@ type result = Service.result
 val site_data : 'a -> unit
 ```
 ```ocaml
-val sess_info_of_info : info -> Common.sess_info
+val sess_info_of_info : 'a -> Common.sess_info
 ```
 ```ocaml
 val subpath_of_info : info -> string list

@@ -110,6 +110,6 @@ let () = Lwt.async (fun () -> Eliom.Standalone.start ~default:main)
 
 When the user reloads the page of a service, or opens its URL directly, the browser sends that URL to the Web server. Configure the Web server to answer all the URLs of the application with the HTML page of the program. Use an absolute URL for the program in that page, as above, because the page is then served on several paths.
 
-Give a `~name` to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the default page is then displayed.
+Give a `~name` to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the page of the path of the URL is then displayed, or the default page if there is none.
 
 A page can also be opened from the file system, or by a wrapper with its own protocol. Services work, but the URL in the address bar does not change, so reloading the page displays the default page. Browsers do not load WebAssembly programs from the file system.

@@ -3304,6 +3304,8 @@ A service registered as above can be called via links (e.g., `Eliom.Content.Html
 
 Service routing is the operation of choosing a service based on a URL and a collection of POST parameters. This is clearly a key operation on the server, allowing Eliom to respond on different paths. Routing has also become available on the client via the function [`Eliom.Client.change_page_uri`](../eliom.client/Eliom/Client/index.html#val-change_page_uri). This function can be used for example in order to open a link inside a mobile application without launching the Web browser.
 
+The client only knows the services with a client-side handler. It chooses among them as the server does: the services with the highest `~priority` first (see [`Eliom.Service.create`](../eliom.server/Eliom/Service/index.html#val-create)), then in the order of their registration. For a given priority, an exact path wins over a suffix.
+
 
 ---
 
@@ -3637,7 +3639,7 @@ let () = Lwt.async (fun () -> Eliom.Standalone.start ~default:main)
 
 When the user reloads the page of a service, or opens its URL directly, the browser sends that URL to the Web server. Configure the Web server to answer all the URLs of the application with the HTML page of the program. Use an absolute URL for the program in that page, as above, because the page is then served on several paths.
 
-Give a `~name` to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the default page is then displayed.
+Give a `~name` to the services without path and to the attached services that use the GET method. Otherwise their name is random, and their URLs are not valid anymore once the page is reloaded: the page of the path of the URL is then displayed, or the default page if there is none.
 
 A page can also be opened from the file system, or by a wrapper with its own protocol. Services work, but the URL in the address bar does not change, so reloading the page displays the default page. Browsers do not load WebAssembly programs from the file system.
 
@@ -6448,6 +6450,22 @@ val remove_na_prefix_params : (string * 'a) list -> (string * 'a) list
 val filter_na_get_params : (string * string) list -> (string * string) list
 ```
 ```ocaml
+type service_params = Common_base.service_params = {
+  svc_nonatt_info : na_key_req;
+  svc_state_info : att_key_req * att_key_req; (* GET and POST states *)
+  svc_get_params : (string * string) list;
+  svc_other_get_params : (string * string) list;
+  svc_na_get_params : (string * string) list Lazy.t;
+  svc_post_params : (string * string) list;
+}
+```
+```ocaml
+val get_service_params : 
+  (string * string) list ->
+  (string * string) list ->
+  service_params
+```
+```ocaml
 exception Eliom_404
 ```
 Service called with wrong parameter names
@@ -7175,6 +7193,22 @@ val remove_na_prefix_params : (string * 'a) list -> (string * 'a) list
 ```
 ```ocaml
 val filter_na_get_params : (string * string) list -> (string * string) list
+```
+```ocaml
+type service_params = {
+  svc_nonatt_info : na_key_req;
+  svc_state_info : att_key_req * att_key_req; (* GET and POST states *)
+  svc_get_params : (string * string) list;
+  svc_other_get_params : (string * string) list;
+  svc_na_get_params : (string * string) list Lazy.t;
+  svc_post_params : (string * string) list;
+}
+```
+```ocaml
+val get_service_params : 
+  (string * string) list ->
+  (string * string) list ->
+  service_params
 ```
 ```ocaml
 exception Eliom_404
@@ -117077,7 +117111,7 @@ val remove : 'a -> unit
 # Module `A.Raw_table`
 
 ```ocaml
-type key = Common.meth
+type key = Common.page_table_key
 ```
 ```ocaml
 type !+'a t
@@ -117226,19 +117260,19 @@ type t = table
 ```
 ```ocaml
 val add : 
-  Common.page_table_key ->
+  Raw_table.key ->
   'a ->
   ([> `Ptc of 'a ] as 'b) Raw_table.t ->
   'b Raw_table.t
 ```
 ```ocaml
-val find : Common.page_table_key -> [< `Ptc of 'a ] Raw_table.t -> 'a
+val find : Raw_table.key -> [< `Ptc of 'a ] Raw_table.t -> 'a
 ```
 ```ocaml
 val empty : unit -> 'a Raw_table.t
 ```
 ```ocaml
-val remove : Common.page_table_key -> 'a Raw_table.t -> 'a Raw_table.t
+val remove : Raw_table.key -> 'a Raw_table.t -> 'a Raw_table.t
 ```
 
 
@@ -117265,7 +117299,7 @@ type result = Service.result
 val site_data : 'a -> unit
 ```
 ```ocaml
-val sess_info_of_info : info -> Common.sess_info
+val sess_info_of_info : 'a -> Common.sess_info
 ```
 ```ocaml
 val subpath_of_info : info -> string list
@@ -117316,12 +117350,14 @@ val handle_directory : 'a -> 'b Lwt.t
 
 ```ocaml
 type info = {
-  i_sess_info : Common.sess_info;
   i_subpath : string list;
   i_meth : Common.meth;
   i_get_params : (string * string) list;
   i_post_params : (string * string) list;
 }
+```
+```ocaml
+exception Is_directory
 ```
 ```ocaml
 module A : sig ... end
@@ -117433,22 +117469,16 @@ val add_naservice :
 val call_naservice : Common.na_key_serv -> A.Container.t -> A.result Lwt.t
 ```
 ```ocaml
-val na_key_of_params : 
-  get:bool ->
-  (string * string) list ->
-  Common.na_key_serv option
-```
-```ocaml
 val remove_site_dir : 'a list -> 'a list -> 'a list option
 ```
 ```ocaml
 val path_in_site : string list -> string list
 ```
 ```ocaml
-val is_directory : string list -> bool
+val call_service : info -> A.result Lwt.t
 ```
 ```ocaml
-val call_service : info -> A.result Lwt.t
+val without_unknown_service : info -> info option
 ```
 
 
@@ -121979,6 +122009,8 @@ val create :
 ```
 `create ~path ~meth ()` creates a service, as `Eliom.Service.create` does on the server. With `Path p`, the service has path `p` in the directory of the application (the JS variable `__eliom_path`, or the root). Without `name`, a service without path gets a random name: its URL is not valid anymore once the page is reloaded.
 
+As on the server, the services with the highest `priority` (default: 0\) are tried first, then in the order of their registration, and an exact path wins over a suffix. Two services with the same priority cannot be on `dir` and under it (`dir/x`, or `dir` with a suffix): the registration raises `Eliom_page_erasing`. With different priorities, the page `dir` is found only if its priority is the highest.
+
 The parameters of the server that need a session or a state (`csrf_safe`, `max_use`, `timeout`...), and `https`, are not available.
 
 raises [`Not_standalone`](./Eliom-Standalone.md#exception-Not_standalone) if the program has an Eliom server.
@@ -122086,7 +122118,7 @@ val start :
       Service.t ->
   unit Lwt.t
 ```
-`start ~default` displays the first page of the program: the one of the service whose URL is the URL of the page, or the one of `default`, with its URL, if there is no such service. The page of `default` is also displayed when the user goes back to such a URL. Call it once, after the registration of the services (`default` included). The handler is called once the document is parsed, after the functions that the program gave to [`Client.onload`](./Eliom-Client.md#val-onload).
+`start ~default` displays the first page of the program: the one of the service whose URL is the URL of the page, or the one of `default`, with its URL, if there is no such service. The page of `default` is also displayed when the user goes back to such a URL. If the URL is the one of an attached service, or of a service without path, that does not exist anymore, the page is the one of its path, with the URL of this page. Call `start` once, after the registration of the services (`default` included). The handler is called once the document is parsed, after the functions that the program gave to [`Client.onload`](./Eliom-Client.md#val-onload).
 
 It displays nothing if a page that the program asked for in these functions is already displayed: the promise is then resolved at once.
 
@@ -125596,6 +125628,22 @@ val remove_na_prefix_params : (string * 'a) list -> (string * 'a) list
 ```
 ```ocaml
 val filter_na_get_params : (string * string) list -> (string * string) list
+```
+```ocaml
+type service_params = {
+  svc_nonatt_info : na_key_req;
+  svc_state_info : att_key_req * att_key_req; (* GET and POST states *)
+  svc_get_params : (string * string) list;
+  svc_other_get_params : (string * string) list;
+  svc_na_get_params : (string * string) list Lazy.t;
+  svc_post_params : (string * string) list;
+}
+```
+```ocaml
+val get_service_params : 
+  (string * string) list ->
+  (string * string) list ->
+  service_params
 ```
 ```ocaml
 exception Eliom_404

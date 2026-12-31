@@ -2,12 +2,14 @@
 
 ```ocaml
 type info = {
-  i_sess_info : Common.sess_info;
   i_subpath : string list;
   i_meth : Common.meth;
   i_get_params : (string * string) list;
   i_post_params : (string * string) list;
 }
+```
+```ocaml
+exception Is_directory
 ```
 ```ocaml
 module A : sig ... end
@@ -119,20 +121,14 @@ val add_naservice :
 val call_naservice : Common.na_key_serv -> A.Container.t -> A.result Lwt.t
 ```
 ```ocaml
-val na_key_of_params : 
-  get:bool ->
-  (string * string) list ->
-  Common.na_key_serv option
-```
-```ocaml
 val remove_site_dir : 'a list -> 'a list -> 'a list option
 ```
 ```ocaml
 val path_in_site : string list -> string list
 ```
 ```ocaml
-val is_directory : string list -> bool
+val call_service : info -> A.result Lwt.t
 ```
 ```ocaml
-val call_service : info -> A.result Lwt.t
+val without_unknown_service : info -> info option
 ```

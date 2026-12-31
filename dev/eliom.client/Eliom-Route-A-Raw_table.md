@@ -1,7 +1,7 @@
 # Module `A.Raw_table`
 
 ```ocaml
-type key = Common.meth
+type key = Common.page_table_key
 ```
 ```ocaml
 type !+'a t

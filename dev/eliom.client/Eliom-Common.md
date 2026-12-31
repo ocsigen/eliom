@@ -444,6 +444,22 @@ val remove_na_prefix_params : (string * 'a) list -> (string * 'a) list
 val filter_na_get_params : (string * string) list -> (string * string) list
 ```
 ```ocaml
+type service_params = Common_base.service_params = {
+  svc_nonatt_info : na_key_req;
+  svc_state_info : att_key_req * att_key_req; (* GET and POST states *)
+  svc_get_params : (string * string) list;
+  svc_other_get_params : (string * string) list;
+  svc_na_get_params : (string * string) list Lazy.t;
+  svc_post_params : (string * string) list;
+}
+```
+```ocaml
+val get_service_params : 
+  (string * string) list ->
+  (string * string) list ->
+  service_params
+```
+```ocaml
 exception Eliom_404
 ```
 Service called with wrong parameter names
