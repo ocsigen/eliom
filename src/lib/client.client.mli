@@ -263,6 +263,18 @@ val call_service :
     call fails with [Request.Failed_request code] if the status code is not a
     success (2xx). *)
 
+(** Headers to add to each of Eliom's HTTP requests, including the requests to
+    external services. To send a header, such as [Authorization], to one
+    service only, use the parameter [~headers] of {!call_service}. *)
+module Additional_headers : sig
+  val add : string -> string -> unit
+  (** [add name value] adds the header [name], or replaces its value. The case
+      of [name] does not matter. *)
+
+  val remove : string -> unit
+  (** [remove name] removes the header [name]. *)
+end
+
 (** {2 Misc} *)
 
 val onload : (unit -> unit) -> unit
@@ -280,9 +292,9 @@ val onload : (unit -> unit) -> unit
     once; but each at a time where the document is in place:
 
     Beware of using [onload] when using the DOM caching functionality,
-    i.e. [push_history_dom]. When switching to a cached page (e.g. by going
+    i.e. {!push_history_dom}. When switching to a cached page (e.g. by going
     back) the onload event is not triggered (as the page is not loaded). To
-    avoid this problem rely on [Page_status.onactive] which is triggered for
+    avoid this problem rely on {!Page_status.onactive} which is triggered for
     freshly generated pages as well as pages served from the DOM cache.
 
     {[
@@ -320,7 +332,7 @@ type changepage_event =
   }
 (** [changepage_event] is a record of some parameters related to
     page changes. [in_cache] is true if the dom of the page is cached by
-    [push_history_dom]: the next page during a navigation in history, the
+    {!push_history_dom}: the next page during a navigation in history, the
     current page otherwise.
     [origin_uri] is the uri of the current page and [target_uri]
     is the uri of the next page. [origin_id] is the state_id of
@@ -493,6 +505,53 @@ val set_client_html_file : string -> unit
     is "eliom.html". A wrong value will not allow the app to
     initialize itself correctly. *)
 
+(** {2 Caching the DOM of pages} *)
+
+val push_history_dom : unit -> unit
+(** [push_history_dom ()] keeps the DOM of the current page (only its body after
+    {!persist_document_head}). When the user comes back to this page in the
+    history, it is displayed as they left it, with its scroll position, instead
+    of being reloaded or generated again.
+
+    Call it once the page is displayed, in a function given to {!onload} for
+    example. It does nothing if the page that calls it is not displayed yet, or
+    if the user has left it.
+
+    The functions given to {!onload} do not run again when a page kept this way
+    comes back: see {!Page_status.onactive}.
+
+    The DOMs stay in memory. Use {!set_max_dist_history_doms} to limit their
+    number.
+
+    A typical use case is storing the DOM when loading a page:
+    {[
+    let%shared service_handler () () =
+      ignore [%client (Eliom.Client.onload Eliom.Client.push_history_dom : unit)];
+      Lwt.return
+        Eliom.Content.Html.D.(
+          html
+            (head (title (txt "Hello")) [])
+            (body [h1 [txt "Hello"]; p [txt "Blablablabla"]]))
+    ]}
+
+    To cache all pages, register a global [onload] handler. It runs only once,
+    so it registers itself again for the next page:
+    {[
+    let%client () =
+      let rec register () =
+        Eliom.Client.onload (fun () ->
+          Eliom.Client.push_history_dom ();
+          register ())
+      in
+      register ()
+    ]}
+*)
+
+val set_max_dist_history_doms : int option -> unit
+(** [set_max_dist_history_doms (Some n)] keeps at most [n] DOMs stored by
+    {!push_history_dom}: the nearest ones in the history, starting with the
+    displayed page. No limit by default ([None]). *)
+
 (**/**)
 
 val change_page_unknown :
@@ -525,45 +584,6 @@ module History : sig
   (*tmp*)
 end
 
-val push_history_dom : unit -> unit
-(** [push_history_dom] stores the document/body of the current page so
-    that the next time when we encounter the page while navigating through the
-    history, the DOM will be recovered from the cache instead of recharging or
-    regenerating the page. Also the original scroll position is restored.
-    Call it once the page is displayed, in a function given to {!onload} for
-    example. It does nothing if its page is not the one displayed.
-
-    You can define a limit on the number of stored DOMs using
-    [set_max_dist_history_doms].
-
-    A typical use case of this function is storing the dom when loading
-    a page. i.e.
-    {[
-    let%shared service_handler =
-        fun () () ->
-            ignore [%client (Client.onload Client.push_history_dom : unit)];
-            Lwt.return
-                [div [h1 [pcdata "Hello"];
-                      p [pcdata "Blablablabla"] ]
-
-    (* In case you want to cache all pages, you can register a global
-       onload handler. *)
-    let%client () =
-        let rec register () =
-            Client.onload (
-                fun () ->
-                    Client.push_history_dom ();
-                    register ())
-        in
-        register ()
-    ]}
-*)
-
-val set_max_dist_history_doms : int option -> unit
-(** [set_max_dist_history_doms (Some n)] keeps at most [n] DOMs stored by
-    {!push_history_dom}: the nearest ones in the history, starting with the
-    displayed page. No limit by default ([None]). *)
-
 val section : Logs.src
 (** Logs source for this module. *)
 
@@ -571,14 +591,6 @@ val middleClick : Dom_html.mouseEvent Js.t -> bool
 (** Is it a middle-click event? *)
 
 type client_form_handler = Dom_html.event Js.t -> bool Lwt.t
-
-(** Headers to add to each of Eliom's HTTP requests, including the requests to
-    external services. To send a header, such as [Authorization], to one
-    service only, use the parameter [~headers] of {!call_service}. *)
-module Additional_headers : sig
-  val add : string -> string -> unit
-  val remove : string -> unit
-end
 
 (* [Standalone.start] *)
 val standalone_start :

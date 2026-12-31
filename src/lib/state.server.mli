@@ -599,8 +599,41 @@ val get_persistent_data_state_timeout :
 type 'a volatile_table
 (** The type of (volatile) state data tables. *)
 
+val create_volatile_table :
+  scope:Common.user_scope -> ?secure:bool -> unit -> 'a volatile_table
+(** [create_volatile_table ~scope ()] creates a table in memory, with one value
+    for each session group, session or client process, according to [scope].
+
+    This function is low level: you probably want an Eliom reference instead
+    (see {!val:Reference.eref}, and {!Reference.Ext} for the data of another
+    session). Read and write the table with the functions of {!Ext.Low_level},
+    for a state of the same scope (otherwise they raise {!Ext.Wrong_scope}),
+    given by {!Ext.current_volatile_data_state} for example. [?secure] has no
+    effect on these functions: give it to {!Ext.current_volatile_data_state}.
+
+    Call it once for each table, and not for each request. It raises
+    {!Common.Site_information_not_available} if the site information is not
+    available: see the warning above. *)
+
 type 'a persistent_table
 (** The type of persistent state data tables. *)
+
+val create_persistent_table :
+     scope:Common.user_scope
+  -> ?secure:bool
+  -> json:'a Deriving_Json.t
+  -> string
+  -> 'a persistent_table Lwt.t
+(** [create_persistent_table ~scope ~json name] is like
+    {!create_volatile_table}, but the table is stored in the database of
+    {!Ocsipersist}, and its values are serialised with [json] (see
+    {!Deriving_Json}). Use it with a state given by
+    {!Ext.current_persistent_data_state}, for example. You probably want a
+    persistent Eliom reference instead.
+
+    The [name] is made of letters, digits and [_]. Be careful to use a name that
+    no other table and no persistent Eliom reference uses, and to change it if
+    you change the type of the data. *)
 
 val discard_everything : unit -> unit Lwt.t
 (** Discard all services and persistent and volatile data for every scopes. *)
@@ -774,7 +807,8 @@ module Ext : sig
   *)
 
   module Low_level : sig
-    (** Functions to access table data.
+    (** Functions to access the data of the tables created by
+        {!create_volatile_table} and {!create_persistent_table}.
         Prefer using Eliom references. *)
 
     val get_volatile_data :
@@ -918,22 +952,6 @@ type 'a state_data = No_data | Data_session_expired | Data of 'a
 
 (** {4 In memory state data} *)
 
-val create_volatile_table :
-  scope:Common.user_scope -> ?secure:bool -> unit -> 'a volatile_table
-(** creates a table in memory where you can store the session data for
-    all users. (low level)
-
-    {e Warning: This functions must be called when the site
-    information is available, that is, either
-    during a request or during the initialisation phase of the site.
-    Otherwise, it will raise the exception
-    {!Common.Site_information_not_available}.
-    If you are using static linking, you must delay the call to this function
-    until the configuration file is read, using
-    {!Service.register_eliom_module}. Otherwise you will also get
-    this exception.}
- *)
-
 val get_volatile_data : table:'a volatile_table -> unit -> 'a state_data
 (** gets session data for the current session (if any).  (low level) *)
 
@@ -952,17 +970,6 @@ val remove_volatile_data : table:'a volatile_table -> unit -> unit
 (**/**)
 
 (** {4 Persistent state data} *)
-
-val create_persistent_table :
-     scope:Common.user_scope
-  -> ?secure:bool
-  -> json:'a Deriving_Json.t
-  -> string
-  -> 'a persistent_table Lwt.t
-(** creates a table in the Ocsipersist database where you can store the
-    session data for all users. It uses {!Ocsipersist} with
-    {!Deriving_Json} serialisation.
-    (low level) *)
 
 val get_persistent_data :
   table:'a persistent_table -> unit -> 'a state_data Lwt.t
