@@ -26,7 +26,7 @@ globalThis.Blob = class {
 globalThis.XMLHttpRequest = class {
   open(method, url) {
     console.log(`${method} ${url}`);
-    this.responseURL = url;
+    this.responseURL = new URL(url, location.href).href;
   }
   setRequestHeader(name, value) {
     // The values of the headers of Eliom depend on the test environment

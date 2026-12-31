@@ -142,7 +142,6 @@ val http_get :
   -> 'a result
   -> (string * 'a option) Lwt.t
 
-val get_cookie_info_for_uri_js : Js.js_string Js.t -> bool * string list
 val max_redirection_level : int
 
 (**/**)
