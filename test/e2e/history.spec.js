@@ -1038,7 +1038,8 @@ for (const dom of ["", ", without keeping its DOM"])
     expect(await logs(page)).toEqual(["opened"]);
     await page.click("#to-a");
     await title(page, "a");
-    expect(await logs(page)).toEqual(["opened", "closed", "left"]);
+    // React does not specify in which order it calls these two handlers
+    expect((await logs(page)).sort()).toEqual(["closed", "left", "opened"]);
   });
 
 test("a page is left only once, even if its DOM is then removed", async ({
