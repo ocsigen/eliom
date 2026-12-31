@@ -102,6 +102,16 @@ test("a client value that fails in an answer does not stop the events", async ({
   });
 });
 
+for (const id of ["failing-node", "failing-before-node"])
+  test(`an error in an answer does not break the next one (${id})`, async ({
+    page,
+  }) => {
+    await open(page, "/client-server");
+    await run(page, id, /on purpose/);
+    await run(page, "double", "42");
+    await expect(page.locator("#title")).toHaveText("client-server");
+  });
+
 test("a client value that fails in the first page does not stop the events", async ({
   browser,
 }) => {

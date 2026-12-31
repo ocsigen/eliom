@@ -258,8 +258,9 @@ type tmp_elt =
    unwrap_tyxml), because the unwrapping of process and request
    elements needs access to the DOM.
 
-   All recently unwrapped elements are forced when resetting the
-   request nodes ([reset_request_nodes]).
+   All recently unwrapped elements are forced before resetting the
+   request nodes, except if there is an error
+   ([Client_core.with_request_nodes]).
 *)
 
 let unwrap_tyxml tmp_elt =
@@ -606,21 +607,19 @@ let init () =
           Client_relink.relink_request_nodes Dom_html.document##.documentElement;
           let root = Dom_html.document##.documentElement in
           let nodes = Client_relink.relink_page_but_client_values root in
-          with_page page (fun () ->
-              do_request_data js_data.Common.ejs_request_data
-          );
-          (* XXX One should check that all values have been unwrapped.
-              In fact, client values should be special and all other values
-              should be eagerly unwrapped. *)
-          let () =
-            Client_relink.relink_attribs root
-              js_data.Common.ejs_client_attrib_table nodes.Mod_dom.attrib_nodes
-          in
           let onload_closure_nodes =
+            Client_core.with_request_nodes @@ fun () ->
+            with_page page (fun () ->
+                do_request_data js_data.Common.ejs_request_data
+            );
+            (* XXX One should check that all values have been unwrapped.
+                In fact, client values should be special and all other values
+                should be eagerly unwrapped. *)
+            Client_relink.relink_attribs root
+              js_data.Common.ejs_client_attrib_table nodes.Mod_dom.attrib_nodes;
             Client_relink.relink_closure_nodes root
               js_data.Common.ejs_event_handler_table nodes.Mod_dom.closure_nodes
           in
-          Client_core.reset_request_nodes ();
           if not (is_client_app ()) then dom_history_ready := true;
           flush_onload () @ [onload_closure_nodes]
         in
@@ -727,8 +726,9 @@ let call_ocaml_service
         Lwt.finalize
           (fun () ->
             let* content, request_data = unwrap_caml_content content in
-            do_request_data request_data;
-            Client_core.reset_request_nodes ();
+            Client_core.with_request_nodes (fun () ->
+                do_request_data request_data
+            );
             Lwt.return content
           )
           (* Even if a client value fails: Comet waits for it *)
@@ -897,8 +897,7 @@ let set_template_content ~replace ~uri ?fragment =
     set_uri ~replace ?fragment uri;
     Client_core.with_load_mutex (fun unlock ->
         let* (), request_data = unwrap_caml_content content in
-        do_request_data request_data;
-        Client_core.reset_request_nodes ();
+        Client_core.with_request_nodes (fun () -> do_request_data request_data);
         let load_callbacks = flush_onload () in
         unlock ();
         run_callbacks load_callbacks;
@@ -1056,6 +1055,7 @@ let set_content ~replace ~uri ?offset ?fragment content =
             replace_page ~do_insert_base:false fake_page;
             let load () =
               let onload_closure_nodes =
+                Client_core.with_request_nodes @@ fun () ->
                 (* Initialize and provide client values. May need to access to
                  new DOM. Necessary for relinking closure nodes *)
                 do_request_data js_data.Common.ejs_request_data;
@@ -1070,9 +1070,6 @@ let set_content ~replace ~uri ?offset ?fragment content =
                   js_data.Common.ejs_event_handler_table
                   nodes.Mod_dom.closure_nodes
               in
-              (* The request node table must be empty when nodes received via
-           call_ocaml_service are unwrapped. *)
-              Client_core.reset_request_nodes ();
               dom_history_ready := true;
               let load_callbacks =
                 flush_onload ()

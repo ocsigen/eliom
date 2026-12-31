@@ -311,6 +311,25 @@ let failing_client_value =
   Eliom.Client.server_function [%json: unit] (fun () ->
     Lwt.return [%client (failwith "on purpose" : string)])
 
+let node_with_onload f : Html_types.div elt =
+  Eliom.Content.Html.D.div ~a:[a_onload f] []
+
+(* The onload attribute of the node fails *)
+let failing_node =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (node_with_onload [%client fun _ -> failwith "on purpose"]))
+
+(* A client value fails before the creation of the node, whose onload attribute
+   must not run with the next answer *)
+let failing_before_node =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    let node =
+      node_with_onload
+        [%client fun _ -> fill "title" "onload of a failed answer"]
+    in
+    let value : unit Eliom.Client_value.t = [%client failwith "on purpose"] in
+    Lwt.return (node, value))
+
 let bus = Eliom.Bus.create [%json: string]
 let counter, set_counter = React.S.create 0
 let counter_down = Eliom.Eliom_react.S.Down.of_react counter
@@ -442,6 +461,11 @@ let () =
         , [%client fun () -> Lwt.map (fun () -> "no exception") (~%fail ())] )
       ; "client-value", [%client fun () -> ~%client_value ()]
       ; "failing-client-value", [%client fun () -> ~%failing_client_value ()]
+      ; ( "failing-node"
+        , [%client fun () -> Lwt.map (fun _ -> "node") (~%failing_node ())] )
+      ; ( "failing-before-node"
+        , [%client
+            fun () -> Lwt.map (fun _ -> "node") (~%failing_before_node ())] )
       ; ( "increment"
         , [%client fun () -> Lwt.map (fun () -> "sent") (~%increment ())] )
       ; "up", [%client fun () -> Lwt.map (fun () -> "sent") (~%up "sent up")]
@@ -873,6 +897,7 @@ let () =
     page "again" []);
   (* The initialisation of its last client value fails *)
   App.register ~service:(get ["failing"]) (fun () () ->
+    let result = Eliom.Content.Html.D.p ~a:[a_id "double"] [] in
     let _ : unit Eliom.Client_value.t =
       [%client
         (* Must not run, not even with the next page *)
@@ -883,7 +908,9 @@ let () =
           let open Lwt.Syntax in
           let* _ = wait "call" in
           let* n = ~%double 21 in
-          fill "double" (string_of_int n);
+          (* Its first use of the node *)
+          Eliom.Content.Html.Manip.replaceChildren ~%result
+            [txt (string_of_int n)];
           Lwt.return_unit);
         Lwt.async (fun () ->
           let open Lwt.Syntax in
@@ -891,7 +918,7 @@ let () =
           Eliom.Client.change_page ~service:~%two () ())]
     in
     let _ : unit Eliom.Client_value.t = [%client failwith "on purpose"] in
-    page "failing" [p ~a:[a_id "bus"] []; p ~a:[a_id "double"] []]);
+    page "failing" [p ~a:[a_id "bus"] []; result]);
   App.register ~service:client_a (fun () () -> client_page "a");
   App.register ~service:client_b (fun () () -> client_page "b");
   App.register ~service:client_once (fun () () -> client_page "once");
