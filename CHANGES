@@ -6,6 +6,31 @@
 * Distillery templates app and basic.ppx: formatted with the ocsigen
   profile of OCamlformat 0.30.0, which the .ocamlformat of generated
   projects selects.
+* Client: after the last bus or channel of the site is closed, the ones opened
+  later receive their messages. Before, the client sent a request for no
+  channel, the server answered with an error, and the client stopped listening
+  to the channels of the site.
+* Client: the messages received by Comet are garbage collected once they are
+  read. Before, the client kept them all until the user left the application,
+  and a second reader of the same channel received them again. Now a second
+  reader receives the new ones and, for an external channel, its history.
+* Client: new function Comet.Channel.close. The documentation said that
+  cancelling a thread that reads a channel closes it, but this is not the
+  case.
+* Client: the stream of a channel ends after Channel_full or Channel_closed.
+  Before, the next read waited for ever.
+* Client: Bus.close keeps the channel of a client process open as long as
+  another reader uses it, as it did for the site.
+* Client: a page that opens several channels of the client process, visited
+  after another one, does not create a second Comet handler anymore. The two
+  handlers interrupted the requests of each other without end, and messages
+  could be lost.
+* Server: a new Comet channel of a client process replaces the one that has the
+  same name, when the client opens it. Before, the server kept the old one: if
+  the new one was made from another event, the client did not receive its
+  messages. And if the client closed the old one, the new one was lost too.
+* Server: the messages that a Comet channel has when the client opens it are sent
+  at once. Before, they could wait for the next one, or for 20 s.
 
 ===== 13.0.0 (2026-11-01) =====
 * Dependencies

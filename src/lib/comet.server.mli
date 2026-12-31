@@ -64,6 +64,8 @@ module Channel : sig
       avoid memory leak when the client do not read sent data,
       the channel has a limited [size]. When a channel is full, no
       data can be read from it anymore.
+      When the client opens a channel with a [name], it replaces the older one
+      of this client process with the same [name].
 
       A channel can be used only once on client side. To be able
       to receive the same data multiple times on client side, use

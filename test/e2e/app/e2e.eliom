@@ -422,3 +422,214 @@ let () =
       ; client_injected
       ; client_d
       ; client_react ])
+
+(* Comet: the channels that the client opens and closes *)
+
+[%%server.start]
+
+let comet = get ["comet"]
+let react_values = get ["react-values"]
+
+(* Each client process has its own state, so that the tests do not disturb each
+   other *)
+type comet_state =
+  { ticks : string React.E.t
+  ; tick : string -> unit
+  ; site_bus : (string, string) Eliom.Bus.t
+  ; site_channel : string Eliom.Comet.Channel.t
+  ; external_channel : string Eliom.Comet.Channel.t
+  ; small_channel : string Eliom.Comet.Channel.t
+  ; process_channel : string Eliom.Comet.Channel.t
+  ; mutable named_channel : string Eliom.Comet.Channel.t }
+
+let create_named_channel ticks =
+  Eliom.Comet.Channel.create_from_events ~name:"named" ticks
+
+let comet_state =
+  Eliom.Reference.Volatile.eref_from_fun
+    ~scope:Eliom.Common.default_process_scope (fun () ->
+    let ticks, tick = React.E.create () in
+    let name = Eliom.Lib.make_cryptographic_safe_string () in
+    { ticks
+    ; tick = (fun text -> tick text)
+    ; site_bus = Eliom.Bus.create ~scope:`Site [%json: string]
+    ; site_channel =
+        Eliom.Comet.Channel.create_from_events ~scope:`Site ~name ticks
+    ; external_channel =
+        (* As if another server had created the channel of the site *)
+        Eliom.Comet.Channel.external_channel ~history:2
+          ~prefix:
+            (Printf.sprintf "http://%s:%d"
+               (Eliom.Request_info.get_hostname ())
+               (Eliom.Request_info.get_server_port ()))
+          ~name ()
+    ; small_channel = Eliom.Comet.Channel.create_from_events ~size:2 ticks
+    ; process_channel = Eliom.Comet.Channel.create_from_events ticks
+    ; named_channel = create_named_channel ticks })
+
+(* Server functions send the channels: the page opens none when it is loaded *)
+let get_site_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).site_channel)
+
+let get_external_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).external_channel)
+
+let get_small_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).small_channel)
+
+let get_process_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).process_channel)
+
+let get_named_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    Lwt.return (Eliom.Reference.Volatile.get comet_state).named_channel)
+
+(* A new channel with the same name, that the client does not know yet *)
+let replace_named_channel =
+  Eliom.Client.server_function [%json: unit] (fun () ->
+    let state = Eliom.Reference.Volatile.get comet_state in
+    state.named_channel <- create_named_channel state.ticks;
+    Lwt.return_unit)
+
+(* [n] ticks of [size] characters *)
+let send_ticks =
+  Eliom.Client.server_function [%json: int * int] (fun (n, size) ->
+    let {tick; _} = Eliom.Reference.Volatile.get comet_state in
+    for _ = 1 to n do
+      tick (String.make size 'x')
+    done;
+    Lwt.return_unit)
+
+[%%client.start]
+
+(* Shows the number of messages read in the element [id] *)
+let count_messages id stream =
+  let count = ref 0 in
+  fill id "0";
+  let open Lwt.Syntax in
+  let* () =
+    Lwt_stream.iter
+      (fun _ -> incr count; fill id (string_of_int !count))
+      stream
+  in
+  fill id "end"; Lwt.return_unit
+
+(* The channels that the page reads *)
+let readers = Queue.create ()
+
+let read_channel get_channel =
+  let open Lwt.Syntax in
+  let* channel = get_channel () in
+  Queue.push channel readers;
+  count_messages (Printf.sprintf "reader-%d" (Queue.length readers)) channel
+
+[%%server.start]
+
+let () =
+  App.register ~service:comet (fun () () ->
+    let {site_bus; _} = Eliom.Reference.Volatile.get comet_state in
+    let result id = p [txt (id ^ ": "); span ~a:[a_id id] []] in
+    let action id (f : (unit -> unit Lwt.t) Eliom.Client_value.t) =
+      p
+        [ button
+            ~a:[a_id id; a_onclick [%client fun _ -> Lwt.async ~%f]]
+            [txt id] ]
+    in
+    page "comet"
+      [ p
+          [ a
+              ~a:[a_id "to-react-values"]
+              ~service:react_values
+              [txt "react values"] () ]
+      ; result "bus"
+      ; result "site-channel"
+      ; result "reader-1"
+      ; result "reader-2"
+      ; result "small"
+      ; result "replaced"
+      ; action "read-bus"
+          [%client
+            fun () -> count_messages "bus" (Eliom.Bus.stream ~%site_bus)]
+      ; action "write-bus"
+          [%client fun () -> Eliom.Bus.write ~%site_bus "on the bus"]
+      ; action "close-bus"
+          [%client fun () -> Eliom.Bus.close ~%site_bus; Lwt.return_unit]
+      ; action "wait-between-requests"
+          [%client
+            fun () ->
+              let open Eliom.Comet.Configuration in
+              set_time_between_requests (new_configuration ()) 1.;
+              Lwt.return_unit]
+      ; action "read-site-channel"
+          [%client
+            fun () ->
+              Lwt.bind (~%get_site_channel ()) (count_messages "site-channel")]
+      ; action "read-external-channel"
+          [%client fun () -> read_channel ~%get_external_channel]
+      ; action "read-small-channel"
+          [%client
+            fun () ->
+              let open Lwt.Syntax in
+              let* channel = ~%get_small_channel () in
+              Lwt.catch
+                (fun () -> count_messages "small" channel)
+                (function
+                  | Eliom.Comet.Channel_full ->
+                      fill "small" "full";
+                      let+ message = Lwt_stream.get channel in
+                      if message = None then fill "small" "full, then end"
+                  | exn -> Lwt.fail exn)]
+      ; action "read-process-channel"
+          [%client fun () -> read_channel ~%get_process_channel]
+      ; action "read-named-channel"
+          [%client fun () -> read_channel ~%get_named_channel]
+      ; action "replace-named-channel"
+          [%client
+            fun () ->
+              Lwt.map
+                (fun () -> fill "replaced" "yes")
+                (~%replace_named_channel ())]
+      ; action "close-first-reader"
+          [%client
+            fun () ->
+              Eliom.Comet.Channel.close (Queue.pop readers);
+              Lwt.return_unit]
+      ; action "close-readers"
+          [%client
+            fun () ->
+              Queue.iter Eliom.Comet.Channel.close readers;
+              Queue.clear readers;
+              Lwt.return_unit]
+      ; action "tick" [%client fun () -> ~%send_ticks (1, 1)]
+      ; action "large-ticks" [%client fun () -> ~%send_ticks (50, 100_000)] ])
+
+(* An event and a signal of the server, used by the nodes of the page *)
+let () =
+  App.register ~service:react_values (fun () () ->
+    let {ticks; _} = Eliom.Reference.Volatile.get comet_state in
+    let event = Eliom.Eliom_react.Down.of_react ticks in
+    let signal =
+      Eliom.Eliom_react.S.Down.of_react (React.S.hold "nothing" ticks)
+    in
+    let result id node = p [txt (id ^ ": "); span ~a:[a_id id] [node]] in
+    page "react-values"
+      [ p [a ~a:[a_id "to-comet"] ~service:comet [txt "comet"] ()]
+      ; result "event"
+          (Eliom.Content.Html.C.node
+             [%client
+               Eliom.Content.Html.R.txt (React.S.hold "nothing" ~%event)])
+      ; result "signal"
+          (Eliom.Content.Html.C.node
+             [%client Eliom.Content.Html.R.txt ~%signal])
+      ; p
+          [ button
+              ~a:
+                [ a_id "tick"
+                ; a_onclick
+                    [%client
+                      fun _ -> Lwt.async (fun () -> ~%send_ticks (1, 1))] ]
+              [txt "tick"] ] ])
