@@ -4,7 +4,13 @@ item: shop/item?id=1
 pathless: page?__na_eliom_text=a%26b&__eliom_na__name=pathless
 attached GET: ./?__co_eliom_text=a%26b&__eliom__=attached
 random names: 12 characters, different: true
+dir: registered
+dir/x: page erasing dir
+dir with a suffix: page erasing dir
+dir/x, priority 1: registered
+unknown service, without server: service of the path
 start with a server: Not_standalone
 create with a server: Not_standalone
 create_attached_get with a server: Not_standalone
 create_attached_post with a server: Not_standalone
+unknown service, with a server: no service

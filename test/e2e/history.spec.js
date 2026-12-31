@@ -146,6 +146,55 @@ test("change_page_uri with a fragment", async ({ page }) => {
   await expect(page.locator("#bottom")).toBeInViewport();
 });
 
+test("change_page_uri to an attached service that only the server has", async ({
+  page,
+}) => {
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#uri-attached");
+  // Not b, that the client has on the same path
+  await title(page, "attached");
+});
+
+// The messages of the console that a user sees by default
+const warnings = (page) => {
+  const messages = [];
+  page.on("console", (m) => {
+    if (["warning", "error"].includes(m.type())) messages.push(m.text());
+  });
+  return messages;
+};
+
+for (const [name, button] of [
+  ["change_page_uri", "#uri-failing"],
+  ["an action", "#reload"],
+])
+  test(`${name}: the error of the client is logged, the server sends the page`, async ({
+    page,
+  }) => {
+    const messages = warnings(page);
+    await open(page, "/client/b");
+    await markDocument(page);
+    await page.click("#to-failing");
+    await title(page, "failing");
+    const answer = page.waitForResponse(/\/failing/);
+    await page.click(button);
+    expect((await answer).status()).toBe(200);
+    await title(page, "failing");
+    expect(messages).toEqual([expect.stringContaining("on purpose")]);
+  });
+
+test("change_page_uri: no warning for a page that only the server has", async ({
+  page,
+}) => {
+  const messages = warnings(page);
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#uri-same");
+  await title(page, "form");
+  expect(messages).toEqual([]);
+});
+
 test("back from a page whose load fails", async ({ page }) => {
   await open(page, "/steps");
   await markDocument(page);

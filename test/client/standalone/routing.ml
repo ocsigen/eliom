@@ -52,6 +52,7 @@ let register service name =
   )
 
 let () =
+  register main (fun () -> "replaced by the next one");
   register main (fun () -> "main");
   register item (Printf.sprintf "item %d");
   register wiki (fun l -> "wiki " ^ String.concat ", " l);

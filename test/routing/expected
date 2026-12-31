@@ -1,0 +1,98 @@
+/order?x=1
+  -> first 1
+/order?x=a
+  -> first a
+/priority/last?x=1
+  -> high 1
+/priority/last?x=a
+  -> no page
+/priority/first?x=1
+  -> high 1
+/priority/first?x=a
+  -> no page
+/priority/low?x=1
+  -> default 1
+/suffix/page
+  -> page
+/suffix/page/other
+  -> suffix page|other
+/suffix/dir/
+  -> dir
+/suffix/dir
+  -> dir
+/suffix/dir/page
+  -> page of dir
+/suffix/dir/other
+  -> suffix dir|other
+/suffix/other
+  -> suffix other
+/suffix/
+  -> suffix 
+/suffix
+  -> suffix 
+/high/page
+  -> suffix page
+/high/dir
+  -> suffix dir
+/low/page
+  -> page
+/low/dir/
+  -> dir
+/low/dir
+  -> dir
+/low/other
+  -> suffix other
+/both/dir
+  -> no page
+/both/dir/x
+  -> x
+/both/page
+  -> page
+/both/page/x
+  -> x
+/attached
+  -> any 
+/attached?y=1
+  -> any y=1
+/attached?__co_eliom_x=1&__eliom__=a
+  -> a 1
+/attached?__co_eliom_x=1&__eliom__=b
+  -> b 1
+/attached?y=1&__co_eliom_x=1&__eliom__=a
+  -> a 1
+/attached?__nl_n_other.z=1&__co_eliom_x=1&__eliom__=a
+  -> a 1
+/priority/first?__nl_n_other.z=1&x=1
+  -> high 1
+/attached (POST __eliom_p__=post __co_eliom_x=1)
+  -> post 1
+/low/page?__na_eliom_x=1&__eliom_na__name=pathless
+  -> pathless 1
+/low/page?__na_eliom_y=1&__eliom_na__name=pathless
+  -> no page
+/low/page (POST __eliom_na__name=pathless_post x=2)
+  -> pathless post 2
+/low/page?__na_eliom_x=1&__eliom_na__name=pathless (POST __eliom_na__name=pathless_post x=2)
+  -> pathless post 2
+/attached?y=1&__co_eliom_x=1&__eliom__=unknown
+  -> any y=1
+/attached?__co_eliom_x=1&__eliom_n__=unknown
+  -> any 
+/attached?__co_eliom_y=1&__eliom__=a
+  -> any 
+/nowhere?__co_eliom_x=1&__eliom__=unknown
+  -> no page
+/suffix/dir?__co_eliom_x=1&__eliom__=unknown
+  -> dir
+/attached (POST __eliom_p__=unknown __co_eliom_x=1)
+  -> any 
+/attached?__co_eliom_x=1&__eliom__=a (POST __eliom_p__=unknown __co_eliom_x=2)
+  -> a 1
+/low/page?__na_eliom_x=1&__eliom_na__name=unknown
+  -> page
+/suffix/dir?__na_eliom_x=1&__eliom_na__name=unknown
+  -> dir
+/low/page (POST __eliom_na__name=unknown x=1)
+  -> page
+/low/page?__na_eliom_x=1&__eliom_na__name=pathless (POST __eliom_na__name=unknown x=1)
+  -> pathless 1

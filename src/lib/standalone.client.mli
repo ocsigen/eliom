@@ -51,9 +51,11 @@ val start :
 (** [start ~default] displays the first page of the program: the one of the
     service whose URL is the URL of the page, or the one of [default], with its
     URL, if there is no such service. The page of [default] is also displayed
-    when the user goes back to such a URL. Call it once, after the registration
-    of the services ([default] included). The handler is called once the
-    document is parsed, after the functions that the program gave to
+    when the user goes back to such a URL. If the URL is the one of an attached
+    service, or of a service without path, that does not exist anymore, the page
+    is the one of its path, with the URL of this page. Call [start] once, after
+    the registration of the services ([default] included). The handler is called
+    once the document is parsed, after the functions that the program gave to
     {!Client.onload}.
 
     It displays nothing if a page that the program asked for in these functions
@@ -85,6 +87,13 @@ module Service : sig
       directory of the application (the JS variable [__eliom_path], or the
       root). Without [name], a service without path gets a random name: its
       URL is not valid anymore once the page is reloaded.
+
+      As on the server, the services with the highest [priority] (default: 0)
+      are tried first, then in the order of their registration, and an exact
+      path wins over a suffix. Two services with the same priority cannot be
+      on [dir] and under it ([dir/x], or [dir] with a suffix): the registration
+      raises [Eliom_page_erasing]. With different priorities, the page [dir] is
+      found only if its priority is the highest.
 
       The parameters of the server that need a session or a state ([csrf_safe],
       [max_use], [timeout]...), and [https], are not available.

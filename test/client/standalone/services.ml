@@ -55,7 +55,50 @@ let () =
   Printf.printf "random names: %d characters, different: %b\n" (String.length a)
     (a <> b)
 
+(* As on the server, a page cannot hide the services under its path, unless
+   they have another priority *)
 let () =
+  let create ?priority path params =
+    let service =
+      Service.create ?priority ~path:(Eliom.Service.Path path)
+        ~meth:(Eliom.Service.Get params) ()
+    in
+    match register service with
+    | () -> "registered"
+    | exception Eliom.Common.Eliom_page_erasing name -> "page erasing " ^ name
+  in
+  let unit = Eliom.Parameter.unit in
+  Printf.printf "dir: %s\n" (create ["dir"] unit);
+  Printf.printf "dir/x: %s\n" (create ["dir"; "x"] unit);
+  Printf.printf "dir with a suffix: %s\n"
+    (create ["dir"] Eliom.Parameter.(suffix (string "s")));
+  Printf.printf "dir/x, priority 1: %s\n" (create ~priority:1 ["dir"; "x"] unit)
+
+(* The service of a URL that asks for an unknown attached service: the one of
+   its path without server, none with a server, which may know the service *)
+let find_unknown name =
+  Lwt.async (fun () ->
+      let open Lwt.Syntax in
+      let+ found =
+        Lwt.catch
+          (fun () ->
+            let+ () =
+              Eliom.Client.change_page_unknown [""]
+                ["__co_eliom_text", "a"; "__eliom__", "unknown"]
+                []
+            in
+            "service of the path"
+          )
+          (function
+            | Eliom.Common.Eliom_404 -> Lwt.return "no service"
+            | exn -> Lwt.reraise exn
+            )
+      in
+      Printf.printf "unknown service, %s: %s\n" name found
+  )
+
+let () =
+  find_unknown "without server";
   Eliom.Client.init_client_app ~app_name:"remote_app" ~hostname:"remote.example"
     ~site_dir:[] ();
   let check name create =
@@ -85,4 +128,5 @@ let () =
            ~post_params:(Eliom.Parameter.string "text")
            ()
         )
-  )
+  );
+  find_unknown "with a server"

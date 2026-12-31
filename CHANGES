@@ -160,6 +160,20 @@
   Eliom.Request_info.get_original_full_path_string.
 * Client: the URL of a directory without slash at the end displays the page of
   the directory, or goes to the server. Before, nothing happened.
+* Client: the service of a URL is chosen among the client-side services as on
+  the server: by priority, then in the order of their registration, and an exact
+  path wins over a suffix. Before, the last registered service was tried first,
+  and ~priority was ignored. BREAKING: as on the server, a service on the path
+  dir and another one on dir/x, or a service with a suffix on dir, cannot have
+  the same priority: the registration raises Eliom_page_erasing. If dir/x has a
+  higher priority than dir, the page dir is not found anymore.
+* Client: a standalone program displays the page of the path of a URL if its
+  attached service, or its service without path, does not exist (a random name
+  of a previous load, for example), as the server does. Before, it displayed
+  the default page, or change_page_uri failed.
+* Client: when the client fails to generate the page of a URL, or the page
+  after an action, and asks the server for it, the error is logged: a warning,
+  or a debug message if no client-side service accepts the request.
 * Client: in a client app, the error of the page displayed after an action is
   not replaced by "no client-side service" anymore.
 * Server: decoding no longer loops on a set whose elements can be absent, such

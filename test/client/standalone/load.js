@@ -10,6 +10,20 @@ document.addEventListener = (name, handler) => {
   if (name === "DOMContentLoaded") setTimeout(() => handler({ preventDefault() {} }));
 };
 globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+// A page without content, and what displays it.
+globalThis.emptyPage = () => {
+  const head = Object.assign(document.createElement("head"), { nodeType: 1 });
+  return {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementsByTagName: () => ({ item: () => head }),
+    appendChild() {},
+    removeChild() {},
+  };
+};
+document.createTextNode = () => ({});
+document.replaceChild = () => {};
+globalThis.scrollTo = () => {};
 let lastState;
 for (const name of ["pushState", "replaceState"]) {
   const change = history[name];

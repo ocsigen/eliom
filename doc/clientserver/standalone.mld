@@ -164,7 +164,8 @@ served on several paths.
 
 Give a [~name] to the services without path and to the attached services that
 use the GET method. Otherwise their name is random, and their URLs are not
-valid anymore once the page is reloaded: the default page is then displayed.
+valid anymore once the page is reloaded: the page of the path of the URL is then
+displayed, or the default page if there is none.
 
 A page can also be opened from the file system, or by a wrapper with its own
 protocol. Services work, but the URL in the address bar does not change, so

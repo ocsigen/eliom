@@ -77,8 +77,14 @@ let set_params ~all_get_params ~all_post_params si =
   in
   let all_get_but_na_nl = lazy (Common.remove_na_prefix_params all_get_but_nl)
   and na_get_params = lazy (Common.filter_na_get_params all_get_but_nl) in
+  let {Common.svc_nonatt_info; svc_state_info; _} =
+    Common.get_service_params all_get_but_nl
+      (Option.value all_post_params ~default:[])
+  in
   { si with
     Common.si_other_get_params = []
+  ; si_nonatt_info = svc_nonatt_info
+  ; si_state_info = svc_state_info
   ; si_all_get_params = all_get_params
   ; si_na_get_params = na_get_params
   ; si_nl_get_params = nl_get_params
