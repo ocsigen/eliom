@@ -4458,6 +4458,8 @@ val change_page :
 ```
 Call a service and change the current page. If the service belongs to the same application, the client side program is not stopped, and only the content (not the container) is reloaded. If the `replace` flag is set, the new page will replace the current page in the browser history if the service belongs to the same application. The last two parameters are respectively the GET and POST parameters to send to the service. If `window_name` is provided and not "\_self" (for example `"_blank"`), will behave as `exit_to`.
 
+The new page is not displayed if the user goes back or forward before it is ready, as in a browser, or if a page asked for later is displayed first, even one that replaces the current page. With `~replace:true`, it is not displayed either if the browser is in another entry of the history when it is ready: the page of a previous link has been displayed, for example. `change_page` then returns normally. The pages that use templates are not concerned.
+
 ```ocaml
 val call_ocaml_service : 
   ?absolute:bool ->
@@ -4568,7 +4570,7 @@ The result is the empty string if the response has no content (204). The call fa
 ```ocaml
 val onload : (unit -> unit) -> unit
 ```
-Registers some code to be executed after loading the client application, or after changing the page the next time.
+Registers some code to be executed after loading the client application, or after changing the page the next time. The code registered by the handler of a page waits for this page, even if another one is displayed before. It does not run if the page is not displayed because the user has gone elsewhere. If the handler redirects to another page, or is an action, the code runs with the next page displayed.
 
 It complements as a toplevel expression in the client module with the side effect from client values while creating the response of a service: While the latter are executed each time the service has been called; the former is executed only once; but each at a time where the document is in place:
 
@@ -4596,7 +4598,7 @@ Beware of using `onload` when using the DOM caching functionality, i.e. `push_hi
 ```ocaml
 val lwt_onload : unit -> unit Lwt.t
 ```
-Returns a Lwt thread that waits until the next page is loaded.
+Returns a Lwt thread that waits until the next page is loaded. In the handler of a page that is not displayed, it waits forever: see [`onload`](./#val-onload).
 
 ```ocaml
 type changepage_event = {
@@ -4677,6 +4679,8 @@ val change_page_uri : ?replace:bool -> string -> unit Lwt.t
 We fallback to a server service call if the service is not registered on the client.
 
 If the `replace` flag is set to `true`, the current page is not saved in the history.
+
+Like [`change_page`](./#val-change_page), it returns normally if the new page is not displayed because the user has gone elsewhere.
 
 ```ocaml
 val set_client_html_file : string -> unit
@@ -5416,7 +5420,7 @@ See [`Client.Page_status`](./Eliom-Client-Page_status.md).
 ```ocaml
 type visit
 ```
-The generation of a page for an entry that the browser's history already contains: after a popstate event, or to replace a page. A redirection continues the same visit.
+A navigation, from the request of a new page until this page is displayed. A redirection continues the same visit.
 
 ```ocaml
 val visit_entry : state_id -> visit
@@ -5426,7 +5430,7 @@ To call when the browser goes to another entry (popstate event), with the state 
 ```ocaml
 val is_current : visit -> bool
 ```
-`false` if the browser went to another entry since then, or if a later page is displayed in this entry: the page must not be displayed.
+`false` if the page of the visit must not be displayed: since then, the browser went to another entry, or the page of a later visit is displayed. A page that replaces another one can only be displayed in the same entry.
 
 ```ocaml
 type page = {
@@ -5440,6 +5444,7 @@ type page = {
   mutable reload_function : (unit -> unit -> Service.result Lwt.t) option;
   mutable visit : visit option; (* While the page is being generated *)
   mutable handlers : unit React.E.t list; (* The handlers given to Page_status, until the page is dead *)
+  mutable dropped : bool; (* It must not be displayed: see unless_superseded *)
 }
 ```
 ```ocaml
@@ -5466,21 +5471,31 @@ val with_new_page :
   (unit -> 'a Lwt.t) ->
   'a Lwt.t
 ```
-`with_new_page ~replace () f` runs `f` in the context of a new page, which `get_this_page` returns. If `f` does not display it, the page is then `Dead`. `visit` is for a page generated after a popstate event, or for another try of the same replacement. With `~replace:true`, it is `visit_to_replace ()` by default.
+`with_new_page ~replace () f` runs `f` in the context of a new page, which `get_this_page` returns. If `f` does not display it, the page is then `Dead`. `visit` is `new_visit ~replace` by default.
 
 ```ocaml
-val visit_to_replace : unit -> visit
+val new_visit : replace:bool -> visit
 ```
-The visit of a page that replaces the current one
+The visit of a new page, which replaces the current one if `replace` is `true`. To call as soon as the user asks for the page, if `with_new_page` is called later.
 
 ```ocaml
-val unless_superseded : (unit -> unit Lwt.t) -> unit Lwt.t
+val for_current_entry : visit -> visit
 ```
-Runs a function that displays `get_this_page ()`, unless its visit is not the current one anymore.
+The same visit, for a page that replaces the current one
+
+```ocaml
+val unless_superseded : ?drop:bool -> (unit -> unit Lwt.t) -> unit Lwt.t
+```
+Runs a function that displays `get_this_page ()`, unless its visit is not the current one anymore. The page is then `dropped`, except with `~drop:false`: for a redirection or an action.
 
 ```ocaml
 val is_superseded : page -> bool
 ```
+```ocaml
+val same_navigation : page -> page -> bool
+```
+Whether one of these pages, still being generated, is asked for by the other one: by a redirection, or because its handler calls `change_page`.
+
 ```ocaml
 val is_left : page -> bool
 ```
@@ -114162,6 +114177,10 @@ val list :
 ```
 The service takes a list of parameters. The first parameter of this function is the name of the list. The service handler will receive a list of values. To create the form, an iterator of type [`Parameter.listnames`](./#type-listnames) is given to generate the name for each value.
 
+An element can have no parameter in the request, for example a box that is not checked. At most 10,000 such elements are accepted per decoding, for all the lists together: with more, the request is refused with [`Common.Eliom_Wrong_parameter`](./Eliom-Common.md#exception-Eliom_Wrong_parameter).
+
+To find these elements, the names of the parameters of an element must not contain an index followed by a dot, such as `"a[5].b"`, and two lists of the same product must not have the same name.
+
 ```ocaml
 val suffix : 
   ?redirect_if_not_suffix:bool ->
@@ -114317,6 +114336,185 @@ val get_non_localized_get_parameters :
 
 ---
 
+# Module `Parameter_base.Int_set`
+
+```ocaml
+type elt = Int.t
+```
+```ocaml
+type t
+```
+```ocaml
+val empty : t
+```
+```ocaml
+val add : elt -> t -> t
+```
+```ocaml
+val singleton : elt -> t
+```
+```ocaml
+val remove : elt -> t -> t
+```
+```ocaml
+val union : t -> t -> t
+```
+```ocaml
+val inter : t -> t -> t
+```
+```ocaml
+val disjoint : t -> t -> bool
+```
+```ocaml
+val diff : t -> t -> t
+```
+```ocaml
+val cardinal : t -> int
+```
+```ocaml
+val elements : t -> elt list
+```
+```ocaml
+val min_elt : t -> elt
+```
+```ocaml
+val min_elt_opt : t -> elt option
+```
+```ocaml
+val max_elt : t -> elt
+```
+```ocaml
+val max_elt_opt : t -> elt option
+```
+```ocaml
+val choose : t -> elt
+```
+```ocaml
+val choose_opt : t -> elt option
+```
+```ocaml
+val find : elt -> t -> elt
+```
+```ocaml
+val find_opt : elt -> t -> elt option
+```
+```ocaml
+val find_first : (elt -> bool) -> t -> elt
+```
+```ocaml
+val find_first_opt : (elt -> bool) -> t -> elt option
+```
+```ocaml
+val find_last : (elt -> bool) -> t -> elt
+```
+```ocaml
+val find_last_opt : (elt -> bool) -> t -> elt option
+```
+```ocaml
+val iter : (elt -> unit) -> t -> unit
+```
+```ocaml
+val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+```
+```ocaml
+val map : (elt -> elt) -> t -> t
+```
+```ocaml
+val filter : (elt -> bool) -> t -> t
+```
+```ocaml
+val filter_map : (elt -> elt option) -> t -> t
+```
+```ocaml
+val partition : (elt -> bool) -> t -> t * t
+```
+```ocaml
+val split : elt -> t -> t * bool * t
+```
+```ocaml
+val is_empty : t -> bool
+```
+```ocaml
+val mem : elt -> t -> bool
+```
+```ocaml
+val equal : t -> t -> bool
+```
+```ocaml
+val compare : t -> t -> int
+```
+```ocaml
+val subset : t -> t -> bool
+```
+```ocaml
+val for_all : (elt -> bool) -> t -> bool
+```
+```ocaml
+val exists : (elt -> bool) -> t -> bool
+```
+```ocaml
+val to_list : t -> elt list
+```
+```ocaml
+val of_list : elt list -> t
+```
+```ocaml
+val to_seq_from : elt -> t -> elt Seq.t
+```
+```ocaml
+val to_seq : t -> elt Seq.t
+```
+```ocaml
+val to_rev_seq : t -> elt Seq.t
+```
+```ocaml
+val add_seq : elt Seq.t -> t -> t
+```
+```ocaml
+val of_seq : elt Seq.t -> t
+```
+
+
+---
+
+# Module `Parameter_base.Remaining`
+
+```ocaml
+type 'a t
+```
+```ocaml
+val empty : 'a t
+```
+```ocaml
+val is_empty : 'a t -> bool
+```
+```ocaml
+val of_list : (string * 'a) list -> 'a t
+```
+```ocaml
+val to_list : 'a t -> (string * 'a) list
+```
+In the order of the list given to [`of_list`](./#val-of_list)
+
+```ocaml
+val take : string -> 'a t -> 'a * 'a t
+```
+The first value with this name, and the others.
+
+raises [`Not_found`](https://ocaml.org/p/ocaml-compiler/5.4.0/doc/stdlib/Stdlib/index.html#exception-Not_found) if there is none
+```ocaml
+val same : 'a t -> 'a t -> bool
+```
+Whether nothing was taken, if one of the states comes from the other
+
+```ocaml
+val names : prefix:string -> 'a t -> string Seq.t
+```
+The names that start with `prefix`, without duplicates
+
+
+---
+
 # Module `Eliom.Parameter_base`
 
 ```ocaml
@@ -114324,9 +114522,6 @@ val section : Logs.src
 ```
 ```ocaml
 type params = (string * Mod_parameters.param) list
-```
-```ocaml
-type params' = (string * string) list
 ```
 ```ocaml
 type +'a param_name = string
@@ -114743,15 +114938,35 @@ type anon_params_type = int
 val anonymise_params_type : ('a, [< suff ], 'c) params_type -> anon_params_type
 ```
 ```ocaml
-type files = (string * Lib.file_info) list
+module Remaining : sig ... end
 ```
 ```ocaml
 type +'a res_reconstr_param = 
-  | Res_ of 'a * params' * files
-  | Errors_ of (string * string * exn) list * params' * files
+  | Res_ of 'a * string Remaining.t * Lib.file_info Remaining.t
+  | Errors_ of (string * string * exn) list
+             * string Remaining.t
+             * Lib.file_info Remaining.t
 ```
 ```ocaml
-val end_of_list : (string * 'a) list -> string -> bool
+val same_state : 
+  ('a Remaining.t * 'b Remaining.t) ->
+  ('a Remaining.t * 'b Remaining.t) ->
+  bool
+```
+```ocaml
+val end_of_list : 'a Remaining.t -> string -> bool
+```
+```ocaml
+val max_absent_elements : int
+```
+```ocaml
+val list_index : string -> pref:string -> int option
+```
+```ocaml
+module Int_set : sig ... end
+```
+```ocaml
+val list_indexes : 'a Remaining.t -> 'b Remaining.t -> pref:string -> Int_set.t
 ```
 ```ocaml
 val split_suffix : string list -> Lib.Url.path
@@ -114759,8 +114974,8 @@ val split_suffix : string list -> Lib.Url.path
 ```ocaml
 val reconstruct_params_ : 
   ('a, [< suff ], 'b) params_type ->
-  params' ->
-  files ->
+  (string * string) list ->
+  (string * Lib.file_info) list ->
   bool ->
   string list option ->
   'a
@@ -114769,8 +114984,8 @@ val reconstruct_params_ :
 val reconstruct_params : 
   sp:unit ->
   ('a, [< suff ], 'c) params_type ->
-  params' Lwt.t option ->
-  files Lwt.t option ->
+  (string * string) list Lwt.t option ->
+  (string * Lib.file_info) list Lwt.t option ->
   bool ->
   string list option ->
   'a Lwt.t
@@ -115003,6 +115218,10 @@ val list :
   ('a list, [ `WithoutSuffix ], 'b listnames) params_type
 ```
 The service takes a list of parameters. The first parameter of this function is the name of the list. The service handler will receive a list of values. To create the form, an iterator of type [`Parameter.listnames`](./Eliom-Parameter.md#type-listnames) is given to generate the name for each value.
+
+An element can have no parameter in the request, for example a box that is not checked. At most 10,000 such elements are accepted per decoding, for all the lists together: with more, the request is refused with [`Common.Eliom_Wrong_parameter`](./Eliom-Common.md#exception-Eliom_Wrong_parameter).
+
+To find these elements, the names of the parameters of an element must not contain an index followed by a dot, such as `"a[5].b"`, and two lists of the same product must not have the same name.
 
 ```ocaml
 val suffix : 
@@ -121802,6 +122021,8 @@ val start :
   unit Lwt.t
 ```
 `start ~default` displays the first page of the program: the one of the service whose URL is the URL of the page, or the one of `default`, with its URL, if there is no such service. The page of `default` is also displayed when the user goes back to such a URL. Call it once, after the registration of the services (`default` included). The handler is called once the document is parsed, after the functions that the program gave to [`Client.onload`](./Eliom-Client.md#val-onload).
+
+It displays nothing if a page that the program asked for in these functions is already displayed: the promise is then resolved at once.
 
 The promise is resolved once the page is displayed. It fails if the handler fails.
 
@@ -224942,6 +225163,10 @@ val list :
 ```
 The service takes a list of parameters. The first parameter of this function is the name of the list. The service handler will receive a list of values. To create the form, an iterator of type [`Parameter.listnames`](./#type-listnames) is given to generate the name for each value.
 
+An element can have no parameter in the request, for example a box that is not checked. At most 10,000 such elements are accepted per decoding, for all the lists together: with more, the request is refused with [`Common.Eliom_Wrong_parameter`](./Eliom-Common.md#exception-Eliom_Wrong_parameter).
+
+To find these elements, the names of the parameters of an element must not contain an index followed by a dot, such as `"a[5].b"`, and two lists of the same product must not have the same name.
+
 ```ocaml
 val suffix : 
   ?redirect_if_not_suffix:bool ->
@@ -225125,6 +225350,185 @@ val get_non_localized_post_parameters :
 
 ---
 
+# Module `Parameter_base.Int_set`
+
+```ocaml
+type elt = Int.t
+```
+```ocaml
+type t
+```
+```ocaml
+val empty : t
+```
+```ocaml
+val add : elt -> t -> t
+```
+```ocaml
+val singleton : elt -> t
+```
+```ocaml
+val remove : elt -> t -> t
+```
+```ocaml
+val union : t -> t -> t
+```
+```ocaml
+val inter : t -> t -> t
+```
+```ocaml
+val disjoint : t -> t -> bool
+```
+```ocaml
+val diff : t -> t -> t
+```
+```ocaml
+val cardinal : t -> int
+```
+```ocaml
+val elements : t -> elt list
+```
+```ocaml
+val min_elt : t -> elt
+```
+```ocaml
+val min_elt_opt : t -> elt option
+```
+```ocaml
+val max_elt : t -> elt
+```
+```ocaml
+val max_elt_opt : t -> elt option
+```
+```ocaml
+val choose : t -> elt
+```
+```ocaml
+val choose_opt : t -> elt option
+```
+```ocaml
+val find : elt -> t -> elt
+```
+```ocaml
+val find_opt : elt -> t -> elt option
+```
+```ocaml
+val find_first : (elt -> bool) -> t -> elt
+```
+```ocaml
+val find_first_opt : (elt -> bool) -> t -> elt option
+```
+```ocaml
+val find_last : (elt -> bool) -> t -> elt
+```
+```ocaml
+val find_last_opt : (elt -> bool) -> t -> elt option
+```
+```ocaml
+val iter : (elt -> unit) -> t -> unit
+```
+```ocaml
+val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+```
+```ocaml
+val map : (elt -> elt) -> t -> t
+```
+```ocaml
+val filter : (elt -> bool) -> t -> t
+```
+```ocaml
+val filter_map : (elt -> elt option) -> t -> t
+```
+```ocaml
+val partition : (elt -> bool) -> t -> t * t
+```
+```ocaml
+val split : elt -> t -> t * bool * t
+```
+```ocaml
+val is_empty : t -> bool
+```
+```ocaml
+val mem : elt -> t -> bool
+```
+```ocaml
+val equal : t -> t -> bool
+```
+```ocaml
+val compare : t -> t -> int
+```
+```ocaml
+val subset : t -> t -> bool
+```
+```ocaml
+val for_all : (elt -> bool) -> t -> bool
+```
+```ocaml
+val exists : (elt -> bool) -> t -> bool
+```
+```ocaml
+val to_list : t -> elt list
+```
+```ocaml
+val of_list : elt list -> t
+```
+```ocaml
+val to_seq_from : elt -> t -> elt Seq.t
+```
+```ocaml
+val to_seq : t -> elt Seq.t
+```
+```ocaml
+val to_rev_seq : t -> elt Seq.t
+```
+```ocaml
+val add_seq : elt Seq.t -> t -> t
+```
+```ocaml
+val of_seq : elt Seq.t -> t
+```
+
+
+---
+
+# Module `Parameter_base.Remaining`
+
+```ocaml
+type 'a t
+```
+```ocaml
+val empty : 'a t
+```
+```ocaml
+val is_empty : 'a t -> bool
+```
+```ocaml
+val of_list : (string * 'a) list -> 'a t
+```
+```ocaml
+val to_list : 'a t -> (string * 'a) list
+```
+In the order of the list given to [`of_list`](./#val-of_list)
+
+```ocaml
+val take : string -> 'a t -> 'a * 'a t
+```
+The first value with this name, and the others.
+
+raises [`Not_found`](https://ocaml.org/p/ocaml-compiler/5.4.0/doc/stdlib/Stdlib/index.html#exception-Not_found) if there is none
+```ocaml
+val same : 'a t -> 'a t -> bool
+```
+Whether nothing was taken, if one of the states comes from the other
+
+```ocaml
+val names : prefix:string -> 'a t -> string Seq.t
+```
+The names that start with `prefix`, without duplicates
+
+
+---
+
 # Module `Eliom.Parameter_base`
 
 ```ocaml
@@ -225132,9 +225536,6 @@ val section : Logs.src
 ```
 ```ocaml
 type params = (string * Mod_parameters.param) list
-```
-```ocaml
-type params' = (string * string) list
 ```
 ```ocaml
 type +'a param_name = string
@@ -225552,15 +225953,35 @@ type anon_params_type = int
 val anonymise_params_type : ('a, [< suff ], 'c) params_type -> anon_params_type
 ```
 ```ocaml
-type files = (string * Lib.file_info) list
+module Remaining : sig ... end
 ```
 ```ocaml
 type +'a res_reconstr_param = 
-  | Res_ of 'a * params' * files
-  | Errors_ of (string * string * exn) list * params' * files
+  | Res_ of 'a * string Remaining.t * Lib.file_info Remaining.t
+  | Errors_ of (string * string * exn) list
+             * string Remaining.t
+             * Lib.file_info Remaining.t
 ```
 ```ocaml
-val end_of_list : (string * 'a) list -> string -> bool
+val same_state : 
+  ('a Remaining.t * 'b Remaining.t) ->
+  ('a Remaining.t * 'b Remaining.t) ->
+  bool
+```
+```ocaml
+val end_of_list : 'a Remaining.t -> string -> bool
+```
+```ocaml
+val max_absent_elements : int
+```
+```ocaml
+val list_index : string -> pref:string -> int option
+```
+```ocaml
+module Int_set : sig ... end
+```
+```ocaml
+val list_indexes : 'a Remaining.t -> 'b Remaining.t -> pref:string -> Int_set.t
 ```
 ```ocaml
 val split_suffix : string list -> Lib.Url.path
@@ -225568,8 +225989,8 @@ val split_suffix : string list -> Lib.Url.path
 ```ocaml
 val reconstruct_params_ : 
   ('a, [< suff ], 'b) params_type ->
-  params' ->
-  files ->
+  (string * string) list ->
+  (string * Lib.file_info) list ->
   bool ->
   string list option ->
   'a
@@ -225578,8 +225999,8 @@ val reconstruct_params_ :
 val reconstruct_params : 
   sp:Common.server_params ->
   ('a, [< suff ], 'c) params_type ->
-  params' Lwt.t option ->
-  files Lwt.t option ->
+  (string * string) list Lwt.t option ->
+  (string * Lib.file_info) list Lwt.t option ->
   bool ->
   string list option ->
   'a Lwt.t
@@ -225812,6 +226233,10 @@ val list :
   ('a list, [ `WithoutSuffix ], 'b listnames) params_type
 ```
 The service takes a list of parameters. The first parameter of this function is the name of the list. The service handler will receive a list of values. To create the form, an iterator of type [`Parameter.listnames`](./Eliom-Parameter.md#type-listnames) is given to generate the name for each value.
+
+An element can have no parameter in the request, for example a box that is not checked. At most 10,000 such elements are accepted per decoding, for all the lists together: with more, the request is refused with [`Common.Eliom_Wrong_parameter`](./Eliom-Common.md#exception-Eliom_Wrong_parameter).
+
+To find these elements, the names of the parameters of an element must not contain an index followed by a dot, such as `"a[5].b"`, and two lists of the same product must not have the same name.
 
 ```ocaml
 val suffix : 

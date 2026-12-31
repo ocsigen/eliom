@@ -75,6 +75,8 @@ val change_page :
 ```
 Call a service and change the current page. If the service belongs to the same application, the client side program is not stopped, and only the content (not the container) is reloaded. If the `replace` flag is set, the new page will replace the current page in the browser history if the service belongs to the same application. The last two parameters are respectively the GET and POST parameters to send to the service. If `window_name` is provided and not "\_self" (for example `"_blank"`), will behave as `exit_to`.
 
+The new page is not displayed if the user goes back or forward before it is ready, as in a browser, or if a page asked for later is displayed first, even one that replaces the current page. With `~replace:true`, it is not displayed either if the browser is in another entry of the history when it is ready: the page of a previous link has been displayed, for example. `change_page` then returns normally. The pages that use templates are not concerned.
+
 ```ocaml
 val call_ocaml_service : 
   ?absolute:bool ->
@@ -185,7 +187,7 @@ The result is the empty string if the response has no content (204). The call fa
 ```ocaml
 val onload : (unit -> unit) -> unit
 ```
-Registers some code to be executed after loading the client application, or after changing the page the next time.
+Registers some code to be executed after loading the client application, or after changing the page the next time. The code registered by the handler of a page waits for this page, even if another one is displayed before. It does not run if the page is not displayed because the user has gone elsewhere. If the handler redirects to another page, or is an action, the code runs with the next page displayed.
 
 It complements as a toplevel expression in the client module with the side effect from client values while creating the response of a service: While the latter are executed each time the service has been called; the former is executed only once; but each at a time where the document is in place:
 
@@ -213,7 +215,7 @@ Beware of using `onload` when using the DOM caching functionality, i.e. `push_hi
 ```ocaml
 val lwt_onload : unit -> unit Lwt.t
 ```
-Returns a Lwt thread that waits until the next page is loaded.
+Returns a Lwt thread that waits until the next page is loaded. In the handler of a page that is not displayed, it waits forever: see [`onload`](./#val-onload).
 
 ```ocaml
 type changepage_event = {
@@ -294,6 +296,8 @@ val change_page_uri : ?replace:bool -> string -> unit Lwt.t
 We fallback to a server service call if the service is not registered on the client.
 
 If the `replace` flag is set to `true`, the current page is not saved in the history.
+
+Like [`change_page`](./#val-change_page), it returns normally if the new page is not displayed because the user has gone elsewhere.
 
 ```ocaml
 val set_client_html_file : string -> unit

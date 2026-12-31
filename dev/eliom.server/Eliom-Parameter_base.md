@@ -7,9 +7,6 @@ val section : Logs.src
 type params = (string * Mod_parameters.param) list
 ```
 ```ocaml
-type params' = (string * string) list
-```
-```ocaml
 type +'a param_name = string
 ```
 Type of names in a form
@@ -425,15 +422,35 @@ type anon_params_type = int
 val anonymise_params_type : ('a, [< suff ], 'c) params_type -> anon_params_type
 ```
 ```ocaml
-type files = (string * Lib.file_info) list
+module Remaining : sig ... end
 ```
 ```ocaml
 type +'a res_reconstr_param = 
-  | Res_ of 'a * params' * files
-  | Errors_ of (string * string * exn) list * params' * files
+  | Res_ of 'a * string Remaining.t * Lib.file_info Remaining.t
+  | Errors_ of (string * string * exn) list
+             * string Remaining.t
+             * Lib.file_info Remaining.t
 ```
 ```ocaml
-val end_of_list : (string * 'a) list -> string -> bool
+val same_state : 
+  ('a Remaining.t * 'b Remaining.t) ->
+  ('a Remaining.t * 'b Remaining.t) ->
+  bool
+```
+```ocaml
+val end_of_list : 'a Remaining.t -> string -> bool
+```
+```ocaml
+val max_absent_elements : int
+```
+```ocaml
+val list_index : string -> pref:string -> int option
+```
+```ocaml
+module Int_set : sig ... end
+```
+```ocaml
+val list_indexes : 'a Remaining.t -> 'b Remaining.t -> pref:string -> Int_set.t
 ```
 ```ocaml
 val split_suffix : string list -> Lib.Url.path
@@ -441,8 +458,8 @@ val split_suffix : string list -> Lib.Url.path
 ```ocaml
 val reconstruct_params_ : 
   ('a, [< suff ], 'b) params_type ->
-  params' ->
-  files ->
+  (string * string) list ->
+  (string * Lib.file_info) list ->
   bool ->
   string list option ->
   'a
@@ -451,8 +468,8 @@ val reconstruct_params_ :
 val reconstruct_params : 
   sp:Common.server_params ->
   ('a, [< suff ], 'c) params_type ->
-  params' Lwt.t option ->
-  files Lwt.t option ->
+  (string * string) list Lwt.t option ->
+  (string * Lib.file_info) list Lwt.t option ->
   bool ->
   string list option ->
   'a Lwt.t
