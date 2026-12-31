@@ -710,6 +710,7 @@ let client_late = ~%client_late
 let again = ~%again
 let client_save = ~%client_save
 let client_action = ~%client_action
+let server_action = ~%server_action
 let left = ref false
 let push = ref false
 
@@ -800,6 +801,22 @@ let client_page name =
                     fun () ->
                       Lwt.async (fun () ->
                         Eliom.Client.change_page ~service:~%client_action () ())]
+              ; button "no-reload"
+                  [%client
+                    fun () ->
+                      Lwt.async (fun () ->
+                        let open Lwt.Syntax in
+                        let+ () =
+                          Eliom.Client.change_page ~service:~%server_action () ()
+                        in
+                        Js_of_ocaml.(
+                          Console.console##log (Js.string "answered")))]
+              ; button "on-change"
+                  [%client
+                    fun () ->
+                      Eliom.Client.onchangepage (fun _ ->
+                        Js_of_ocaml.(Console.console##log (Js.string "changed"));
+                        Lwt.return_unit)]
               ; button "push" [%client fun () -> push := true]
               ; button "keep-dom" [%client Eliom.Client.push_history_dom]
               ; button "no-dom"

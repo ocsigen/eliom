@@ -982,11 +982,12 @@ let run_onchangepage_for_new_page target_uri =
 (* Function to be called for server side services: *)
 let set_content ~replace ~uri ?offset ?fragment content =
   Logs.debug ~src:section_page (fun fmt -> fmt "Set content");
-  (* TODO: too early? *)
-  let* () = run_onchangepage_for_new_page uri in
+  unless_superseded @@ fun () ->
   match content with
   | None -> Lwt.return_unit
   | Some content ->
+      (* Too early if the user then refuses to leave the page (onbeforeunload) *)
+      let* () = run_onchangepage_for_new_page uri in
       Client_core.with_load_mutex (fun unlock ->
           unless_superseded @@ fun () ->
           let really_set () =
@@ -1693,7 +1694,6 @@ let revisit ~visit full_uri state_id =
           Request.http_get ~expecting_process_page:true uri []
             Request.xml_result
         in
-        if_current @@ fun () ->
         set_content ~uri ~replace:true ?offset ?fragment content
   in
   Lwt.async @@ fun () ->

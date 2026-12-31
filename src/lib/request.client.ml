@@ -26,6 +26,8 @@ exception Failed_request of int
 exception Program_terminated
 exception Non_xml_content
 
+let is_superseded = ref (fun () -> false)
+
 module XmlHttpRequest = Js_of_ocaml_lwt.XmlHttpRequest
 
 let section = Logs.Src.create "eliom:request"
@@ -355,6 +357,8 @@ let send
           | None | Some "" -> (
             match eliom_header Common.half_xhr_redir_header with
             | None | Some "" -> Lwt.return (r.XmlHttpRequest.url, None)
+            | Some _ when !is_superseded () ->
+                Lwt.return (r.XmlHttpRequest.url, None)
             | Some _uri ->
                 ( match contents with
                 | None -> redirect_post url []
@@ -396,6 +400,7 @@ let send
           (* We are requesting application content and the headers tels
            us that the answer is not application content *)
           match headers Common.appl_name_header_name with
+          | (None | Some "") when !is_superseded () -> Lwt.return (url, None)
           | None | Some "" ->
               (* No application name header. *)
               ( match contents with

@@ -221,8 +221,13 @@ let is_superseded page =
 let is_left page =
   page != !active_page && React.S.value page.page_status <> Generating
 
+let this_page_is_superseded () = is_superseded (get_this_page ())
+
+(* Request cannot depend on this module: cycle through Mod_dom *)
+let () = Request.is_superseded := this_page_is_superseded
+
 let unless_superseded f =
-  if is_superseded (get_this_page ()) then Lwt.return_unit else f ()
+  if this_page_is_superseded () then Lwt.return_unit else f ()
 
 let visit_to_replace () =
   let page = get_this_page () in

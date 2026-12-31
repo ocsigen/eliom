@@ -140,6 +140,11 @@ val max_redirection_level : int
 
 (**/**)
 
+val is_superseded : (unit -> bool) ref
+(** Whether the thread that sends a request generates a page that must not be
+    displayed anymore: an answer that makes the browser leave the application is
+    then ignored. Set by [Client_history]. *)
+
 val nl_template :
   ( string
   , [`WithoutSuffix]

@@ -529,7 +529,8 @@ test("a page that changes its URL after a while", async ({ page }) => {
   await title(page, "a");
 });
 
-// What the page "later" opens and closes, and when the user leaves it
+// What the page "later" opens and closes, when the user leaves it, the calls of
+// onchangepage, and the answers to an action
 const recordLogs = (page) =>
   page.addInitScript(() => {
     window.logs = [];
@@ -537,7 +538,9 @@ const recordLogs = (page) =>
   });
 const logs = (page) =>
   page.evaluate(() =>
-    window.logs.filter((message) => /^(left|opened|closed)$/.test(message)),
+    window.logs.filter((message) =>
+      /^(left|opened|closed|changed|answered)$/.test(message),
+    ),
   );
 
 for (const dom of ["", ", without keeping its DOM"])
@@ -658,3 +661,66 @@ test("back, before the server generates the replacement", async ({ page }) => {
   await page.goForward();
   await title(page, "a");
 });
+
+// Goes back from a to b while a page of the server replaces a: [answer] comes
+// once b is displayed
+async function leaveReplacement(page, answer) {
+  await open(page, "/client/b");
+  await markDocument(page);
+  await page.click("#to-a");
+  await title(page, "a");
+  const isTwo = (url) => url.pathname === "/two";
+  const release = await delay(page, isTwo, answer);
+  const requested = page.waitForRequest((r) => isTwo(new URL(r.url())));
+  await page.click("#replace-uri");
+  await requested;
+  await page.goBack();
+  await title(page, "b");
+  return release;
+}
+
+test("back before a replacement: the page displayed is not left", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  const release = await leaveReplacement(page, (route) => route.continue());
+  await page.click("#on-change");
+  release();
+  await page.waitForTimeout(500);
+  await title(page, "b");
+  expect(await logs(page)).toEqual([]);
+  await page.click("#to-a");
+  await title(page, "a");
+  expect(await logs(page)).toEqual(["changed"]);
+});
+
+test("an action without page: the page displayed is not left", async ({
+  page,
+}) => {
+  await recordLogs(page);
+  await open(page, "/client/a");
+  await markDocument(page);
+  await page.click("#on-change");
+  await page.click("#no-reload");
+  await expect.poll(() => logs(page)).toEqual(["answered"]);
+  await page.click("#to-b");
+  await title(page, "b");
+  expect(await logs(page)).toEqual(["answered", "changed"]);
+});
+
+const outside = { contentType: "text/html", body: "outside" };
+for (const [name, answer] of [
+  ["a page", outside],
+  ["a redirection", { status: 204, headers: { "X-Eliom-Location-Half": "/" } }],
+])
+  test(`back before ${name} outside the application`, async ({ page }) => {
+    const release = await leaveReplacement(page, (route) =>
+      route.fulfill(route.request().isNavigationRequest() ? outside : answer),
+    );
+    release();
+    await page.waitForTimeout(500);
+    await title(page, "b");
+    await expect(page).toHaveURL(/\/client\/b$/);
+    await page.goForward();
+    await title(page, "a");
+  });
