@@ -178,9 +178,14 @@ val call_service :
 ```
 (low level) Call a server side service and return the content of the resulting HTTP frame as a string.
 
-`~headers` are HTTP headers for this request only: `Additional_headers` are sent to all servers, and `~headers` replace the ones with the same name. They are not sent again if Eliom redirects the request to another origin, but the browser can send some of them again when it follows an HTTP redirection (3xx). Raises `Invalid_argument` if they contain the content type, which comes with [`Parameter.raw_post_data`](./Eliom-Parameter.md#type-raw_post_data).
+`~headers` are HTTP headers for this request only: [`Additional_headers`](./Eliom-Client-Additional_headers.md) are sent to all servers, and `~headers` replace the ones with the same name. They are not sent again if Eliom redirects the request to another origin, but the browser can send some of them again when it follows an HTTP redirection (3xx). Raises `Invalid_argument` if they contain the content type, which comes with [`Parameter.raw_post_data`](./Eliom-Parameter.md#type-raw_post_data).
 
 The result is the empty string if the response has no content (204). The call fails with `Request.Failed_request code` if the status code is not a success (2xx).
+
+```ocaml
+module Additional_headers : sig ... end
+```
+Headers to add to each of Eliom's HTTP requests, including the requests to external services. To send a header, such as `Authorization`, to one service only, use the parameter `~headers` of [`call_service`](./#val-call_service).
 
 ### Misc
 
@@ -191,7 +196,7 @@ Registers some code to be executed after loading the client application, or afte
 
 It complements as a toplevel expression in the client module with the side effect from client values while creating the response of a service: While the latter are executed each time the service has been called; the former is executed only once; but each at a time where the document is in place:
 
-Beware of using `onload` when using the DOM caching functionality, i.e. `push_history_dom`. When switching to a cached page (e.g. by going back) the onload event is not triggered (as the page is not loaded). To avoid this problem rely on `Page_status.onactive` which is triggered for freshly generated pages as well as pages served from the DOM cache.
+Beware of using `onload` when using the DOM caching functionality, i.e. [`push_history_dom`](./#val-push_history_dom). When switching to a cached page (e.g. by going back) the onload event is not triggered (as the page is not loaded). To avoid this problem rely on [`Page_status.onactive`](./Eliom-Client-Page_status.md#val-onactive) which is triggered for freshly generated pages as well as pages served from the DOM cache.
 
 ```ocaml
 [%%shared open Lib]
@@ -226,7 +231,7 @@ type changepage_event = {
   target_id : int option;
 }
 ```
-`changepage_event` is a record of some parameters related to page changes. `in_cache` is true if the dom of the page is cached by `push_history_dom`: the next page during a navigation in history, the current page otherwise. `origin_uri` is the uri of the current page and `target_uri` is the uri of the next page. `origin_id` is the state\_id of the current page and `target_id` is the state\_id of the next page. `target_id` is not `None` if and only if the onchangepage event takes place during a navigation in history.
+`changepage_event` is a record of some parameters related to page changes. `in_cache` is true if the dom of the page is cached by [`push_history_dom`](./#val-push_history_dom): the next page during a navigation in history, the current page otherwise. `origin_uri` is the uri of the current page and `target_uri` is the uri of the next page. `origin_id` is the state\_id of the current page and `target_id` is the state\_id of the next page. `target_id` is not `None` if and only if the onchangepage event takes place during a navigation in history.
 
 ```ocaml
 val onchangepage : (changepage_event -> unit Lwt.t) -> unit
@@ -305,3 +310,43 @@ Like [`change_page`](./#val-change_page), it returns normally if the new page is
 val set_client_html_file : string -> unit
 ```
 Set the name of the HTML file loading our client app. The default is "eliom.html". A wrong value will not allow the app to initialize itself correctly.
+
+### Caching the DOM of pages
+
+```ocaml
+val push_history_dom : unit -> unit
+```
+`push_history_dom ()` keeps the DOM of the current page (only its body after [`persist_document_head`](./#val-persist_document_head)). When the user comes back to this page in the history, it is displayed as they left it, with its scroll position, instead of being reloaded or generated again.
+
+Call it once the page is displayed, in a function given to [`onload`](./#val-onload) for example. It does nothing if the page that calls it is not displayed yet, or if the user has left it.
+
+The functions given to [`onload`](./#val-onload) do not run again when a page kept this way comes back: see [`Page_status.onactive`](./Eliom-Client-Page_status.md#val-onactive).
+
+The DOMs stay in memory. Use [`set_max_dist_history_doms`](./#val-set_max_dist_history_doms) to limit their number.
+
+A typical use case is storing the DOM when loading a page:
+
+```ocaml
+let%shared service_handler () () =
+  ignore [%client (Eliom.Client.onload Eliom.Client.push_history_dom : unit)];
+  Lwt.return
+    Eliom.Content.Html.D.(
+      html
+        (head (title (txt "Hello")) [])
+        (body [h1 [txt "Hello"]; p [txt "Blablablabla"]]))
+```
+To cache all pages, register a global `onload` handler. It runs only once, so it registers itself again for the next page:
+
+```ocaml
+let%client () =
+  let rec register () =
+    Eliom.Client.onload (fun () ->
+      Eliom.Client.push_history_dom ();
+      register ())
+  in
+  register ()
+```
+```ocaml
+val set_max_dist_history_doms : int option -> unit
+```
+`set_max_dist_history_doms (Some n)` keeps at most `n` DOMs stored by [`push_history_dom`](./#val-push_history_dom): the nearest ones in the history, starting with the displayed page. No limit by default (`None`).

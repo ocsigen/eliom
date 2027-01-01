@@ -608,9 +608,34 @@ type 'a volatile_table
 The type of (volatile) state data tables.
 
 ```ocaml
+val create_volatile_table : 
+  scope:Common.user_scope ->
+  ?secure:bool ->
+  unit ->
+  'a volatile_table
+```
+`create_volatile_table ~scope ()` creates a table in memory, with one value for each session group, session or client process, according to `scope`.
+
+This function is low level: you probably want an Eliom reference instead (see [`Reference.eref`](./Eliom-Reference.md#val-eref), and [`Reference.Ext`](./Eliom-Reference-Ext.md) for the data of another session). Read and write the table with the functions of [`Ext.Low_level`](./Eliom-State-Ext-Low_level.md), for a state of the same scope (otherwise they raise [`Ext.Wrong_scope`](./Eliom-State-Ext.md#exception-Wrong_scope)), given by [`Ext.current_volatile_data_state`](./Eliom-State-Ext.md#val-current_volatile_data_state) for example. `?secure` has no effect on these functions: give it to [`Ext.current_volatile_data_state`](./Eliom-State-Ext.md#val-current_volatile_data_state).
+
+Call it once for each table, and not for each request. It raises [`Common.Site_information_not_available`](./Eliom-Common.md#exception-Site_information_not_available) if the site information is not available: see the warning above.
+
+```ocaml
 type 'a persistent_table
 ```
 The type of persistent state data tables.
+
+```ocaml
+val create_persistent_table : 
+  scope:Common.user_scope ->
+  ?secure:bool ->
+  json:'a Deriving_Json.t ->
+  string ->
+  'a persistent_table Lwt.t
+```
+`create_persistent_table ~scope ~json name` is like [`create_volatile_table`](./#val-create_volatile_table), but the table is stored in the database of [`Ocsipersist`](../../../ocsipersist/dev/ocsipersist/Ocsipersist.md), and its values are serialised with `json` (see [`Deriving_Json`](../../../js_of_ocaml/dev/js_of_ocaml/Deriving_Json.md)). Use it with a state given by [`Ext.current_persistent_data_state`](./Eliom-State-Ext.md#val-current_persistent_data_state), for example. You probably want a persistent Eliom reference instead.
+
+The `name` is made of letters, digits and `_`. Be careful to use a name that no other table and no persistent Eliom reference uses, and to change it if you change the type of the data.
 
 ```ocaml
 val discard_everything : unit -> unit Lwt.t

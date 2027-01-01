@@ -1,6 +1,6 @@
 # Module `Ext.Low_level`
 
-Functions to access table data. Prefer using Eliom references.
+Functions to access the data of the tables created by [`create_volatile_table`](./Eliom-State.md#val-create_volatile_table) and [`create_persistent_table`](./Eliom-State.md#val-create_persistent_table). Prefer using Eliom references.
 
 ```ocaml
 val get_volatile_data : 

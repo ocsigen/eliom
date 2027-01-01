@@ -42,6 +42,7 @@
 
 ## API
 - [Module `Eliom.Bus`](eliom.client/Eliom-Bus.md)
+- [Module `Client.Additional_headers`](eliom.client/Eliom-Client-Additional_headers.md)
 - [Module `Page_status.Events`](eliom.client/Eliom-Client-Page_status-Events.md)
 - [Module `Client.Page_status`](eliom.client/Eliom-Client-Page_status.md)
 - [Module `Eliom.Client`](eliom.client/Eliom-Client.md)
